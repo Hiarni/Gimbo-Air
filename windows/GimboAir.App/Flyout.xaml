@@ -1,0 +1,46 @@
+<Window x:Class="GimboAir.App.Flyout"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Gimbo Air" Width="360" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True">
+    <Border BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+        <StackPanel>
+            <DockPanel Margin="16,16,16,12">
+                <Grid Width="40" Height="40" Margin="0,0,12,0">
+                    <Ellipse Fill="{StaticResource AirGradient}" />
+                    <TextBlock Text="&#xE8EA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+                <CheckBox x:Name="Run" DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="0" Click="OnRun" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="DeviceName" Style="{StaticResource Title}" FontSize="14" />
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="Dot" Width="7" Height="7" Margin="0,1,6,0" />
+                        <TextBlock x:Name="DeviceState" Style="{StaticResource Sub}" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+
+            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="16,10">
+                <DockPanel>
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" FontSize="18" Margin="0,0,12,0" />
+                    <Button x:Name="OpenFolder" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnOpenFolder" />
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                        <TextBlock x:Name="FolderPath" Style="{StaticResource Title}" FontSize="12.5" />
+                        <TextBlock x:Name="FolderInfo" Style="{StaticResource Sub}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <StackPanel x:Name="Transfers" />
+
+            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="10"
+                    Background="{DynamicResource LayerFillColorDefaultBrush}">
+                <UniformGrid Columns="2">
+                    <Button x:Name="SettingsButton" Margin="0,0,4,0" HorizontalAlignment="Stretch" Click="OnSettings" />
+                    <Button x:Name="QuitButton" Margin="4,0,0,0" HorizontalAlignment="Stretch" Click="OnQuit" />
+                </UniformGrid>
+            </Border>
+        </StackPanel>
+    </Border>
+</Window>

@@ -1,0 +1,44 @@
+<Window x:Class="GimboAir.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Gimbo Air" Icon="Assets/icon-32.png"
+        Width="560" SizeToContent="Height" ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen">
+
+    <StackPanel Margin="24,12,24,24">
+        <TextBlock x:Name="Heading" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,18" />
+
+        <Border Style="{StaticResource Row}">
+            <DockPanel>
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" />
+                <Button x:Name="ChangeFolder" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnChangeFolder" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock x:Name="FolderTitle" Style="{StaticResource Title}" />
+                    <TextBlock x:Name="FolderPath" Style="{StaticResource Sub}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Row}">
+            <DockPanel>
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE8EA;" VerticalAlignment="Top" Margin="0,2,14,0" />
+                <StackPanel>
+                    <TextBlock x:Name="DeviceTitle" Style="{StaticResource Title}" />
+                    <StackPanel x:Name="DeviceList" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Row}">
+            <DockPanel>
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE7E8;" />
+                <CheckBox x:Name="AutostartBox" DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="0"
+                          Checked="OnAutostart" Unchecked="OnAutostart" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="AutostartTitle" Style="{StaticResource Title}" />
+                    <TextBlock x:Name="AutostartSub" Style="{StaticResource Sub}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </StackPanel>
+</Window>

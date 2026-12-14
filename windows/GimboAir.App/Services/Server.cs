@@ -1,0 +1,346 @@
+using System.Buffers;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace GimboAir.App.Services;
+
+/// <summary>
+/// Der PC wartet, das Handy fragt: verschlüsselte Verbindung (TLS mit eigenem Zertifikat), je Anfrage eine Zeile JSON,
+/// danach bei Bedarf die Bytes einer Datei. Befehle: pair, hello, rev, list, get, put, del, unpair.
+/// Ohne „hello“ mit gültigem Schlüssel gibt es außer „pair“ nichts.
+/// </summary>
+public sealed class Server : IDisposable
+{
+    public const int DefaultPort = 47820;
+    private const int MaxLine = 1 << 20;
+
+    private readonly X509Certificate2 _cert;
+    private readonly string _fp;
+    private readonly Func<string, string, Task<bool>> _askPair;
+    private readonly CancellationTokenSource _cts = new();
+    private readonly TcpListener _listener;
+    private FileSystemWatcher? _watcher;
+
+    public int Port { get; }
+
+    /// <param name="askPair">Fragt am PC nach (Gerätename, Zahl), ob gekoppelt werden darf.</param>
+    public Server(X509Certificate2 cert, Func<string, string, Task<bool>> askPair)
+    {
+        _cert = cert;
+        _fp = Cert.Fingerprint(cert);
+        _askPair = askPair;
+        _listener = new TcpListener(IPAddress.Any, DefaultPort);
+        try
+        {
+            _listener.Start();
+        }
+        catch (SocketException)
+        {
+            _listener = new TcpListener(IPAddress.Any, 0); // Port belegt: irgendeinen nehmen, das Handy erfährt ihn beim Finden
+            _listener.Start();
+        }
+        Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+        Watch();
+        _ = Task.Run(AcceptLoop);
+    }
+
+    private static string Root => App.Settings.Folder;
+
+    /// <summary>Jede Änderung im Ordner erhöht die Revision; das Handy fragt sie bei offener App alle paar Sekunden ab.</summary>
+    public void Watch()
+    {
+        _watcher?.Dispose();
+        _watcher = null;
+        try
+        {
+            Directory.CreateDirectory(Root);
+            _watcher = new FileSystemWatcher(Root)
+            {
+                IncludeSubdirectories = true,
+                InternalBufferSize = 64 * 1024,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size | NotifyFilters.LastWrite,
+            };
+            FileSystemEventHandler bump = (_, _) => Interlocked.Increment(ref Activity.Rev);
+            _watcher.Changed += bump;
+            _watcher.Created += bump;
+            _watcher.Deleted += bump;
+            _watcher.Renamed += (_, _) => Interlocked.Increment(ref Activity.Rev);
+            _watcher.Error += (_, _) => Interlocked.Increment(ref Activity.Rev);
+            _watcher.EnableRaisingEvents = true;
+        }
+        catch
+        {
+            // Ordner nicht erreichbar (z. B. Laufwerk fehlt): list meldet das dem Handy
+        }
+        Interlocked.Increment(ref Activity.Rev);
+    }
+
+    private async Task AcceptLoop()
+    {
+        while (!_cts.IsCancellationRequested)
+        {
+            TcpClient c;
+            try
+            {
+                c = await _listener.AcceptTcpClientAsync(_cts.Token);
+            }
+            catch
+            {
+                break;
+            }
+            _ = Task.Run(async () =>
+            {
+                using (c)
+                {
+                    try
+                    {
+                        await Handle(c);
+                    }
+                    catch
+                    {
+                        // Verbindung abgebrochen oder Unsinn geschickt: nur diese Verbindung endet
+                    }
+                }
+            });
+        }
+    }
+
+    private async Task Handle(TcpClient client)
+    {
+        client.NoDelay = true;
+        await using var ssl = new SslStream(client.GetStream(), false);
+        using var auth = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        auth.CancelAfter(TimeSpan.FromSeconds(15));
+        await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = _cert }, auth.Token);
+        var input = new BufferedStream(ssl, 64 * 1024);
+        Device? dev = null;
+        while (true)
+        {
+            var line = await ReadLine(input);
+            if (line == null) return;
+            var req = JsonNode.Parse(line)?.AsObject() ?? throw new InvalidDataException();
+            var op = (string?)req["op"];
+            if (op == "pair")
+            {
+                await Pair(ssl, req);
+                continue;
+            }
+            if (op == "hello")
+            {
+                dev = App.Settings.FindDevice((string?)req["token"]);
+                if (dev == null)
+                {
+                    await Reply(ssl, new { ok = false, error = "unpaired" });
+                    return;
+                }
+                if (App.Settings.Paused)
+                {
+                    await Reply(ssl, new { ok = false, error = "paused" });
+                    return;
+                }
+                lock (Settings.Lock) dev.LastSeen = DateTime.Now;
+                Activity.Seen(dev.Name);
+                await Reply(ssl, new { ok = true, name = Environment.MachineName, fid = App.Settings.FolderId, rev = Interlocked.Read(ref Activity.Rev) });
+                continue;
+            }
+            if (dev == null) return;
+            switch (op)
+            {
+                case "rev":
+                    Activity.Seen(dev.Name);
+                    await Reply(ssl, new { rev = Interlocked.Read(ref Activity.Rev), paused = App.Settings.Paused });
+                    break;
+                case "list":
+                    await List(ssl);
+                    break;
+                case "get":
+                    await Get(ssl, req);
+                    break;
+                case "put":
+                    await Put(ssl, input, req);
+                    break;
+                case "del":
+                    await Del(ssl, req);
+                    break;
+                case "unpair":
+                    lock (Settings.Lock) App.Settings.Devices.Remove(dev);
+                    App.Settings.Save();
+                    await Reply(ssl, new { ok = true });
+                    return;
+                default:
+                    return;
+            }
+        }
+    }
+
+    private async Task Pair(Stream s, JsonObject req)
+    {
+        var name = ((string?)req["name"] ?? "Handy").Trim();
+        if (name.Length > 60) name = name[..60];
+        var token = (string?)req["token"];
+        if (token is not { Length: >= 32 and <= 200 })
+        {
+            await Reply(s, new { ok = false, error = "token" });
+            return;
+        }
+        var ok = await _askPair(name, Cert.PairCode(_fp, token));
+        if (ok)
+        {
+            lock (Settings.Lock)
+            {
+                App.Settings.Devices.RemoveAll(d => d.Name == name); // dasselbe Handy neu gekoppelt: alten Schlüssel ersetzen
+                App.Settings.Devices.Add(new Device { Name = name, TokenHash = Settings.Hash(token), Paired = DateTime.Now });
+            }
+            App.Settings.Save();
+        }
+        await Reply(s, ok ? new { ok = true, name = Environment.MachineName } : (object)new { ok = false, error = "denied" });
+    }
+
+    private static async Task List(Stream s)
+    {
+        if (!Directory.Exists(Root))
+        {
+            await Reply(s, new { ok = false, error = "nofolder" }); // nie eine leere Liste melden, sonst löscht das Handy alles
+            return;
+        }
+        var files = new List<object>();
+        var opt = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+        foreach (var f in new DirectoryInfo(Root).EnumerateFiles("*", opt))
+        {
+            var rel = SafePath.Relative(Root, f.FullName);
+            if (rel.Split('/').Any(SafePath.Ignored)) continue;
+            files.Add(new { p = rel, s = f.Length, m = new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds() });
+        }
+        await Reply(s, new { ok = true, files });
+    }
+
+    private static async Task Get(Stream s, JsonObject req)
+    {
+        var full = SafePath.Resolve(Root, (string?)req["p"]);
+        FileStream fs;
+        try
+        {
+            if (full == null) throw new FileNotFoundException();
+            fs = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan);
+        }
+        catch
+        {
+            await Reply(s, new { ok = false, error = "missing" });
+            return;
+        }
+        await using (fs)
+        {
+            var size = fs.Length;
+            var offset = Math.Clamp((long?)req["o"] ?? 0, 0, size);
+            var m = new DateTimeOffset(File.GetLastWriteTimeUtc(full!)).ToUnixTimeMilliseconds();
+            await Reply(s, new { ok = true, s = size, m });
+            fs.Position = offset;
+            var t = Activity.Add(Path.GetFileName(full!), Direction.ToPhone, size);
+            t.Done = offset;
+            await Copy(fs, s, size - offset, t); // wird die Datei währenddessen kürzer, bricht die Verbindung ab und das Handy versucht es neu
+            await s.FlushAsync();
+        }
+    }
+
+    private static async Task Put(Stream s, Stream input, JsonObject req)
+    {
+        var full = SafePath.Resolve(Root, (string?)req["p"]);
+        var size = (long?)req["s"] ?? -1;
+        var m = (long?)req["m"] ?? 0;
+        if (full == null || size < 0)
+        {
+            await Reply(s, new { ok = false, error = "path" });
+            return;
+        }
+        var dir = Path.GetDirectoryName(full)!;
+        Directory.CreateDirectory(dir);
+        // Halbe Übertragung mit Größe und Zeit im Namen: nur dieselbe Fassung wird fortgesetzt
+        var part = Path.Combine(dir, $"{SafePath.Own}-part-{size}-{m}-{Path.GetFileName(full)}");
+        var have = File.Exists(part) ? Math.Min(new FileInfo(part).Length, size) : 0;
+        await Reply(s, new { ok = true, o = have });
+        var t = Activity.Add(Path.GetFileName(full), Direction.FromPhone, size);
+        t.Done = have;
+        if (!File.Exists(part)) File.Create(part).Dispose();
+        File.SetAttributes(part, FileAttributes.Hidden); // im Explorer unsichtbar, bis sie fertig ist
+        await using (var fs = new FileStream(part, FileMode.Open, FileAccess.Write, FileShare.None, 1 << 16))
+        {
+            fs.SetLength(have);
+            fs.Position = have;
+            await Copy(input, fs, size - have, t);
+        }
+        File.SetAttributes(part, FileAttributes.Normal);
+        if (m > 0) File.SetLastWriteTimeUtc(part, DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime);
+        if (File.Exists(full) && !Recycle.File(full)) File.Delete(full); // alte Fassung in den Papierkorb
+        File.Move(part, full, true);
+        await Reply(s, new { ok = true, m = new DateTimeOffset(File.GetLastWriteTimeUtc(full)).ToUnixTimeMilliseconds() });
+    }
+
+    private static async Task Del(Stream s, JsonObject req)
+    {
+        var full = SafePath.Resolve(Root, (string?)req["p"]);
+        if (full != null && File.Exists(full))
+        {
+            Activity.Add(Path.GetFileName(full), Direction.Deleted, 0);
+            if (!Recycle.File(full))
+            {
+                await Reply(s, new { ok = false, error = "busy" });
+                return;
+            }
+            Recycle.EmptyParents(Root, full);
+        }
+        await Reply(s, new { ok = true });
+    }
+
+    private static async Task Copy(Stream from, Stream to, long count, Transfer t)
+    {
+        var buf = ArrayPool<byte>.Shared.Rent(256 * 1024);
+        try
+        {
+            while (count > 0)
+            {
+                var n = await from.ReadAsync(buf.AsMemory(0, (int)Math.Min(buf.Length, count)));
+                if (n == 0) throw new EndOfStreamException();
+                await to.WriteAsync(buf.AsMemory(0, n));
+                count -= n;
+                Interlocked.Add(ref t.Done, n);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buf);
+        }
+    }
+
+    private static async Task Reply(Stream s, object o)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(o);
+        await s.WriteAsync(bytes);
+        await s.WriteAsync("\n"u8.ToArray());
+        await s.FlushAsync();
+    }
+
+    private static async Task<string?> ReadLine(Stream s)
+    {
+        var buf = new MemoryStream();
+        var one = new byte[1];
+        while (true)
+        {
+            if (await s.ReadAsync(one) == 0) return buf.Length == 0 ? null : throw new EndOfStreamException();
+            if (one[0] == (byte)'\n') return Encoding.UTF8.GetString(buf.GetBuffer(), 0, (int)buf.Length);
+            if (buf.Length >= MaxLine) throw new InvalidDataException("Zeile zu lang");
+            buf.WriteByte(one[0]);
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _listener.Stop();
+        _watcher?.Dispose();
+    }
+}

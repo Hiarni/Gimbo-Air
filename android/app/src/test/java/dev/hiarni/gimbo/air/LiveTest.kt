@@ -1,0 +1,128 @@
+package dev.hiarni.gimbo.air
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeNotNull
+import org.junit.Test
+import java.io.File
+import java.net.InetAddress
+import java.security.SecureRandom
+import java.util.Base64
+import kotlin.random.Random
+
+/**
+ * Ende-zu-Ende gegen das laufende PC-Programm (Debug-Build mit GIMBO_AIR_AUTOPAIR=1 und eigenem GIMBO_AIR_HOME).
+ * Läuft nur mit -Pgimbo.pc=<Adresse> -Pgimbo.pcdir=<Air-Ordner des PCs>, sonst übersprungen.
+ */
+class LiveTest {
+    private fun content(dir: File) = dir.walkTopDown().onEnter { !it.name.startsWith(".gimbo") }.filter { it.isFile }
+        .associate { it.relativeTo(dir).invariantSeparatorsPath to sha256Hex(it.readBytes()) }
+
+    @Test fun abgleichMitEchtemPc() {
+        val host = System.getProperty("gimbo.pc")
+        assumeNotNull(host)
+        val pcDir = File(System.getProperty("gimbo.pcdir")!!)
+        val phoneDir = kotlin.io.path.createTempDirectory("air-handy").toFile()
+        val store = FolderStore(phoneDir)
+        val baseFile = File(phoneDir.parentFile, phoneDir.name + "-base.json")
+
+        val found = discover(listOf(InetAddress.getByName(host)))
+        assertEquals(1, found.size)
+        val pc = found[0]
+
+        // Koppeln (der Test-PC lässt ohne Rückfrage zu); die Zahl ist auf beiden Seiten aus Fingerabdruck und Schlüssel gerechnet
+        val token = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
+        AirClient.connect(pc.host, pc.port, null).use { c ->
+            assertEquals(pc.fingerprint, c.fingerprint)
+            assertTrue(c.call(JSONObject().put("op", "pair").put("name", "Testhandy").put("token", token)).getBoolean("ok"))
+        }
+        // Fremder Fingerabdruck: keine Verbindung; fremder Schlüssel: abgewiesen
+        assertTrue(runCatching { AirClient.connect(pc.host, pc.port, "00".repeat(32)) }.isFailure)
+        AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+            assertEquals("unpaired", (runCatching { c.hello("x".repeat(43)) }.exceptionOrNull() as RemoteError).code)
+        }
+
+        val log = ArrayList<String>()
+        fun sync(force: Boolean = false): SyncResult = AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+            val fid = c.hello(token).getString("fid")
+            val base = BaseFile.load(baseFile, fid)
+            Syncer(c, store, base, object : SyncListener {
+                override fun skipped(path: String, reason: String) {
+                    log += "$path: $reason"
+                }
+            }) { BaseFile.save(baseFile, fid, base) }.run(force)
+        }
+
+        // 1. Erstes Treffen: beide Seiten haben Dateien, eine davon gleich
+        pcDir.mkdirs()
+        File(pcDir, "a.txt").writeText("vom PC")
+        File(pcDir, "Urlaub/Strand").mkdirs()
+        File(pcDir, "Urlaub/Strand/groß.bin").writeBytes(Random(1).nextBytes(3_500_000))
+        File(pcDir, "same.txt").writeText("gleich")
+        File(phoneDir, "c.txt").writeText("vom Handy")
+        File(phoneDir, "same.txt").writeText("gleich")
+        File(phoneDir, "Ä ö ü/ß.txt").apply { parentFile!!.mkdirs() }.writeText("Umlaute")
+        val r1 = sync()
+        assertEquals(content(pcDir), content(phoneDir))
+        assertEquals(2, r1.down)
+        assertEquals(2, r1.up)
+        assertEquals(0, sync().let { it.up + it.down + it.deleted })
+
+        // 2. Am PC geändert, am Handy gelöscht
+        Thread.sleep(20)
+        File(pcDir, "a.txt").writeText("vom PC, geändert")
+        File(phoneDir, "c.txt").delete()
+        val r2 = sync()
+        assertEquals(1, r2.down)
+        assertEquals(1, r2.deleted)
+        assertFalse(File(pcDir, "c.txt").exists())
+        assertEquals(content(pcDir), content(phoneDir))
+
+        // 3. Am PC gelöscht (ganzer Ordner), am Handy neu
+        File(pcDir, "Urlaub").deleteRecursively()
+        File(phoneDir, "neu.txt").writeText("neu")
+        sync()
+        assertFalse(File(phoneDir, "Urlaub/Strand/groß.bin").exists())
+        assertEquals(content(pcDir), content(phoneDir))
+
+        // 4. Beide geändert: beide Fassungen bleiben
+        Thread.sleep(20)
+        File(pcDir, "same.txt").writeText("PC-Fassung")
+        File(phoneDir, "same.txt").writeText("Handy-Fassung!")
+        sync()
+        assertEquals("Handy-Fassung!", File(pcDir, "same.txt").readText())
+        assertEquals("PC-Fassung", File(phoneDir, "same (PC).txt").readText())
+        assertEquals(content(pcDir), content(phoneDir))
+
+        // 5. Böse Pfade und Namen, die Windows nicht kennt, prallen am PC ab; die Verbindung bleibt nutzbar
+        AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+            c.hello(token)
+            for (p in listOf("../raus.txt", "a/../../raus.txt", "C:/raus.txt", "/raus.txt", ".gimbo-part-x", "frage?.txt", "con.txt", "a/aux", "punkt.")) {
+                assertNotNull(runCatching { c.put(p, Meta(1, 0), { "x".byteInputStream() }) }.exceptionOrNull() as? RemoteError)
+            }
+            assertEquals("missing", (runCatching { c.get("../settings.json", 0) { _, _ -> } }.exceptionOrNull() as RemoteError).code)
+        }
+        assertFalse(File(pcDir.parentFile, "raus.txt").exists())
+
+        // 7. PC-Ordner plötzlich leer: Handy löscht nicht alles, nur mit Bestätigung
+        (1..25).forEach { File(phoneDir, "viele/$it.txt").apply { parentFile!!.mkdirs() }.writeText("$it") }
+        sync()
+        pcDir.listFiles()!!.forEach { it.deleteRecursively() }
+        assertTrue(sync().held > 20)
+        assertTrue(File(phoneDir, "viele/1.txt").exists())
+        sync(force = true)
+        assertFalse(File(phoneDir, "viele/1.txt").exists())
+
+        // Entkoppeln
+        AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+            c.hello(token)
+            assertTrue(c.call(JSONObject().put("op", "unpair")).getBoolean("ok"))
+        }
+        println("Übersprungen: $log")
+        phoneDir.deleteRecursively()
+        baseFile.delete()
+    }
+}

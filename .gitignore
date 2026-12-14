@@ -1,0 +1,24 @@
+# Windows (.NET)
+bin/
+obj/
+*.user
+.vs/
+publish/
+setup-out/
+
+# Android (Gradle)
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+.kotlin/
+
+# Signierschlüssel und Passwörter nie ins Repo (bei GitHub nur als Secret)
+*.jks
+*.keystore
+*.p12
+*.pfx
+passwort*.txt
+keystore.properties

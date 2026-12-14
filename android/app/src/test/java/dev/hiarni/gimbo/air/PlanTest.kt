@@ -1,0 +1,43 @@
+package dev.hiarni.gimbo.air
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PlanTest {
+    private val m = Meta(10, 100)
+    private val b = Base(10, 100, 100)
+
+    private fun acts(r: Meta?, l: Meta?, base: Base?) =
+        plan(listOfNotNull(r?.let { "f" to it }).toMap(), listOfNotNull(l?.let { "f" to it }).toMap(), listOfNotNull(base?.let { "f" to it }).toMap()).acts
+
+    @Test fun neuAmPc() = assertEquals(listOf(Act.Download("f")), acts(m, null, null))
+    @Test fun neuAmHandy() = assertEquals(listOf(Act.Upload("f")), acts(null, m, null))
+    @Test fun unveraendert() = assertEquals(emptyList<Act>(), acts(m, m, b))
+    @Test fun amPcGeaendert() = assertEquals(listOf(Act.Download("f")), acts(Meta(10, 200), m, b))
+    @Test fun amHandyGeaendert() = assertEquals(listOf(Act.Upload("f")), acts(m, Meta(11, 100), b))
+    @Test fun amPcGeloescht() = assertEquals(listOf(Act.DeleteLocal("f")), acts(null, m, b))
+    @Test fun amHandyGeloescht() = assertEquals(listOf(Act.DeleteRemote("f")), acts(m, null, b))
+    @Test fun beideGeloescht() = assertEquals(listOf(Act.Forget("f")), acts(null, null, b))
+    @Test fun aenderungSchlaegtLoeschungPc() = assertEquals(listOf(Act.Download("f")), acts(Meta(12, 300), null, b))
+    @Test fun aenderungSchlaegtLoeschungHandy() = assertEquals(listOf(Act.Upload("f")), acts(null, Meta(12, 300), b))
+    @Test fun beideGeaendert() = assertEquals(listOf(Act.Conflict("f")), acts(Meta(12, 300), Meta(13, 400), b))
+    @Test fun erstesTreffenGleich() = assertEquals(listOf(Act.Adopt("f")), acts(Meta(10, 5), Meta(10, 9), null))
+    @Test fun erstesTreffenVerschieden() = assertEquals(listOf(Act.Conflict("f")), acts(Meta(10, 5), Meta(11, 9), null))
+
+    @Test fun pcOrdnerPloetzlichLeer() {
+        val base = (1..30).associate { "d$it" to b }
+        val local = (1..30).associate { "d$it" to m }
+        val p = plan(emptyMap(), local, base)
+        assertEquals(30, p.held)
+        assertEquals(emptyList<Act>(), p.acts)
+        assertEquals(30, plan(emptyMap(), local, base, allowMassDelete = true).acts.size)
+    }
+
+    @Test fun konfliktName() {
+        assertEquals("Urlaub/Foto (PC).jpg", conflictName("Urlaub/Foto.jpg"))
+        assertEquals("a.b/Notiz (PC)", conflictName("a.b/Notiz"))
+        assertEquals("datei.tar (PC).gz", conflictName("datei.tar.gz"))
+    }
+
+    @Test fun koppelZahlWieAmPc() = assertEquals(7, pairCode("ab".repeat(32), "x".repeat(40)).length)
+}

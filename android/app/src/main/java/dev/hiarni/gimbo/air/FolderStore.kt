@@ -1,0 +1,89 @@
+package dev.hiarni.gimbo.air
+
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+
+/**
+ * Der Air-Ordner als normaler Ordner (am Handy mit „Zugriff auf alle Dateien“, in den Tests ein Temp-Ordner).
+ * Hilfsdateien liegen unter .gimbo-… und werden nie abgeglichen: halbe Übertragungen und der Papierkorb (30 Tage).
+ * [changed] meldet neue oder entfernte Dateien (am Handy: Medienscanner, damit die Galerie sie sieht).
+ */
+class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : Store {
+    private val parts = File(root, ".gimbo-parts")
+    val bin = File(root, ".gimbo-papierkorb")
+
+    override fun list(): Map<String, Meta> = root.walkTopDown()
+        .onEnter { !it.name.startsWith(".gimbo") }
+        .filter { it.isFile && !it.name.startsWith(".gimbo") }
+        .associate { it.relativeTo(root).invariantSeparatorsPath to Meta(it.length(), it.lastModified()) }
+
+    override fun read(path: String, offset: Long): InputStream = FileInputStream(File(root, path)).apply {
+        if (offset > 0) channel.position(offset)
+    }
+
+    override fun partLength(key: String) = File(parts, key).length()
+
+    override fun appendPart(key: String): OutputStream {
+        parts.mkdirs()
+        return FileOutputStream(File(parts, key), true)
+    }
+
+    override fun commitPart(key: String, path: String): Meta {
+        val f = File(root, path)
+        if (f.exists()) trash(path)
+        f.parentFile?.mkdirs()
+        if (!File(parts, key).renameTo(f)) throw IOException("Ablegen fehlgeschlagen: $path")
+        changed(f)
+        return Meta(f.length(), f.lastModified())
+    }
+
+    override fun dropPart(key: String) {
+        File(parts, key).delete()
+    }
+
+    /** In den Papierkorb: Name mit Zeitstempel vorn, damit [purge] alte Einträge erkennt. */
+    override fun trash(path: String) {
+        val f = File(root, path)
+        bin.mkdirs()
+        val t = File(bin, "${System.currentTimeMillis()}-${path.replace('/', '_')}")
+        if (!f.renameTo(t)) throw IOException("Papierkorb fehlgeschlagen: $path")
+        changed(f)
+        var dir = f.parentFile
+        while (dir != null && dir != root && dir.list()?.isEmpty() == true) { // leere Ordner wie am PC mit entfernen
+            dir.delete()
+            dir = dir.parentFile
+        }
+    }
+
+    /** Papierkorb-Einträge älter als [days] Tage endgültig löschen, halbe Übertragungen nach einer Woche. */
+    fun purge(days: Int = 30) {
+        val old = System.currentTimeMillis() - days * 86_400_000L
+        bin.listFiles()?.forEach { if ((it.name.substringBefore('-').toLongOrNull() ?: 0) < old) it.deleteRecursively() }
+        parts.listFiles()?.forEach { if (it.lastModified() < System.currentTimeMillis() - 7 * 86_400_000L) it.delete() }
+    }
+
+    /** Datei von außen (Teilen, „+“) in den Ordner [dir] übernehmen, ohne etwas zu überschreiben. */
+    fun import(dir: File, name: String, src: InputStream): File {
+        dir.mkdirs()
+        val clean = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifEmpty { "Datei" }
+        var f = File(dir, clean)
+        var i = 2
+        while (f.exists()) {
+            f = File(dir, clean.substringBeforeLast('.', clean) + " ($i)" + (if ('.' in clean) "." + clean.substringAfterLast('.') else ""))
+            i++
+        }
+        val part = File(dir, ".gimbo-in-${System.nanoTime()}")
+        try {
+            src.use { i2 -> FileOutputStream(part).use { i2.copyTo(it, 256 * 1024) } }
+            if (!part.renameTo(f)) throw IOException("Ablegen fehlgeschlagen: $name")
+        } finally {
+            part.delete()
+        }
+        changed(f)
+        return f
+    }
+}

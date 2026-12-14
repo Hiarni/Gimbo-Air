@@ -1,0 +1,229 @@
+package dev.hiarni.gimbo.air
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.media.MediaScannerConnection
+import android.net.ConnectivityManager
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.concurrent.atomic.AtomicBoolean
+
+enum class Phase { Idle, Searching, Syncing, Synced, Offline, Paused, Unpaired, NoFolder }
+
+data class Progress(val name: String, val dir: Dir, val done: Long, val total: Long)
+
+data class Status(
+    val phase: Phase = Phase.Idle,
+    val current: Progress? = null,
+    val queued: Int = 0,
+    /** Zurückgehaltene Löschungen (viele auf einmal): erst nach Bestätigung. */
+    val held: Int = 0,
+    val lastSync: Long = 0,
+)
+
+data class HistoryItem(val name: String, val dir: Dir, val time: Long)
+
+/** Gekoppelter PC, wie beim Koppeln gemerkt. host/port ändern sich, der Fingerabdruck nie. */
+data class Pc(val name: String, val fingerprint: String, val host: String, val port: Int, val token: String)
+
+/** Zustand und Abläufe der App: Kopplung, Ordner, Abgleich. Ein Abgleich läuft nie doppelt. */
+object Air {
+    private val running = AtomicBoolean(false)
+    private val _status = MutableStateFlow(Status())
+    private val _history = MutableStateFlow<List<HistoryItem>>(emptyList())
+    val status: StateFlow<Status> = _status
+    val history: StateFlow<List<HistoryItem>> = _history
+
+    private fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences("air", Context.MODE_PRIVATE)
+
+    fun pc(ctx: Context): Pc? = prefs(ctx).run {
+        val fp = getString("fp", null) ?: return null
+        Pc(getString("name", "PC")!!, fp, getString("host", "")!!, getInt("port", TCP_PORT), getString("token", "")!!)
+    }
+
+    private fun savePc(ctx: Context, pc: Pc?) = prefs(ctx).edit().apply {
+        if (pc == null) clear().putString("folder", folder(ctx).path) else putString("name", pc.name).putString("fp", pc.fingerprint)
+            .putString("host", pc.host).putInt("port", pc.port).putString("token", pc.token)
+    }.apply()
+
+    fun folder(ctx: Context): File = File(prefs(ctx).getString("folder", null) ?: File(Environment.getExternalStorageDirectory(), "Gimbo Air").path)
+
+    fun setFolder(ctx: Context, f: File) {
+        prefs(ctx).edit().putString("folder", f.path).apply()
+        syncSoon(ctx)
+    }
+
+    /** Darf die App Dateien lesen und schreiben? (ab Android 11 „Zugriff auf alle Dateien“) */
+    fun hasStorage(ctx: Context): Boolean = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
+    else ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    fun store(ctx: Context) = FolderStore(folder(ctx)) { f ->
+        MediaScannerConnection.scanFile(ctx.applicationContext, arrayOf(f.path), null, null) // Galerie und andere Apps sehen es sofort
+    }
+
+    fun deviceName(ctx: Context): String =
+        Settings.Global.getString(ctx.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() } ?: Build.MODEL
+
+    /** Ziele für „GIMBO-AIR?“: allgemeiner Broadcast und der des aktuellen WLANs. */
+    fun broadcastTargets(ctx: Context): List<InetAddress> {
+        val out = mutableListOf<InetAddress>(InetAddress.getByName("255.255.255.255"))
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        cm.getLinkProperties(cm.activeNetwork)?.linkAddresses?.forEach { la ->
+            val a = la.address as? Inet4Address ?: return@forEach
+            val ip = a.address.fold(0) { acc, b -> (acc shl 8) or (b.toInt() and 0xff) }
+            val mask = if (la.prefixLength == 0) 0 else -1 shl (32 - la.prefixLength)
+            val bc = ip or mask.inv()
+            out += InetAddress.getByAddress(byteArrayOf((bc ushr 24).toByte(), (bc ushr 16).toByte(), (bc ushr 8).toByte(), bc.toByte()))
+        }
+        return out
+    }
+
+    // ---------------------------------------------------------------- Koppeln
+
+    fun newToken(): String = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
+
+    /** Am PC nachfragen (blockiert, bis der PC antwortet); true = der PC hat zugelassen. Gespeichert wird erst mit [confirmPair]. */
+    fun requestPair(ctx: Context, client: AirClient, token: String): Boolean = runCatching {
+        client.soTimeout(150_000)
+        client.call(JSONObject().put("op", "pair").put("name", deviceName(ctx)).put("token", token))
+        true
+    }.getOrDefault(false)
+
+    fun confirmPair(ctx: Context, found: FoundPc, token: String) {
+        savePc(ctx, Pc(found.name, found.fingerprint, found.host, found.port, token))
+        File(ctx.filesDir, "base.json").delete()
+        _status.update { Status() }
+        Background.setup(ctx)
+        syncSoon(ctx)
+    }
+
+    /** Entkoppeln: am PC abmelden (wenn erreichbar) und alles vergessen. Dateien bleiben auf beiden Seiten. */
+    fun unpair(ctx: Context) {
+        val pc = pc(ctx) ?: return
+        runCatching { connect(ctx, pc)?.use { it.hello(pc.token); it.call(JSONObject().put("op", "unpair")) } }
+        savePc(ctx, null)
+        File(ctx.filesDir, "base.json").delete()
+        _status.update { Status(phase = Phase.Unpaired) }
+    }
+
+    // ---------------------------------------------------------------- Abgleich
+
+    /** Erst die zuletzt bekannte Adresse, sonst im WLAN suchen (nur der PC mit dem gemerkten Fingerabdruck). */
+    fun connect(ctx: Context, pc: Pc): AirClient? {
+        if (pc.host.isNotEmpty()) runCatching { return AirClient.connect(pc.host, pc.port, pc.fingerprint) }
+        val f = discover(broadcastTargets(ctx)).firstOrNull { it.fingerprint == pc.fingerprint } ?: return null
+        prefs(ctx).edit().putString("host", f.host).putInt("port", f.port).putString("name", f.name).apply()
+        return runCatching { AirClient.connect(f.host, f.port, pc.fingerprint) }.getOrNull()
+    }
+
+    /** Im Hintergrund abgleichen lassen (Job, braucht WLAN). */
+    fun syncSoon(ctx: Context) = Background.now(ctx)
+
+    /** Ein Abgleich, blockierend (Job oder Thread der App). Läuft schon einer, passiert nichts. */
+    fun sync(ctx: Context, allowMassDelete: Boolean = false) {
+        if (!running.compareAndSet(false, true)) return
+        try {
+            loadHistory(ctx)
+            val pc = pc(ctx)
+            when {
+                pc == null -> return _status.update { it.copy(phase = Phase.Unpaired) }
+                !hasStorage(ctx) -> return _status.update { it.copy(phase = Phase.NoFolder) }
+            }
+            pc!!
+            _status.update { it.copy(phase = Phase.Searching) }
+            val client = connect(ctx, pc) ?: return _status.update { it.copy(phase = Phase.Offline, current = null) }
+            client.use { c ->
+                val hello = try {
+                    c.hello(pc.token)
+                } catch (e: RemoteError) {
+                    if (e.code == "unpaired") {
+                        savePc(ctx, null) // am PC entkoppelt
+                        return _status.update { Status(phase = Phase.Unpaired) }
+                    }
+                    return _status.update { it.copy(phase = if (e.code == "paused") Phase.Paused else Phase.Offline) }
+                }
+                if (hello.optString("name").isNotEmpty() && hello.getString("name") != pc.name) {
+                    prefs(ctx).edit().putString("name", hello.getString("name")).apply()
+                }
+                val store = store(ctx)
+                store.root.mkdirs()
+                store.purge()
+                val fid = hello.getString("fid") + "|" + store.root.path // anderer Ordner auf einer Seite: neu zusammenführen
+                val baseFile = File(ctx.filesDir, "base.json")
+                val base = BaseFile.load(baseFile, fid)
+                _status.update { it.copy(phase = Phase.Syncing) }
+                val result = Syncer(c, store, base, Listener(ctx)) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete)
+                lastRev = hello.optLong("rev", -1)
+                _status.update { Status(phase = Phase.Synced, held = result.held, lastSync = System.currentTimeMillis()) }
+            }
+        } catch (e: IOException) {
+            _status.update { it.copy(phase = Phase.Offline, current = null) } // WLAN weg o. Ä.: beim nächsten Mal weiter
+        } finally {
+            saveHistory(ctx)
+            running.set(false)
+        }
+    }
+
+    @Volatile
+    private var lastRev = -1L
+
+    /** Bei offener App: hat sich am PC etwas geändert? Hält die Verbindung offen und fragt alle paar Sekunden. */
+    fun watch(ctx: Context, alive: () -> Boolean) {
+        val pc = pc(ctx) ?: return
+        while (alive()) {
+            runCatching {
+                connect(ctx, pc)?.use { c ->
+                    c.hello(pc.token)
+                    while (alive()) {
+                        val rev = c.call(JSONObject().put("op", "rev")).getLong("rev")
+                        if (rev != lastRev && !running.get()) sync(ctx)
+                        Thread.sleep(3000)
+                    }
+                }
+            }
+            if (alive()) Thread.sleep(5000)
+        }
+    }
+
+    private class Listener(val ctx: Context) : SyncListener {
+        override fun progress(path: String, dir: Dir, done: Long, total: Long) {
+            _status.update { it.copy(current = Progress(path.substringAfterLast('/'), dir, done, total)) }
+        }
+
+        override fun finished(path: String, dir: Dir) {
+            _status.update { it.copy(current = null) }
+            _history.update { (listOf(HistoryItem(path.substringAfterLast('/'), dir, System.currentTimeMillis())) + it).take(100) }
+        }
+    }
+
+    // ---------------------------------------------------------------- Verlauf (klein, als JSON)
+
+    private var historyLoaded = false
+
+    fun loadHistory(ctx: Context) {
+        if (historyLoaded) return
+        historyLoaded = true
+        runCatching {
+            val a = JSONArray(File(ctx.filesDir, "verlauf.json").readText())
+            _history.value = (0 until a.length()).map { a.getJSONArray(it).let { e -> HistoryItem(e.getString(0), Dir.valueOf(e.getString(1)), e.getLong(2)) } }
+        }
+    }
+
+    private fun saveHistory(ctx: Context) = runCatching {
+        val a = JSONArray()
+        _history.value.forEach { a.put(JSONArray().put(it.name).put(it.dir.name).put(it.time)) }
+        File(ctx.filesDir, "verlauf.json").writeText(a.toString())
+    }
+}

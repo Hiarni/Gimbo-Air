@@ -1,0 +1,75 @@
+<div align="center">
+
+<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <b>Deutsch</b> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <a href="README.en.md">English</a>
+
+<img src="docs/icon.png" width="112" alt="Gimbo Air">
+
+# Gimbo Air
+
+**Dateien zwischen PC und Handy, ohne Kabel, Cloud und Konto.**
+
+Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · kostenlos, ohne Werbung und Tracking
+
+[Download](../../releases/latest) · [So funktioniert's](#so-funktionierts) · [Funktionen](#funktionen) · [Einrichten](#einrichten) · [Bauen](#bauen) · [Änderungen](CHANGELOG.md)
+
+<sub>Windows 10/11 (64 Bit) · Android ab 8 · Deutsch und Englisch</sub>
+
+</div>
+
+<p align="center"><img src="docs/handy-app.png" width="760" alt="Handy-App: Dateien, Verlauf, Koppeln"></p>
+<p align="center"><img src="docs/pc.png" width="760" alt="PC: Einstellungen und Infobereich"></p>
+
+## So funktioniert's
+
+1. **Am PC** Gimbo Air starten und einen Ordner wählen. Das Programm läuft still im Infobereich.
+2. **Am Handy** die App öffnen. Sie findet den PC im WLAN von selbst; an beiden Geräten erscheint dieselbe Zahl, einmal bestätigen.
+3. **Fertig.** Was du am PC in den Ordner legst, landet am Handy, und umgekehrt genauso. War ein Gerät aus, holt es alles nach, sobald beide wieder im selben WLAN sind, ohne dass du die App öffnest.
+
+## Funktionen
+
+| Bereich | Was es tut |
+|---|---|
+| **Ordner** | Am PC und am Handy frei wählbar. Beide Seiten bleiben gleich, auch bei Änderungen, Unterordnern und Löschungen |
+| **Koppeln** | Wie bei Bluetooth: Das Handy findet den PC im WLAN, an beiden Geräten steht dieselbe Zahl, einmal bestätigen. Kein Konto, kein QR-Code |
+| **Abgleich** | Sofort beim Verbinden mit dem WLAN und solange die App offen ist (Änderungen am PC sind nach wenigen Sekunden da), sonst etwa alle 15 Minuten im Hintergrund. Abgebrochene Übertragungen laufen an der Stelle weiter |
+| **Handy-App** | Datei-Explorer für den Air-Ordner mit Vorschaubildern und Filtern, Verlauf mit laufender Übertragung, „Teilen › Gimbo Air“ aus jeder App, „+“ zum Hinzufügen |
+| **PC** | Nur ein Symbol im Infobereich: Klick zeigt Handy, Ordner und die letzten Übertragungen, dazu Anhalten und eine Einstellungsseite. Der Windows-Explorer ist die eigentliche Oberfläche |
+| **Sicher** | Verschlüsselt (TLS), nur gekoppelte Geräte, kein Internet nötig. Gelöschtes landet am PC im Papierkorb und am Handy 30 Tage in `.gimbo-papierkorb`. Ändern sich beide Seiten gleichzeitig, bleiben beide Fassungen erhalten. Fehlen auf einmal sehr viele Dateien, fragt die App nach, bevor sie löscht |
+
+## Einrichten
+
+1. **PC:** `Gimbo-Air-Setup-….exe` aus [Releases](../../releases/latest) ausführen (ohne Administratorrechte). Beim ersten Start fragt Windows, ob Gimbo Air ins Netzwerk darf: für **private Netzwerke zulassen**, sonst findet das Handy den PC nicht.
+2. **Handy:** `Gimbo-Air-….apk` aus [Releases](../../releases/latest) am Handy öffnen und installieren (beim ersten Mal das Installieren aus dieser Quelle erlauben). Die App bittet um **Zugriff auf alle Dateien**, damit der Air-Ordner frei wählbar ist; Dateien verlassen dabei nie dein WLAN.
+3. Am Handy **PC suchen**, die Zahl an beiden Geräten vergleichen und bestätigen. Standardordner: `C:\Users\<Name>\Gimbo Air` am PC und `Gimbo Air` im Handyspeicher, beide jederzeit änderbar.
+
+**Gut zu wissen:** Der PC muss an sein und Gimbo Air laufen (das Setup trägt es in den Autostart ein). Löschst du am Handy, wandert die Datei am PC in den Papierkorb, und umgekehrt.
+
+<p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Air"></p>
+
+## Lizenz und Rechtliches
+
+- **Lizenz:** Gimbo Air steht unter der [MIT-Lizenz](LICENSE). Nutzen, ändern und weitergeben ist erlaubt, solange der Copyright-Hinweis erhalten bleibt. Die Software wird ohne Gewähr bereitgestellt.
+- **Drittanbieter:** Die Handy-App enthält AndroidX und Jetpack Compose von Google (Apache-2.0), das PC-Programm die .NET-Laufzeit (MIT).
+- **Datenschutz:** Keine Telemetrie, kein Konto, keine Cloud. Die Dateien gehen nur direkt zwischen deinen Geräten im eigenen Netzwerk.
+
+## Bauen
+
+**Windows** (.NET 10 SDK):
+
+```powershell
+dotnet publish windows/GimboAir.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
+```
+
+Ergebnis: `publish\GimboAir.exe`. Einstellungen liegen unter `%APPDATA%\Gimbo Air`. Setup: `iscc windows\installer\GimboAir.iss` (Inno Setup 6).
+
+**Android** (JDK 17 und Android SDK, Pfad in `android/local.properties`):
+
+```powershell
+cd android; ./gradlew assembleRelease
+```
+
+Ergebnis: `android/app/build/outputs/apk/release/app-release.apk`.
+
+---
+
+<div align="center"><sub>Entwickelt von <a href="https://github.com/Hiarni">Hiarni</a> · <a href="LICENSE">MIT-Lizenz</a></sub></div>
