@@ -89,6 +89,8 @@ interface Store {
 enum class Dir { Up, Down, DeleteHere, DeletePc }
 
 interface SyncListener {
+    /** Wie viele Dateien dieser Abgleich überträgt (für „3 von 12“). */
+    fun planned(transfers: Int) = Unit
     fun progress(path: String, dir: Dir, done: Long, total: Long) = Unit
     fun finished(path: String, dir: Dir) = Unit
     fun skipped(path: String, reason: String) = Unit
@@ -104,6 +106,7 @@ class Syncer(private val client: AirClient, private val store: Store, private va
         val remote = client.list()
         val local = store.list()
         val plan = plan(remote, local, base, allowMassDelete)
+        listener.planned(plan.acts.count { it is Act.Download || it is Act.Upload || it is Act.Conflict })
         var up = 0
         var down = 0
         var del = 0

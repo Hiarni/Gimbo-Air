@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,6 +61,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed.intValue++
+        Air.visible = true
+        Notify.cancel(this) // offen: die App zeigt den Fortschritt selbst
         if (Air.pc(this) != null && Air.hasStorage(this)) {
             Background.setup(this)
             watching = true
@@ -70,6 +73,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         watching = false
+        Air.visible = false
         super.onPause()
     }
 }
@@ -90,7 +94,20 @@ private fun AirApp(resumed: Int) {
     var picking by remember { mutableStateOf<File?>(null) }
     var pairClient by remember { mutableStateOf<AirClient?>(null) }
     var pairToken by remember { mutableStateOf("") }
+    var progress by remember { mutableStateOf(Air.showProgress(ctx)) }
+    var bin by remember(resumed, status.lastSync, tab) { mutableStateOf(Air.store(ctx).binStats()) }
+    var askClear by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
+
+    // Benachrichtigung für den Fortschritt im Hintergrund: ab Android 13 einmal um Erlaubnis bitten
+    val notifyPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(pc != null) {
+        val prefs = ctx.getSharedPreferences("air", android.content.Context.MODE_PRIVATE)
+        if (pc != null && progress && Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("askedNotify", false)) {
+            prefs.edit().putBoolean("askedNotify", true).apply()
+            notifyPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     val legacyPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { (ctx as MainActivity).recreate() }
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris: List<Uri> ->
@@ -196,7 +213,11 @@ private fun AirApp(resumed: Int) {
                         Tab.Settings -> t("Einstellungen", "Settings")
                     },
                 ) {
-                    RoundAction(Ic.Refresh, t("Jetzt abgleichen", "Sync now")) { thread { Air.sync(ctx.applicationContext) } }
+                    if (tab == Tab.History) {
+                        if (history.isNotEmpty()) RoundAction(Ic.Trash, t("Verlauf leeren", "Clear history")) { askClear = true }
+                    } else {
+                        RoundAction(Ic.Refresh, t("Jetzt abgleichen", "Sync now")) { thread { Air.sync(ctx.applicationContext) } }
+                    }
                 }
                 Box(Modifier.weight(1f)) {
                     when (tab) {
@@ -207,7 +228,8 @@ private fun AirApp(resumed: Int) {
                                 onSyncAnyway = { thread { Air.sync(ctx.applicationContext, allowMassDelete = true) } },
                             )
                             Box(
-                                Modifier.align(Alignment.BottomEnd).padding(18.dp).size(58.dp).clip(RoundedCornerShape(20.dp))
+                                Modifier.align(Alignment.BottomEnd).padding(18.dp, 18.dp, 18.dp, if (progress && status.current != null) 94.dp else 18.dp)
+                                    .size(58.dp).clip(RoundedCornerShape(20.dp))
                                     .background(AirGradient).clickable { pickFiles.launch("*/*") },
                                 contentAlignment = Alignment.Center,
                             ) { Icon(Ic.Plus, t("Dateien hinzufügen", "Add files"), tint = Color.White, modifier = Modifier.size(28.dp)) }
@@ -219,8 +241,17 @@ private fun AirApp(resumed: Int) {
                             onSync = { thread { Air.sync(ctx.applicationContext) } },
                             onUnpair = { thread { Air.unpair(ctx.applicationContext) } },
                             version = BuildConfig.VERSION_NAME,
+                            bin = bin, onEmptyBin = { thread { Air.store(ctx.applicationContext).emptyBin() }; bin = 0 to 0L },
+                            progress = progress, onProgress = { progress = it; Air.setShowProgress(ctx, it) },
                         )
                     }
+                    if (progress) ProgressCard(status, Modifier.align(Alignment.BottomCenter).padding(14.dp))
+                }
+                if (askClear) {
+                    Confirm(
+                        t("Verlauf leeren?", "Clear history?"), t("Nur die Liste wird geleert, deine Dateien bleiben unberührt.", "Only the list is cleared, your files stay untouched."),
+                        t("Leeren", "Clear"), onOk = { askClear = false; thread { Air.clearHistory(ctx.applicationContext) } }, onCancel = { askClear = false },
+                    )
                 }
                 BottomBar(tab) { tab = it }
             }

@@ -240,8 +240,7 @@ public sealed class Server : IDisposable
             var m = new DateTimeOffset(File.GetLastWriteTimeUtc(full!)).ToUnixTimeMilliseconds();
             await Reply(s, new { ok = true, s = size, m });
             fs.Position = offset;
-            var t = Activity.Add(Path.GetFileName(full!), Direction.ToPhone, size);
-            t.Done = offset;
+            var t = Activity.Add(Path.GetFileName(full!), Direction.ToPhone, size, offset);
             await Copy(fs, s, size - offset, t); // wird die Datei währenddessen kürzer, bricht die Verbindung ab und das Handy versucht es neu
             await s.FlushAsync();
         }
@@ -263,15 +262,13 @@ public sealed class Server : IDisposable
         var part = Path.Combine(dir, $"{SafePath.Own}-part-{size}-{m}-{Path.GetFileName(full)}");
         var have = File.Exists(part) ? Math.Min(new FileInfo(part).Length, size) : 0;
         await Reply(s, new { ok = true, o = have });
-        var t = Activity.Add(Path.GetFileName(full), Direction.FromPhone, size);
-        t.Done = have;
         if (!File.Exists(part)) File.Create(part).Dispose();
         File.SetAttributes(part, FileAttributes.Hidden); // im Explorer unsichtbar, bis sie fertig ist
         await using (var fs = new FileStream(part, FileMode.Open, FileAccess.Write, FileShare.None, 1 << 16))
         {
             fs.SetLength(have);
             fs.Position = have;
-            await Copy(input, fs, size - have, t);
+            await Copy(input, fs, size - have, Activity.Add(Path.GetFileName(full), Direction.FromPhone, size, have));
         }
         File.SetAttributes(part, FileAttributes.Normal);
         if (m > 0) File.SetLastWriteTimeUtc(part, DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime);
@@ -312,6 +309,7 @@ public sealed class Server : IDisposable
         }
         finally
         {
+            t.Ended = true; // auch bei Abbruch: sonst bliebe der Fortschritt ewig stehen
             ArrayPool<byte>.Shared.Return(buf);
         }
     }

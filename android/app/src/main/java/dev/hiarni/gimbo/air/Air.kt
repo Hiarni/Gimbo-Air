@@ -10,6 +10,7 @@ import android.provider.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -31,6 +32,9 @@ data class Status(
     /** Zurückgehaltene Löschungen (viele auf einmal): erst nach Bestätigung. */
     val held: Int = 0,
     val lastSync: Long = 0,
+    /** Dateien dieses Abgleichs: geplant und schon fertig. */
+    val total: Int = 0,
+    val done: Int = 0,
 )
 
 data class HistoryItem(val name: String, val dir: Dir, val time: Long)
@@ -57,6 +61,18 @@ object Air {
         if (pc == null) clear().putString("folder", folder(ctx).path) else putString("name", pc.name).putString("fp", pc.fingerprint)
             .putString("host", pc.host).putInt("port", pc.port).putString("token", pc.token)
     }.apply()
+
+    /** Fortschritt zeigen (Karte in der App, Benachrichtigung im Hintergrund). */
+    fun showProgress(ctx: Context) = prefs(ctx).getBoolean("progress", true)
+
+    fun setShowProgress(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean("progress", on).apply()
+        if (!on) Notify.cancel(ctx)
+    }
+
+    /** Ist die App gerade sichtbar? Dann zeigt sie den Fortschritt selbst, ohne Benachrichtigung. */
+    @Volatile
+    var visible = false
 
     fun folder(ctx: Context): File = File(prefs(ctx).getString("folder", null) ?: File(Environment.getExternalStorageDirectory(), "Gimbo Air").path)
 
@@ -171,6 +187,7 @@ object Air {
         } catch (e: IOException) {
             _status.update { it.copy(phase = Phase.Offline, current = null) } // WLAN weg o. Ä.: beim nächsten Mal weiter
         } finally {
+            Notify.cancel(ctx)
             saveHistory(ctx)
             running.set(false)
         }
@@ -198,12 +215,15 @@ object Air {
     }
 
     private class Listener(val ctx: Context) : SyncListener {
+        override fun planned(transfers: Int) = _status.update { it.copy(total = transfers, done = 0) }
+
         override fun progress(path: String, dir: Dir, done: Long, total: Long) {
-            _status.update { it.copy(current = Progress(path.substringAfterLast('/'), dir, done, total)) }
+            val s = _status.updateAndGet { it.copy(current = Progress(path.substringAfterLast('/'), dir, done, total)) }
+            if (!visible && showProgress(ctx)) Notify.progress(ctx, s)
         }
 
         override fun finished(path: String, dir: Dir) {
-            _status.update { it.copy(current = null) }
+            _status.update { it.copy(current = null, done = it.done + if (dir == Dir.Up || dir == Dir.Down) 1 else 0) }
             _history.update { (listOf(HistoryItem(path.substringAfterLast('/'), dir, System.currentTimeMillis())) + it).take(100) }
         }
     }
@@ -219,6 +239,12 @@ object Air {
             val a = JSONArray(File(ctx.filesDir, "verlauf.json").readText())
             _history.value = (0 until a.length()).map { a.getJSONArray(it).let { e -> HistoryItem(e.getString(0), Dir.valueOf(e.getString(1)), e.getLong(2)) } }
         }
+    }
+
+    fun clearHistory(ctx: Context) {
+        loadHistory(ctx)
+        _history.value = emptyList()
+        saveHistory(ctx)
     }
 
     private fun saveHistory(ctx: Context) = runCatching {

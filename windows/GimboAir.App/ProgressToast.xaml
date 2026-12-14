@@ -1,0 +1,20 @@
+<local:TrayPane x:Class="GimboAir.App.ProgressToast"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:GimboAir.App"
+        Title="Gimbo Air" Width="330" ShowActivated="False">
+    <Border BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+        <StackPanel>
+            <Rectangle Height="3" Fill="{StaticResource AirGradient}" />
+            <DockPanel Margin="14,12,10,14">
+                <Border x:Name="KindIcon" Style="{StaticResource Bubble}" />
+                <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource Link}" VerticalAlignment="Top" Click="OnClose" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
+                    <TextBlock x:Name="Head" Style="{StaticResource Title}" FontSize="12.5" />
+                    <TextBlock x:Name="Info" Style="{StaticResource Sub}" />
+                    <Grid x:Name="Bar" />
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</local:TrayPane>

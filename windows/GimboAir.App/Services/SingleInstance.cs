@@ -3,8 +3,10 @@ namespace GimboAir.App.Services;
 /// <summary>Nur ein Programm gleichzeitig. Ein zweiter Start holt das laufende Fenster nach vorn und beendet sich.</summary>
 public sealed class SingleInstance : IDisposable
 {
-    private const string MutexName = @"Local\GimboAir.Instanz";
-    private const string ShowName = @"Local\GimboAir.Anzeigen";
+    // Eigener Einstellungs-Ordner (GIMBO_AIR_HOME, Tests und Bilder) = eigene Instanz neben dem installierten Programm
+    private static readonly string Own = Environment.GetEnvironmentVariable("GIMBO_AIR_HOME") is { Length: > 0 } h ? "." + Settings.Hash(h)[..12] : "";
+    private static readonly string MutexName = @"Local\GimboAir.Instanz" + Own;
+    private static readonly string ShowName = @"Local\GimboAir.Anzeigen" + Own;
 
     private readonly Mutex _mutex;
     private readonly EventWaitHandle? _show;

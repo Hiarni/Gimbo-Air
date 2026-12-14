@@ -2,14 +2,22 @@ namespace GimboAir.App.Services;
 
 public enum Direction { FromPhone, ToPhone, Deleted }
 
-/// <summary>Eine Übertragung für Flyout und Tooltip. Done wird während der Übertragung hochgezählt.</summary>
+/// <summary>Eine Übertragung für Flyout, Fortschritt und Tooltip. Done wird während der Übertragung hochgezählt.</summary>
 public sealed class Transfer
 {
     public required string Name { get; init; }
     public required Direction Dir { get; init; }
     public required long Total { get; init; }
     public long Done;
+    public long Start { get; init; } // schon vorhanden beim Fortsetzen, zählt nicht zur Geschwindigkeit
+    public volatile bool Ended; // fertig oder abgebrochen
     public DateTime Time { get; init; } = DateTime.Now;
+
+    public bool Running => !Ended && Total > 0;
+
+    public double Percent => Total > 0 ? Math.Min(100, Interlocked.Read(ref Done) * 100.0 / Total) : 100;
+
+    public double BytesPerSecond => (Interlocked.Read(ref Done) - Start) / Math.Max(0.5, (DateTime.Now - Time).TotalSeconds);
 }
 
 /// <summary>Was zuletzt passiert ist (nur im Speicher; die Dateien selbst sind die Wahrheit).</summary>
@@ -26,9 +34,9 @@ public static class Activity
         LastSeen = DateTime.Now;
     }
 
-    public static Transfer Add(string name, Direction dir, long total)
+    public static Transfer Add(string name, Direction dir, long total, long done = 0)
     {
-        var t = new Transfer { Name = name, Dir = dir, Total = total };
+        var t = new Transfer { Name = name, Dir = dir, Total = total, Done = done, Start = done, Ended = total == 0 };
         lock (Items)
         {
             Items.Insert(0, t);
@@ -41,4 +49,28 @@ public static class Activity
     {
         lock (Items) return Items.Take(n).ToArray();
     }
+
+    public static Transfer? Current()
+    {
+        lock (Items) return Items.FirstOrDefault(t => t.Running);
+    }
+
+    /// <summary>Wie viele seit <paramref name="since"/> fertig wurden (für „3 fertig“ im Fortschritt).</summary>
+    public static int DoneSince(DateTime since)
+    {
+        lock (Items) return Items.Count(t => t.Ended && t.Dir != Direction.Deleted && t.Time >= since);
+    }
+
+    /// <summary>„Verlauf leeren“: nur Fertiges, laufende Übertragungen bleiben sichtbar.</summary>
+    public static void Clear()
+    {
+        lock (Items) Items.RemoveAll(t => !t.Running);
+    }
+
+    public static string Size(double b) => b switch
+    {
+        < 1 << 20 => $"{b / 1024.0:0} KB",
+        < 1 << 30 => $"{b / 1048576.0:0.0} MB",
+        _ => $"{b / 1073741824.0:0.0} GB",
+    };
 }

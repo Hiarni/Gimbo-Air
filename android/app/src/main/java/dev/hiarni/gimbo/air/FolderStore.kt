@@ -59,6 +59,14 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         }
     }
 
+    /** Anzahl und Größe im Papierkorb. */
+    fun binStats(): Pair<Int, Long> = bin.walkTopDown().filter { it.isFile }.fold(0 to 0L) { (n, s), f -> n + 1 to s + f.length() }
+
+    /** Papierkorb von Hand leeren: endgültig. */
+    fun emptyBin() {
+        bin.deleteRecursively()
+    }
+
     /** Papierkorb-Einträge älter als [days] Tage endgültig löschen, halbe Übertragungen nach einer Woche. */
     fun purge(days: Int = 30) {
         val old = System.currentTimeMillis() - days * 86_400_000L

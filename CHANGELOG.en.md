@@ -12,6 +12,25 @@
 
 </div>
 
+## 0.2.0
+
+- Transfer progress: a small window above the tray on the PC, a card in the app on the phone and a notification in the background; it disappears by itself and can be turned off
+- Right-click menu and click overview on the PC in the Air design, with the running transfer, speed and “Pause” right in the menu
+- History can be cleared on the PC and on the phone; the phone's recycle bin shows count and size and can be emptied by hand
+- New filters Music and Archives and own icons per file type (every format is still synced)
+- New app icon on the phone: the arrows without the small G, bigger and clean in every icon shape
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Clicking the tray icon or “Settings” could crash the program; unexpected errors no longer close it but go to fehler.log |
+
+</details>
+
 ## 0.1.0
 
 - First version: one folder on the PC and one on the phone stay the same in your own Wi-Fi, both ways, without cloud or account

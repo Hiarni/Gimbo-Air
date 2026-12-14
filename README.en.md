@@ -32,9 +32,10 @@ One folder on the PC, one on the phone, always the same · only in your own Wi-F
 | **Folder** | Free choice on the PC and on the phone. Both sides stay the same, including changes, subfolders and deletions |
 | **Pairing** | Like Bluetooth: the phone finds the PC in your Wi-Fi, both devices show the same number, confirm once. No account, no QR code |
 | **Sync** | Right away when joining the Wi-Fi and while the app is open (changes on the PC arrive within seconds), otherwise about every 15 minutes in the background. Interrupted transfers resume where they stopped |
-| **Phone app** | File explorer for the Air folder with thumbnails and filters, history with the running transfer, “Share › Gimbo Air” from any app, “+” to add files |
-| **PC** | Just a tray icon: a click shows the phone, the folder and the latest transfers, plus pause and a settings page. Windows Explorer is the real interface |
-| **Safe** | Encrypted (TLS), paired devices only, no internet needed. Deleted files go to the recycle bin on the PC and stay 30 days in `.gimbo-papierkorb` on the phone. If both sides change at once, both versions are kept. If very many files vanish at once, the app asks before deleting |
+| **Phone app** | File explorer for the Air folder with thumbnails and filters (photos, videos, music, documents, archives; every format is synced), history you can clear, “Share › Gimbo Air” from any app, “+” to add files |
+| **Progress** | While transferring, a small window above the tray on the PC, a card in the app on the phone and a notification in the background. It disappears by itself and can be turned off on both sides |
+| **PC** | Just a tray icon: a click shows the phone, the running transfer, the folder and the latest transfers, a right-click a small menu with pause. Plus a settings page; Windows Explorer is the real interface |
+| **Safe** | Encrypted (TLS), paired devices only, no internet needed. Deleted files go to the recycle bin on the PC and stay 30 days in `.gimbo-papierkorb` on the phone (can be emptied by hand in the settings). If both sides change at once, both versions are kept. If very many files vanish at once, the app asks before deleting |
 
 ## Setup
 

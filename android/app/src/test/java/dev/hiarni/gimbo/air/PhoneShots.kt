@@ -106,8 +106,9 @@ class PhoneShots {
         paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_5.copy(nightMode = NightMode.NIGHT))
         paparazzi.snapshot("2") {
             Screen(Tab.History, t("Verlauf", "History")) {
+                val busy = Status(phase = Phase.Syncing, current = Progress("Drohnenflug_4K.mp4", Dir.Up, 61, 100), total = 12, done = 2)
                 HistoryScreen(
-                    "STEFAN-PC", Status(phase = Phase.Syncing, current = Progress("Drohnenflug_4K.mp4", Dir.Up, 61, 100)),
+                    "STEFAN-PC", busy,
                     listOf(
                         HistoryItem("Rechnung_Dezember.pdf", Dir.Down, now - 60_000),
                         HistoryItem("IMG_2041.heic", Dir.Up, now - 600_000),
@@ -115,6 +116,7 @@ class PhoneShots {
                         HistoryItem("alt_entwurf.docx", Dir.DeleteHere, now - 7_200_000),
                     ),
                 )
+                Box(Modifier.fillMaxSize().padding(14.dp), contentAlignment = Alignment.BottomCenter) { ProgressCard(busy) }
             }
         }
         paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_5)

@@ -12,6 +12,25 @@
 
 </div>
 
+## 0.2.0
+
+- Fortschritt beim Übertragen: am PC ein kleines Fenster über dem Infobereich, am Handy eine Karte in der App und im Hintergrund eine Benachrichtigung; verschwindet von selbst und lässt sich abschalten
+- Rechtsklick-Menü und Klick-Übersicht am PC im Air-Design, mit laufender Übertragung, Geschwindigkeit und „Anhalten“ direkt im Menü
+- Verlauf am PC und am Handy leerbar; der Papierkorb am Handy zeigt Anzahl und Größe und lässt sich von Hand leeren
+- Neue Filter Musik und Archive und eigene Symbole je Dateiart (abgeglichen wird weiterhin jedes Format)
+- Neues App-Icon am Handy: die Pfeile ohne das kleine G, größer und in allen Icon-Formen sauber
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Ein Klick aufs Symbol im Infobereich oder auf „Einstellungen“ ließ das Programm abstürzen; unerwartete Fehler beenden es jetzt nicht mehr, sondern landen in fehler.log |
+
+</details>
+
 ## 0.1.0
 
 - Erste Version: ein Ordner am PC und einer am Handy bleiben im eigenen WLAN gleich, in beide Richtungen, ohne Cloud und Konto

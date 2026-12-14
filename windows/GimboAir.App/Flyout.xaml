@@ -1,18 +1,19 @@
-<Window x:Class="GimboAir.App.Flyout"
+<local:TrayPane x:Class="GimboAir.App.Flyout"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Gimbo Air" Width="360" SizeToContent="Height"
-        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True">
+        xmlns:local="clr-namespace:GimboAir.App"
+        Title="Gimbo Air" Width="360">
     <Border BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
         <StackPanel>
-            <DockPanel Margin="16,16,16,12">
-                <Grid Width="40" Height="40" Margin="0,0,12,0">
+            <Rectangle Height="3" Fill="{StaticResource AirGradient}" />
+            <DockPanel Margin="16,14,16,14">
+                <Grid Width="42" Height="42" Margin="0,0,12,0">
                     <Ellipse Fill="{StaticResource AirGradient}" />
                     <TextBlock Text="&#xE8EA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Foreground="White"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
-                <CheckBox x:Name="Run" DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="0" Click="OnRun" />
-                <StackPanel VerticalAlignment="Center">
+                <CheckBox x:Name="Run" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnRun" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
                     <TextBlock x:Name="DeviceName" Style="{StaticResource Title}" FontSize="14" />
                     <StackPanel Orientation="Horizontal">
                         <Ellipse x:Name="Dot" Width="7" Height="7" Margin="0,1,6,0" />
@@ -21,9 +22,27 @@
                 </StackPanel>
             </DockPanel>
 
-            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="16,10">
+            <Border x:Name="NowCard" Style="{StaticResource Card}" Visibility="Collapsed">
                 <DockPanel>
-                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" FontSize="18" Margin="0,0,12,0" />
+                    <Border x:Name="NowIcon" Style="{StaticResource Bubble}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="NowName" Style="{StaticResource Title}" FontSize="12.5" />
+                        <TextBlock x:Name="NowInfo" Style="{StaticResource Sub}" />
+                        <Grid x:Name="NowBar" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <DockPanel x:Name="RecentHead" Margin="16,2,12,2">
+                <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="OnClear" />
+                <TextBlock x:Name="RecentTitle" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </DockPanel>
+            <StackPanel x:Name="Transfers" Margin="0,0,0,8" />
+
+            <Border Style="{StaticResource Card}">
+                <DockPanel>
+                    <Border x:Name="FolderIcon" Style="{StaticResource Bubble}" />
                     <Button x:Name="OpenFolder" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnOpenFolder" />
                     <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
                         <TextBlock x:Name="FolderPath" Style="{StaticResource Title}" FontSize="12.5" />
@@ -31,8 +50,6 @@
                     </StackPanel>
                 </DockPanel>
             </Border>
-
-            <StackPanel x:Name="Transfers" />
 
             <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="10"
                     Background="{DynamicResource LayerFillColorDefaultBrush}">
@@ -43,4 +60,4 @@
             </Border>
         </StackPanel>
     </Border>
-</Window>
+</local:TrayPane>

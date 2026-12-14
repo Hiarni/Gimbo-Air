@@ -30,6 +30,9 @@ public sealed class Settings
     public string FolderId { get; set; } = Guid.NewGuid().ToString("N");
 
     public bool Paused { get; set; }
+
+    /// <summary>Kleines Fenster mit dem Fortschritt beim Übertragen.</summary>
+    public bool ShowProgress { get; set; } = true;
     public List<Device> Devices { get; set; } = [];
 
     public static Settings Load()

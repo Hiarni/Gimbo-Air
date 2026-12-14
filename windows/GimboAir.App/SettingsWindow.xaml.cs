@@ -18,6 +18,9 @@ public partial class SettingsWindow : Window
         AutostartSub.Text = L.T("still im Infobereich", "quietly in the tray");
         FolderPath.Text = App.Settings.Folder;
         AutostartBox.IsChecked = Autostart.IsOn;
+        ProgressTitle.Text = L.T("Fortschritt anzeigen", "Show progress");
+        ProgressSub.Text = L.T("kleines Fenster beim Übertragen", "small window while transferring");
+        ProgressBox.IsChecked = App.Settings.ShowProgress;
         ShowDevices();
         Activated += (_, _) => ShowDevices(); // neu gekoppelt, während das Fenster offen war
     }
@@ -66,6 +69,12 @@ public partial class SettingsWindow : Window
         if (dlg.ShowDialog(this) != true) return;
         App.Me.FolderChanged(dlg.FolderName);
         FolderPath.Text = dlg.FolderName;
+    }
+
+    private void OnProgress(object sender, RoutedEventArgs e)
+    {
+        lock (Settings.Lock) App.Settings.ShowProgress = ProgressBox.IsChecked == true;
+        App.Settings.Save();
     }
 
     private void OnAutostart(object sender, RoutedEventArgs e) => Autostart.Set(AutostartBox.IsChecked == true, minimized: true);

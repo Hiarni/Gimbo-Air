@@ -6,7 +6,8 @@
         WindowStartupLocation="CenterScreen">
 
     <StackPanel Margin="24,12,24,24">
-        <TextBlock x:Name="Heading" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,18" />
+        <TextBlock x:Name="Heading" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,8" />
+        <Rectangle Height="3" Width="44" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" Margin="0,0,0,18" Fill="{StaticResource AirGradient}" />
 
         <Border Style="{StaticResource Row}">
             <DockPanel>
@@ -31,8 +32,19 @@
 
         <Border Style="{StaticResource Row}">
             <DockPanel>
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE895;" />
+                <CheckBox x:Name="ProgressBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnProgress" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="ProgressTitle" Style="{StaticResource Title}" />
+                    <TextBlock x:Name="ProgressSub" Style="{StaticResource Sub}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Row}">
+            <DockPanel>
                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE7E8;" />
-                <CheckBox x:Name="AutostartBox" DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="0"
+                <CheckBox x:Name="AutostartBox" DockPanel.Dock="Right" Style="{StaticResource Switch}"
                           Checked="OnAutostart" Unchecked="OnAutostart" />
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="AutostartTitle" Style="{StaticResource Title}" />

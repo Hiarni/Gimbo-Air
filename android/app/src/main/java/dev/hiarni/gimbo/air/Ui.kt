@@ -34,15 +34,19 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,7 +115,13 @@ object Ic {
     val Settings = icon("M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z")
     val Chevron = icon("M10,6L8.59,7.41 13.17,12l-4.58,4.59L10,18l6,-6z")
     val Check = icon("M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z")
+    val Music = icon("M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z")
+    val Archive = icon("M20.54,5.23l-1.39,-1.68C18.88,3.21 18.47,3 18,3H6c-0.47,0 -0.88,0.21 -1.16,0.55L3.46,5.23C3.17,5.57 3,6.02 3,6.5V19c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V6.5c0,-0.48 -0.17,-0.93 -0.46,-1.27zM12,17.5L6.5,12H10v-2h4v2h3.5L12,17.5zM5.12,5l0.81,-1h12l0.94,1H5.12z")
+    val Doc = icon("M14,2H6c-1.1,0 -1.99,0.9 -1.99,2L4,20c0,1.1 0.89,2 1.99,2H18c1.1,0 2,-0.9 2,-2V8l-6,-6zM16,18H8v-2h8v2zM16,14H8v-2h8v2zM13,9V3.5L18.5,9H13z")
+    val Progress = icon("M13,2.05v3.03c3.39,0.49 6,3.39 6,6.92 0,0.9 -0.18,1.75 -0.48,2.54l2.6,1.53c0.56,-1.24 0.88,-2.62 0.88,-4.07 0,-5.18 -3.95,-9.45 -9,-9.95zM12,19c-3.87,0 -7,-3.13 -7,-7 0,-3.53 2.61,-6.43 6,-6.92V2.05c-5.06,0.5 -9,4.76 -9,9.95 0,5.52 4.47,10 9.99,10 3.31,0 6.24,-1.61 8.06,-4.09l-2.6,-1.53C16.17,17.98 14.21,19 12,19z")
 }
+
+val Coral = Color(0xFFF08A8A)
 
 // ---------------------------------------------------------------- Bausteine
 
@@ -184,8 +194,8 @@ fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun ProgressBar(fraction: Float) {
-    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.outlineVariant)) {
+fun ProgressBar(fraction: Float, track: Color = MaterialTheme.colorScheme.outlineVariant) {
+    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)).background(track)) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(4.dp).clip(RoundedCornerShape(4.dp)).background(AirGradient))
     }
 }
@@ -206,7 +216,7 @@ fun fmtTime(ms: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).for
 fun StatusCard(pcName: String, s: Status, modifier: Modifier = Modifier.padding(horizontal = 16.dp)) {
     val c = MaterialTheme.colorScheme
     val (title, sub, dot) = when (s.phase) {
-        Phase.Syncing -> Triple(t("Abgleich läuft", "Syncing"), s.current?.let { "${it.name} · ${(it.done * 100 / maxOf(1, it.total))} %" } ?: pcName, Sky)
+        Phase.Syncing -> Triple(if (s.current != null) progressTitle(s) else t("Abgleich läuft", "Syncing"), s.current?.let { "${it.name} · ${(it.done * 100 / maxOf(1, it.total))} %" } ?: pcName, Sky)
         Phase.Searching -> Triple(pcName, t("Suche im WLAN …", "Looking in Wi-Fi …"), Sky)
         Phase.Synced -> Triple(pcName, t("Verbunden · alles aktuell", "Connected · up to date"), Mint)
         Phase.Paused -> Triple(pcName, t("Am PC angehalten", "Paused on the PC"), Color(0xFFE0A030))
@@ -237,14 +247,27 @@ fun StatusCard(pcName: String, s: Status, modifier: Modifier = Modifier.padding(
 
 // ---------------------------------------------------------------- Explorer
 
+/** Nur zum Filtern und für das Symbol: abgeglichen wird jedes Format, „Alle“ zeigt auch Unbekanntes. */
 enum class Filter(val de: String, val en: String, val ext: Set<String>) {
     All("Alle", "All", emptySet()),
-    Photos("Fotos", "Photos", setOf("jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "bmp", "dng", "raw")),
-    Videos("Videos", "Videos", setOf("mp4", "mov", "mkv", "avi", "webm", "m4v", "3gp")),
-    Docs("Dokumente", "Documents", setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "odt", "ods", "md", "csv", "rtf")),
+    Photos("Fotos", "Photos", setOf("jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "bmp", "dng", "raw", "avif", "tif", "tiff", "svg")),
+    Videos("Videos", "Videos", setOf("mp4", "mov", "mkv", "avi", "webm", "m4v", "3gp", "wmv", "flv", "mpg", "mpeg", "ts", "mts")),
+    Music("Musik", "Music", setOf("mp3", "m4a", "aac", "flac", "wav", "ogg", "opus", "wma", "aiff", "alac", "mid", "midi", "amr")),
+    Docs("Dokumente", "Documents", setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "odt", "ods", "odp", "md", "csv", "rtf", "epub", "json", "xml", "html", "htm")),
+    Archives("Archive", "Archives", setOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst", "iso", "apk", "apks", "xapk", "exe", "msi")),
 }
 
 fun kind(f: File) = Filter.entries.drop(1).firstOrNull { f.extension.lowercase() in it.ext }
+
+/** Symbol und Farbe je Art; unbekannte Formate grau mit Datei-Symbol. */
+fun Filter?.look(): Pair<ImageVector, Color> = when (this) {
+    Filter.Photos -> Ic.Image to Sky
+    Filter.Videos -> Ic.Movie to Violet
+    Filter.Music -> Ic.Music to Violet
+    Filter.Docs -> Ic.Doc to Coral
+    Filter.Archives -> Ic.Archive to Sky
+    else -> Ic.File to Color(0xFF8A93B0)
+}
 
 /** Vorschaubilder nach Pfad + Änderungszeit (der Screenshot-Test füllt ihn vorab). */
 internal val thumbs = LruCache<String, Bitmap>(120)
@@ -273,15 +296,9 @@ fun Thumb(f: File, modifier: Modifier) {
     Column(
         modifier.clip(RoundedCornerShape(18.dp)).background(c.surface).border(1.dp, c.outlineVariant, RoundedCornerShape(18.dp)).padding(12.dp),
     ) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(Violet.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-            Icon(
-                when (kind(f)) {
-                    Filter.Photos -> Ic.Image
-                    Filter.Videos -> Ic.Movie
-                    else -> Ic.File
-                },
-                null, tint = Violet, modifier = Modifier.size(19.dp),
-            )
+        val (ic, tint) = kind(f).look()
+        Box(Modifier.size(36.dp).clip(CircleShape).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(ic, null, tint = tint, modifier = Modifier.size(19.dp))
         }
         Spacer(Modifier.weight(1f))
         Text(f.nameWithoutExtension, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -337,12 +354,19 @@ fun Explorer(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
                     items(Filter.entries) { f ->
                         val on = f == filter
-                        Text(
-                            t(f.de, f.en), fontSize = 12.5.sp, color = if (on) c.background else c.onSurface,
-                            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.onBackground else c.surface)
+                        val fg = if (on) c.background else c.onSurface
+                        Row(
+                            Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.onBackground else c.surface)
                                 .border(1.dp, if (on) c.onBackground else c.outlineVariant, RoundedCornerShape(99.dp))
-                                .clickable { onFilter(f) }.padding(12.dp, 7.dp),
-                        )
+                                .clickable { onFilter(f) }.padding(if (f == Filter.All) 12.dp else 10.dp, 7.dp, 12.dp, 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (f != Filter.All) {
+                                Icon(f.look().first, null, tint = fg, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                            }
+                            Text(t(f.de, f.en), fontSize = 12.5.sp, color = fg)
+                        }
                     }
                 }
             }
@@ -395,8 +419,8 @@ fun HistoryScreen(pcName: String, status: Status, items: List<HistoryItem>) {
             val (ic, tint, what) = when (h.dir) {
                 Dir.Up -> Triple(Ic.Up, Violet, t("zum PC", "to PC"))
                 Dir.Down -> Triple(Ic.Down, Mint, t("vom PC", "from PC"))
-                Dir.DeleteHere -> Triple(Ic.Trash, Color(0xFFF08A8A), t("am PC gelöscht · im Papierkorb", "deleted on PC · in recycle bin"))
-                Dir.DeletePc -> Triple(Ic.Trash, Color(0xFFF08A8A), t("hier gelöscht · am PC im Papierkorb", "deleted here · in PC recycle bin"))
+                Dir.DeleteHere -> Triple(Ic.Trash, Coral, t("am PC gelöscht · im Papierkorb", "deleted on PC · in recycle bin"))
+                Dir.DeletePc -> Triple(Ic.Trash, Coral, t("hier gelöscht · am PC im Papierkorb", "deleted here · in PC recycle bin"))
             }
             Card(Modifier.padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -417,10 +441,14 @@ fun HistoryScreen(pcName: String, status: Status, items: List<HistoryItem>) {
 // ---------------------------------------------------------------- Einstellungen
 
 @Composable
-fun SettingsScreen(folder: File, pcName: String, onFolder: () -> Unit, onSync: () -> Unit, onUnpair: () -> Unit, version: String) {
+fun SettingsScreen(
+    folder: File, pcName: String, onFolder: () -> Unit, onSync: () -> Unit, onUnpair: () -> Unit, version: String,
+    bin: Pair<Int, Long>, onEmptyBin: () -> Unit, progress: Boolean, onProgress: (Boolean) -> Unit,
+) {
     val c = MaterialTheme.colorScheme
+    var askEmpty by remember { mutableStateOf(false) }
     @Composable
-    fun row(icon: ImageVector, title: String, sub: String, action: String?, onClick: () -> Unit) = Card(Modifier.padding(horizontal = 16.dp)) {
+    fun row(icon: ImageVector, title: String, sub: String, action: String?, onClick: () -> Unit, end: (@Composable () -> Unit)? = null) = Card(Modifier.padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = Sky, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(14.dp))
@@ -432,14 +460,83 @@ fun SettingsScreen(folder: File, pcName: String, onFolder: () -> Unit, onSync: (
                 Spacer(Modifier.width(8.dp))
                 Pill(action, onClick)
             }
+            end?.let {
+                Spacer(Modifier.width(8.dp))
+                it()
+            }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         row(Ic.Folder, t("Ordner", "Folder"), folder.path, t("Ändern", "Change"), onFolder)
         row(Ic.Desktop, "PC", pcName, t("Entkoppeln", "Unpair"), onUnpair)
         row(Ic.Refresh, t("Abgleichen", "Sync"), t("Sofort beim WLAN, sonst etwa alle 15 Minuten", "Right away on Wi-Fi, otherwise about every 15 minutes"), t("Jetzt", "Now"), onSync)
-        row(Ic.Trash, t("Papierkorb", "Recycle bin"), t("Gelöschtes bleibt 30 Tage in .gimbo-papierkorb im Ordner", "Deleted files stay 30 days in .gimbo-papierkorb in the folder"), null) {}
+        row(
+            Ic.Trash, t("Papierkorb", "Recycle bin"),
+            if (bin.first == 0) t("Leer · Gelöschtes bleibt 30 Tage hier", "Empty · deleted files stay here 30 days")
+            else t("${bin.first} ${if (bin.first == 1) "Datei" else "Dateien"} · ${fmtSize(bin.second)} · leert sich nach 30 Tagen selbst", "${bin.first} ${if (bin.first == 1) "file" else "files"} · ${fmtSize(bin.second)} · empties itself after 30 days"),
+            if (bin.first > 0) t("Leeren", "Empty") else null, { askEmpty = true },
+        )
+        row(Ic.Progress, t("Fortschritt anzeigen", "Show progress"), t("Karte in der App, im Hintergrund als Benachrichtigung", "Card in the app, notification in the background"), null, {}) {
+            AirSwitch(progress, onProgress)
+        }
         Text("Gimbo Air $version", fontSize = 12.sp, color = c.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(16.dp), textAlign = TextAlign.Center)
+    }
+    if (askEmpty) {
+        Confirm(
+            t("Papierkorb leeren?", "Empty recycle bin?"),
+            t("${bin.first} ${if (bin.first == 1) "Datei wird" else "Dateien werden"} endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
+                "${bin.first} ${if (bin.first == 1) "file is" else "files are"} deleted for good. This can't be undone."),
+            t("Leeren", "Empty"), onOk = { askEmpty = false; onEmptyBin() }, onCancel = { askEmpty = false },
+        )
+    }
+}
+
+/** Schalter im Air-Verlauf (an) oder als Umriss (aus). */
+@Composable
+fun AirSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Box(
+        Modifier.size(48.dp, 28.dp).clip(RoundedCornerShape(99.dp))
+            .then(if (on) Modifier.background(AirGradient) else Modifier.border(1.5.dp, c.onSurfaceVariant, RoundedCornerShape(99.dp)))
+            .clickable { onChange(!on) }.padding(horizontal = if (on) 4.dp else 6.dp),
+        contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+    ) { Box(Modifier.size(if (on) 20.dp else 14.dp).clip(CircleShape).background(if (on) Color.White else c.onSurfaceVariant)) }
+}
+
+/** Rückfrage mit roter Bestätigung (Leeren, Löschen). */
+@Composable
+fun Confirm(title: String, text: String, ok: String, onOk: () -> Unit, onCancel: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onCancel,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = c.surface,
+        title = { Text(title, fontWeight = FontWeight.SemiBold) },
+        text = { Text(text, color = c.onSurfaceVariant) },
+        confirmButton = { TextButton(onOk) { Text(ok, color = Coral, fontWeight = FontWeight.SemiBold) } },
+        dismissButton = { TextButton(onCancel) { Text(t("Abbrechen", "Cancel"), color = c.onSurface) } },
+    )
+}
+
+/** Schwebende Karte mit dem Fortschritt, solange die App offen ist und übertragen wird. */
+@Composable
+fun ProgressCard(s: Status, modifier: Modifier = Modifier) {
+    val p = s.current ?: return
+    val c = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.onBackground).padding(14.dp, 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(c.background.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(if (p.dir == Dir.Up) Ic.Up else Ic.Down, null, tint = c.background, modifier = Modifier.size(19.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(p.name, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.background, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${progressTitle(s)} · ${p.done * 100 / maxOf(1, p.total)} %", fontSize = 11.5.sp, color = c.background.copy(alpha = 0.7f))
+            Spacer(Modifier.height(6.dp))
+            ProgressBar(p.done.toFloat() / maxOf(1, p.total), track = c.background.copy(alpha = 0.18f))
+        }
     }
 }
 
