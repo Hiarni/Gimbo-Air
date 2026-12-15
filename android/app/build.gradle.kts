@@ -15,8 +15,8 @@ android {
         applicationId = "dev.hiarni.gimbo.air"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
     }
 
     // Signatur wie in der Gimbo-Familie: Schlüssel nicht im Repo (lokal ~/.gradle/gradle.properties, bei GitHub als Secret).

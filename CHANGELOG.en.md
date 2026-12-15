@@ -12,6 +12,10 @@
 
 </div>
 
+## 0.4.1
+
+- “Always connected” saves battery: without Wi-Fi the phone doesn't even look for the PC, when the PC is off it asks less and less often, and on the home Wi-Fi it only wakes up about every 4 minutes instead of every 20 seconds, while changes still arrive right away
+
 ## 0.4.0
 
 - Select files and folders on the phone (long press, one by one or all) and share, copy, move, rename or delete them; create new folders

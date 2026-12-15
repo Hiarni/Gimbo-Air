@@ -12,6 +12,10 @@
 
 </div>
 
+## 0.4.1
+
+- „Immer verbunden“ schont den Akku: Ohne WLAN sucht das Handy gar nicht erst nach dem PC, ist der PC aus, fragt es immer seltener, und im Heim-WLAN wacht es nur noch etwa alle 4 Minuten statt alle 20 Sekunden auf, Änderungen kommen trotzdem sofort an
+
 ## 0.4.0
 
 - Dateien und Ordner am Handy auswählen (lang drücken, einzeln oder alle) und teilen, kopieren, verschieben, umbenennen oder löschen; neue Ordner anlegen

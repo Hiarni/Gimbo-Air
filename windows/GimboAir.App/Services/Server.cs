@@ -157,7 +157,7 @@ public sealed class Server : IDisposable
                     break;
                 case "wait":
                     Activity.Seen(dev.Name);
-                    await Reply(ssl, new { rev = await WaitForChange((long?)req["rev"] ?? -1), paused = App.Settings.Paused });
+                    await Reply(ssl, new { rev = await WaitForChange((long?)req["rev"] ?? -1, (int?)req["max"] ?? 20), paused = App.Settings.Paused });
                     break;
                 case "list":
                     await List(ssl);
@@ -186,9 +186,10 @@ public sealed class Server : IDisposable
     /// Bei offener App: antwortet, sobald sich im Ordner etwas getan hat und 0,5 s Ruhe ist (eine Kopie vieler Dateien = ein Abgleich),
     /// spätestens nach 20 s. So kommt eine Änderung am PC sofort am Handy an, ohne dass es dauernd fragt.
     /// </summary>
-    private async Task<long> WaitForChange(long since)
+    /// <param name="max">Höchstens so viele Sekunden offen halten; neue Apps schicken 240 (seltener aufwachen schont den Akku), alte nichts.</param>
+    private async Task<long> WaitForChange(long since, int max)
     {
-        var until = DateTime.UtcNow.AddSeconds(20);
+        var until = DateTime.UtcNow.AddSeconds(Math.Clamp(max, 1, 300));
         long rev;
         while ((rev = Interlocked.Read(ref Activity.Rev)) == since && DateTime.UtcNow < until) await Task.Delay(100, _cts.Token);
         if (rev == since) return rev;

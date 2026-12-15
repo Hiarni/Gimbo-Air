@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.media.MediaScannerConnection
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
@@ -142,7 +143,20 @@ object Air {
     // ---------------------------------------------------------------- Abgleich
 
     /** Erst die zuletzt bekannte Adresse, sonst im WLAN suchen (nur der PC mit dem gemerkten Fingerabdruck). */
+    /** Im WLAN (oder am Kabel)? Nur dort kann der PC sein; unterwegs gar nicht erst suchen, das hält den Mobilfunk in Ruhe. */
+    fun onLan(ctx: Context): Boolean {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+    }
+
+    private val kick = Object()
+
+    /** Neues Netz: wartende Beobachter sofort weiterprobieren lassen. */
+    fun kick() = synchronized(kick) { kick.notifyAll() }
+
     fun connect(ctx: Context, pc: Pc): AirClient? {
+        if (!onLan(ctx)) return null
         if (pc.host.isNotEmpty()) runCatching { return AirClient.connect(pc.host, pc.port, pc.fingerprint) }
         val f = discover(broadcastTargets(ctx)).firstOrNull { it.fingerprint == pc.fingerprint } ?: return null
         prefs(ctx).edit().putString("host", f.host).putInt("port", f.port).putString("name", f.name).apply()
@@ -207,23 +221,36 @@ object Air {
      * Bei offener App: hat sich am PC etwas geändert? Neuere PCs halten die Anfrage offen, bis sich im Ordner etwas tut
      * (Änderung kommt sofort), ältere werden alle drei Sekunden gefragt.
      */
+    /**
+     * Änderungen am PC beobachten: eine offene Anfrage, die der PC beantwortet, sobald sich etwas tut (spätestens nach 4 min).
+     * Ist der PC nicht erreichbar, werden die Pausen länger (bis [retry] × 4); ohne WLAN wartet die Schleife auf [kick].
+     */
     fun watch(ctx: Context, retry: Long = 5000, alive: () -> Boolean) {
         val pc = pc(ctx) ?: return
+        var pause = retry
         while (alive()) {
             runCatching {
                 connect(ctx, pc)?.use { c ->
                     val canWait = c.hello(pc.token).optBoolean("wait")
+                    pause = retry
+                    c.soTimeout(WAIT_SECONDS * 1000 + 30_000)
                     while (alive()) {
-                        val rev = if (canWait) c.call(JSONObject().put("op", "wait").put("rev", lastRev)).getLong("rev")
+                        val rev = if (canWait) c.call(JSONObject().put("op", "wait").put("rev", lastRev).put("max", WAIT_SECONDS)).getLong("rev")
                         else c.call(JSONObject().put("op", "rev")).getLong("rev")
                         if (rev != lastRev && !running.get()) sync(ctx)
                         else if (!canWait || running.get()) Thread.sleep(if (canWait) 1000 else 3000) // läuft gerade ein Abgleich: nicht im Kreis fragen
                     }
                 }
             }
-            if (alive()) Thread.sleep(retry) // PC aus oder kein WLAN: der Dienst fragt seltener, das schont den Akku
+            if (!alive()) break
+            val wait = if (onLan(ctx)) pause else 10 * 60_000L // unterwegs: erst wieder, wenn das WLAN zurück ist (kick)
+            synchronized(kick) { kick.wait(wait) }
+            if (onLan(ctx)) pause = minOf(pause * 2, retry * 4) // PC aus: immer seltener fragen
         }
     }
+
+    /** So lange darf der PC eine Warte-Anfrage offen halten. */
+    private const val WAIT_SECONDS = 240
 
     private class Listener(val ctx: Context) : SyncListener {
         override fun planned(transfers: Int) = _status.update { it.copy(total = transfers, done = 0) }

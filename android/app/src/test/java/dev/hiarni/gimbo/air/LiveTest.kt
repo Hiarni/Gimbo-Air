@@ -45,6 +45,21 @@ class LiveTest {
             assertEquals("unpaired", (runCatching { c.hello("x".repeat(43)) }.exceptionOrNull() as RemoteError).code)
         }
 
+        // Warte-Anfrage: hält so lange wie gewünscht und kommt bei einer Änderung am PC sofort zurück
+        AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+            c.hello(token)
+            val rev = c.call(JSONObject().put("op", "rev")).getLong("rev")
+            var t = System.nanoTime()
+            assertEquals(rev, c.call(JSONObject().put("op", "wait").put("rev", rev).put("max", 1)).getLong("rev"))
+            assertTrue((System.nanoTime() - t) / 1_000_000 in 900..3000)
+            pcDir.mkdirs()
+            Thread { Thread.sleep(500); File(pcDir, "weck.txt").writeText("x") }.start()
+            t = System.nanoTime()
+            assertTrue(c.call(JSONObject().put("op", "wait").put("rev", rev).put("max", 240)).getLong("rev") != rev)
+            assertTrue((System.nanoTime() - t) / 1_000_000 < 5000)
+            File(pcDir, "weck.txt").delete()
+        }
+
         val log = ArrayList<String>()
         fun sync(force: Boolean = false): SyncResult = AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
             val fid = c.hello(token).getString("fid")

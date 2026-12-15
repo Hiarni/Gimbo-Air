@@ -10,7 +10,7 @@
 
 One folder on the PC, one on the phone, always the same · only in your own Wi-Fi · free, no ads and no tracking
 
-[Download](../../releases/latest) · [How it works](#how-it-works) · [Fast](#fast) · [Features](#features) · [Setup](#setup) · [Building](#building) · [Changelog](CHANGELOG.en.md)
+[Download](../../releases/latest) · [How it works](#how-it-works) · [Fast and light on battery](#fast-and-light-on-battery) · [Features](#features) · [Setup](#setup) · [Building](#building) · [Changelog](CHANGELOG.en.md)
 
 <sub>Windows 10/11 (64-bit) · Android 8 and later · English and German</sub>
 
@@ -25,7 +25,7 @@ One folder on the PC, one on the phone, always the same · only in your own Wi-F
 2. **On the phone**, open the app. It finds the PC in your Wi-Fi by itself; both devices show the same number, confirm it once.
 3. **Done.** Whatever you put into the folder on the PC lands on the phone, and the other way round. If a device was off, it catches up as soon as both are in the same Wi-Fi again, without opening the app.
 
-## Fast
+## Fast and light on battery
 
 Gimbo Air sends files straight from device to device, with no detour through a server on the internet. So your own Wi-Fi sets the limit, not Gimbo Air.
 
@@ -42,6 +42,13 @@ Gimbo Air sends files straight from device to device, with no detour through a s
 | PC → phone | 9.9 s | **1.7 s** | about 6 times faster |
 
 <sub>Measured with the built-in benchmark (`BenchTest` in the phone app, compared with version 0.2.0). How fast it is for you depends mostly on your Wi-Fi.</sub>
+
+**Instant, and still no battery hog.** “Always connected” is built so the phone is asleep almost all the time:
+
+- **The PC speaks up, not the phone.** Instead of asking again and again, the phone keeps one line to the PC open. The PC answers as soon as something changes, otherwise only with a short sign of life every 4 minutes. That's about 360 small signs of life a day instead of thousands of requests.
+- **Completely quiet on the go.** Without Wi-Fi, Gimbo Air doesn't even look for the PC and leaves the mobile radio alone. Only when Android reports “Wi-Fi connected” does the app wake up again.
+- **PC off? Then it gets quieter.** If the PC can't be reached, the phone asks less and less often, at most every 2 minutes.
+- **Android reports new files itself.** A system folder watcher speaks up when something is added on the phone. No scanning on a timer.
 
 ## Features
 

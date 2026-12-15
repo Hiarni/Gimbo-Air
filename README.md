@@ -10,7 +10,7 @@
 
 Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · kostenlos, ohne Werbung und Tracking
 
-[Download](../../releases/latest) · [So funktioniert's](#so-funktionierts) · [Schnell](#schnell) · [Funktionen](#funktionen) · [Einrichten](#einrichten) · [Bauen](#bauen) · [Änderungen](CHANGELOG.md)
+[Download](../../releases/latest) · [So funktioniert's](#so-funktionierts) · [Schnell und sparsam](#schnell-und-sparsam) · [Funktionen](#funktionen) · [Einrichten](#einrichten) · [Bauen](#bauen) · [Änderungen](CHANGELOG.md)
 
 <sub>Windows 10/11 (64 Bit) · Android ab 8 · Deutsch und Englisch</sub>
 
@@ -25,7 +25,7 @@ Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · k
 2. **Am Handy** die App öffnen. Sie findet den PC im WLAN von selbst; an beiden Geräten erscheint dieselbe Zahl, einmal bestätigen.
 3. **Fertig.** Was du am PC in den Ordner legst, landet am Handy, und umgekehrt genauso. War ein Gerät aus, holt es alles nach, sobald beide wieder im selben WLAN sind, ohne dass du die App öffnest.
 
-## Schnell
+## Schnell und sparsam
 
 Gimbo Air schickt die Dateien direkt von Gerät zu Gerät, ohne Umweg über einen Server im Internet. Damit ist das eigene WLAN die Grenze, nicht Gimbo Air.
 
@@ -42,6 +42,13 @@ Gimbo Air schickt die Dateien direkt von Gerät zu Gerät, ohne Umweg über eine
 | PC → Handy | 9,9 s | **1,7 s** | rund 6-mal schneller |
 
 <sub>Gemessen mit dem eingebauten Messtest (`BenchTest` in der Handy-App, Vergleich mit Version 0.2.0). Wie schnell es bei dir ist, hängt vor allem vom WLAN ab.</sub>
+
+**Sofort da, und trotzdem kein Akkufresser.** „Immer verbunden“ ist so gebaut, dass das Handy fast nur schläft:
+
+- **Der PC meldet sich, nicht das Handy.** Das Handy fragt nicht ständig nach, sondern lässt eine Leitung zum PC offen. Der PC antwortet, sobald sich etwas tut, sonst nur alle 4 Minuten ein kurzes Lebenszeichen. Das sind rund 360 kleine Lebenszeichen am Tag statt tausender Anfragen.
+- **Unterwegs komplett still.** Ohne WLAN sucht Gimbo Air gar nicht erst nach dem PC, der Mobilfunk bleibt unberührt. Erst wenn Android „WLAN verbunden“ meldet, wacht die App wieder auf.
+- **PC aus? Dann wird es ruhiger.** Ist der PC nicht erreichbar, fragt das Handy immer seltener, höchstens alle 2 Minuten.
+- **Neue Dateien meldet Android selbst.** Ein Ordner-Beobachter des Systems sagt Bescheid, wenn am Handy etwas dazukommt. Kein Durchsuchen im Takt.
 
 ## Funktionen
 

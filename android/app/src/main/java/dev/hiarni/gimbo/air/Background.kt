@@ -54,6 +54,7 @@ object Background {
     class NetReceiver : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
             if (Air.pc(ctx) != null) {
+                Air.kick() // „Immer verbunden“ wartet ohne WLAN, bis dieses Signal kommt
                 now(ctx)
                 AlwaysService.update(ctx) // falls das System den Dienst beendet hat; aus dem Hintergrund klappt das nicht immer
             }

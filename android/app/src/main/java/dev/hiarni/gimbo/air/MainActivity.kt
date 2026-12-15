@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
         if (Air.pc(this) != null && Air.hasStorage(this)) {
             Background.setup(this)
             AlwaysService.update(this)
+            Air.kick() // wartet der Dienst gerade lange, jetzt gleich wieder verbinden
             thread { Air.sync(applicationContext) } // beim Öffnen sofort
             if (!AlwaysService.enabled(this)) { // sonst beobachtet der Dienst die PC-Änderungen
                 watching = true
