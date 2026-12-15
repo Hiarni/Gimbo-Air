@@ -69,6 +69,8 @@ Gimbo Air sends files straight from device to device, with no detour through a s
 2. **Phone:** open `Gimbo-Air-….apk` from [Releases](../../releases/latest) on the phone and install it (allow installing from this source the first time). The app asks for **access to all files** so the Air folder can be anywhere; files never leave your Wi-Fi.
 3. On the phone tap **Find PC**, compare the number on both devices and confirm. Default folders: `C:\Users\<name>\Gimbo Air` on the PC and `Gimbo Air` in phone storage, both changeable any time.
 
+> If Windows shows a SmartScreen warning: *More info* → *Run anyway*. If Play Protect warns on the phone: *Install anyway*. Gimbo Air is open source and not signed with a purchased certificate, so Windows and Google don't know it yet.
+
 **Xiaomi, Redmi, Poco (HyperOS/MIUI):** the system is especially keen to put background apps to sleep. In the app under **Settings › In the background**, allow **Autostart** once and choose “No restrictions” for the **battery**; the app opens both pages directly.
 
 **Good to know:** the PC has to be on with Gimbo Air running (setup adds it to autostart). Delete a file on the phone and it goes to the PC's recycle bin, and the other way round. For updates the PC program needs access to GitHub; a firewall that blocks outgoing connections has to allow Gimbo Air.

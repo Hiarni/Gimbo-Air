@@ -69,6 +69,8 @@ Gimbo Air schickt die Dateien direkt von Gerät zu Gerät, ohne Umweg über eine
 2. **Handy:** `Gimbo-Air-….apk` aus [Releases](../../releases/latest) am Handy öffnen und installieren (beim ersten Mal das Installieren aus dieser Quelle erlauben). Die App bittet um **Zugriff auf alle Dateien**, damit der Air-Ordner frei wählbar ist; Dateien verlassen dabei nie dein WLAN.
 3. Am Handy **PC suchen**, die Zahl an beiden Geräten vergleichen und bestätigen. Standardordner: `C:\Users\<Name>\Gimbo Air` am PC und `Gimbo Air` im Handyspeicher, beide jederzeit änderbar.
 
+> Zeigt Windows eine SmartScreen-Warnung: *Weitere Informationen* → *Trotzdem ausführen*. Warnt Play Protect am Handy: *Trotzdem installieren*. Gimbo Air ist quelloffen und nicht mit einem gekauften Zertifikat signiert, darum kennen Windows und Google es noch nicht.
+
 **Xiaomi, Redmi, Poco (HyperOS/MIUI):** Das System legt Apps im Hintergrund besonders gern schlafen. In der App unter **Einstellungen › Im Hintergrund** einmal **Autostart** erlauben und beim **Akku** „Keine Einschränkungen“ wählen; die App öffnet beide Seiten direkt.
 
 **Gut zu wissen:** Der PC muss an sein und Gimbo Air laufen (das Setup trägt es in den Autostart ein). Löschst du am Handy, wandert die Datei am PC in den Papierkorb, und umgekehrt. Für Updates braucht das PC-Programm Zugang zu GitHub; eine Firewall, die ausgehende Verbindungen sperrt, muss Gimbo Air das erlauben.
