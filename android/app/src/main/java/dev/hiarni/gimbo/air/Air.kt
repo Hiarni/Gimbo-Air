@@ -36,6 +36,8 @@ data class Status(
     /** Dateien dieses Abgleichs: geplant und schon fertig. */
     val total: Int = 0,
     val done: Int = 0,
+    /** Downloads, die auf Platz am Handy warten. */
+    val noSpace: Int = 0,
 )
 
 data class HistoryItem(val name: String, val dir: Dir, val time: Long)
@@ -78,6 +80,11 @@ object Air {
     fun columns(ctx: Context) = prefs(ctx).getInt("columns", 3).coerceIn(MIN_COLUMNS, MAX_COLUMNS)
 
     fun setColumns(ctx: Context, n: Int) = prefs(ctx).edit().putInt("columns", n).apply()
+
+    /** Kamera-Upload: dieser Ordner am Handy geht nur zum PC (null = aus). */
+    fun cameraFolder(ctx: Context) = prefs(ctx).getString("camera", null)?.let(::File)
+
+    fun setCameraFolder(ctx: Context, f: File?) = prefs(ctx).edit().putString("camera", f?.path).apply()
 
     /** Verlauf führen (Liste der Übertragungen). Aus: nichts wird mehr festgehalten, die alte Liste ist weg. */
     fun keepHistory(ctx: Context) = prefs(ctx).getBoolean("history", true)
@@ -137,6 +144,7 @@ object Air {
     fun confirmPair(ctx: Context, found: FoundPc, token: String) {
         savePc(ctx, Pc(found.name, found.fingerprint, found.host, found.port, token))
         File(ctx.filesDir, "base.json").delete()
+        File(ctx.filesDir, "kamera.json").delete() // neuer PC: Fotos noch einmal schicken
         _status.update { Status() }
         Background.setup(ctx)
         AlwaysService.update(ctx)
@@ -149,6 +157,7 @@ object Air {
         runCatching { connect(ctx, pc)?.use { it.hello(pc.token); it.call(JSONObject().put("op", "unpair")) } }
         savePc(ctx, null)
         File(ctx.filesDir, "base.json").delete()
+        File(ctx.filesDir, "kamera.json").delete() // neuer PC: Fotos noch einmal schicken
         AlwaysService.update(ctx)
         _status.update { Status(phase = Phase.Unpaired) }
     }
@@ -215,8 +224,14 @@ object Air {
                 _status.update { it.copy(phase = Phase.Syncing) }
                 val more = { (connect(ctx, pc) ?: throw IOException("PC weg")).also { it.hello(pc.token) } }
                 val result = Syncer(c, store, base, Listener(ctx), more) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete, ownDeletes)
+                // Überschneidet sich der Kamera-Ordner mit dem Air-Ordner (später umgestellt), nicht: sonst ginge alles doppelt
+                cameraFolder(ctx)?.takeIf { hello.optBoolean("cam") && it.isDirectory && !it.startsWith(store.root) && !store.root.startsWith(it) }?.let { cam ->
+                    val f = File(ctx.filesDir, "kamera.json") // Stand je Kamera-Ordner, wie der Abgleich-Stand gespeichert
+                    val sent = BaseFile.load(f, cam.path).mapValuesTo(HashMap()) { Meta(it.value.size, it.value.pc) }
+                    uploadCamera(c, cam, sent, Listener(ctx)) { BaseFile.save(f, cam.path, sent.mapValues { Base(it.value.size, it.value.mtime, 0) }) }
+                }
                 lastRev = hello.optLong("rev", -1)
-                _status.update { Status(phase = Phase.Synced, held = result.held, lastSync = System.currentTimeMillis()) }
+                _status.update { Status(phase = Phase.Synced, held = result.held, noSpace = result.noSpace, lastSync = System.currentTimeMillis()) }
             }
         } catch (e: IOException) {
             _status.update { it.copy(phase = Phase.Offline, current = null) } // WLAN weg o. Ä.: beim nächsten Mal weiter

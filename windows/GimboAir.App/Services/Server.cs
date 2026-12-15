@@ -145,7 +145,7 @@ public sealed class Server : IDisposable
                 }
                 lock (Settings.Lock) dev.LastSeen = DateTime.Now;
                 Activity.Seen(dev.Name);
-                await Reply(ssl, new { ok = true, name = Environment.MachineName, fid = App.Settings.FolderId, rev = Interlocked.Read(ref Activity.Rev), wait = true, now = true });
+                await Reply(ssl, new { ok = true, name = Environment.MachineName, fid = App.Settings.FolderId, rev = Interlocked.Read(ref Activity.Rev), wait = true, now = true, cam = !SafePath.Overlap(Root, App.Settings.CameraFolder) });
                 continue;
             }
             if (dev == null) return;
@@ -272,7 +272,11 @@ public sealed class Server : IDisposable
 
     private static async Task Put(Stream s, Stream input, JsonObject req)
     {
-        var full = SafePath.Resolve(Root, (string?)req["p"]);
+        // „to: cam“ = Kamera-Upload: eigener Ordner außerhalb des Air-Ordners, das Handy listet ihn nie
+        var cam = (string?)req["to"] == "cam";
+        var root = cam ? App.Settings.CameraFolder : Root;
+        // Air-Ordner inzwischen so umgestellt, dass er den Kamera-Ordner enthält: sonst gingen die Fotos zurück aufs Handy
+        var full = cam && SafePath.Overlap(Root, root) ? null : SafePath.Resolve(root, (string?)req["p"]);
         var size = (long?)req["s"] ?? -1;
         var m = (long?)req["m"] ?? 0;
         var now = (bool?)req["now"] == true; // kleine Datei: Inhalt folgt sofort und ganz, ohne dass wir den Stand melden
@@ -314,8 +318,14 @@ public sealed class Server : IDisposable
         try
         {
             if (big) File.SetAttributes(part, FileAttributes.Normal);
-            if (File.Exists(full) && !Recycle.File(Root, full)) throw new IOException(); // alte Fassung nie endgültig löschen: lieber später noch einmal
-            File.Move(part, full, true);
+            // Kamera-Foto noch einmal geschickt (Handy neu eingerichtet): gleiche Datei nicht in den Papierkorb, nur verwerfen
+            if (cam && File.Exists(full) && new FileInfo(full).Length == size && Math.Abs((File.GetLastWriteTimeUtc(full) - File.GetLastWriteTimeUtc(part)).TotalSeconds) < 2)
+                File.Delete(part);
+            else
+            {
+                if (File.Exists(full) && !Recycle.File(root, full)) throw new IOException(); // alte Fassung nie endgültig löschen: lieber später noch einmal
+                File.Move(part, full, true);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) // z. B. in Excel offen: später noch einmal, der Rest läuft weiter
         {

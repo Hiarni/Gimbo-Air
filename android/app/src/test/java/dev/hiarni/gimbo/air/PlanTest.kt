@@ -42,6 +42,15 @@ class PlanTest {
         assertEquals(30, plan(emptyMap(), all, base, ownDeletes = true).held) // gleichzeitig am PC 30 weg: trotzdem nachfragen
     }
 
+    @Test fun speicherVoll() {
+        val mb = 1L shl 20
+        val remote = mapOf("a" to Meta(100 * mb, 1), "b" to Meta(150 * mb, 1), "c" to Meta(10, 1))
+        val (keep, skipped) = fitSpace(listOf(Act.Download("a"), Act.Upload("u"), Act.Download("b"), Act.Download("c")), remote, SPACE_RESERVE + 120 * mb)
+        assertEquals(listOf(Act.Download("a"), Act.Upload("u"), Act.Download("c")), keep) // b passt nicht mehr, wartet
+        assertEquals(1, skipped)
+        assertEquals(0, fitSpace(listOf(Act.Download("c")), remote, Long.MAX_VALUE).second)
+    }
+
     @Test fun konfliktName() {
         assertEquals("Urlaub/Foto (PC).jpg", conflictName("Urlaub/Foto.jpg"))
         assertEquals("a.b/Notiz (PC)", conflictName("a.b/Notiz"))

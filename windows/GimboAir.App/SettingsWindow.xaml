@@ -23,6 +23,17 @@
 
         <Border Style="{StaticResource Row}">
             <DockPanel>
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE722;" />
+                <Button x:Name="ChangeCamera" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnChangeCamera" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock x:Name="CameraTitle" Style="{StaticResource Title}" />
+                    <TextBlock x:Name="CameraPath" Style="{StaticResource Sub}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Row}">
+            <DockPanel>
                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE8EA;" VerticalAlignment="Top" Margin="0,2,14,0" />
                 <StackPanel>
                     <TextBlock x:Name="DeviceTitle" Style="{StaticResource Title}" />

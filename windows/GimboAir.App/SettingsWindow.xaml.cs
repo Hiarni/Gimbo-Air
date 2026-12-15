@@ -18,6 +18,9 @@ public partial class SettingsWindow : Window
         AutostartTitle.Text = L.T("Mit Windows starten", "Start with Windows");
         AutostartSub.Text = L.T("still im Infobereich", "quietly in the tray");
         FolderPath.Text = App.Settings.Folder;
+        CameraTitle.Text = L.T("Kamera-Uploads vom Handy", "Camera uploads from the phone");
+        CameraPath.Text = App.Settings.CameraFolder;
+        ChangeCamera.Content = L.T("Ändern", "Change");
         AutostartBox.IsChecked = Autostart.IsOn;
         ProgressTitle.Text = L.T("Fortschritt anzeigen", "Show progress");
         ProgressSub.Text = L.T("kleines Fenster beim Übertragen", "small window while transferring");
@@ -164,8 +167,30 @@ public partial class SettingsWindow : Window
     {
         var dlg = new OpenFolderDialog { InitialDirectory = App.Settings.Folder, Title = L.T("Air-Ordner wählen", "Choose Air folder") };
         if (dlg.ShowDialog(this) != true) return;
+        if (SafePath.Overlap(dlg.FolderName, App.Settings.CameraFolder))
+        {
+            MessageBox.Show(this, L.T("Der Air-Ordner darf den Kamera-Ordner nicht enthalten (und umgekehrt), sonst kämen die Fotos zurück aufs Handy. Erst den Kamera-Ordner woanders hinlegen.",
+                "The Air folder must not contain the camera folder (or the other way round), or the photos would come back to the phone. Move the camera folder first."), "Gimbo Air");
+            return;
+        }
         App.Me.FolderChanged(dlg.FolderName);
         FolderPath.Text = dlg.FolderName;
+    }
+
+    private void OnChangeCamera(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFolderDialog { InitialDirectory = App.Settings.CameraFolder, Title = L.T("Ordner für Kamera-Uploads wählen", "Choose folder for camera uploads") };
+        if (dlg.ShowDialog(this) != true) return;
+        // Im Air-Ordner käme jedes Foto als Kopie zurück aufs Handy
+        if (SafePath.Overlap(App.Settings.Folder, dlg.FolderName))
+        {
+            MessageBox.Show(this, L.T("Der Kamera-Ordner darf nicht im Air-Ordner liegen (und umgekehrt), sonst kämen die Fotos zurück aufs Handy.",
+                "The camera folder must not be inside the Air folder (or the other way round), or the photos would come back to the phone."), "Gimbo Air");
+            return;
+        }
+        lock (Settings.Lock) App.Settings.CameraFolder = dlg.FolderName;
+        App.Settings.Save();
+        CameraPath.Text = dlg.FolderName;
     }
 
     private void OnProgress(object sender, RoutedEventArgs e)

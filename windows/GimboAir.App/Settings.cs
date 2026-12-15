@@ -26,6 +26,9 @@ public sealed class Settings
     /// <summary>Der Air-Ordner: was hier liegt, landet am Handy und umgekehrt.</summary>
     public string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Gimbo Air");
 
+    /// <summary>Kamera-Upload vom Handy (nur in diese Richtung): liegt außerhalb des Air-Ordners, damit nichts zurück aufs Handy kommt.</summary>
+    public string CameraFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Gimbo Air Kamera");
+
     /// <summary>Wechselt mit dem Ordner. Das Handy fängt dann neu an (zusammenführen statt löschen).</summary>
     public string FolderId { get; set; } = Guid.NewGuid().ToString("N");
 

@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
 import android.webkit.MimeTypeMap
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -88,7 +89,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Wofür die Ordnerwahl gerade offen ist. */
-private enum class PickFor { AirFolder, Copy, Move, Import }
+private enum class PickFor { AirFolder, Copy, Move, Import, Camera }
 
 private data class Pick(val mode: PickFor, val dir: File)
 
@@ -119,11 +120,14 @@ private fun AirApp(resumed: Int) {
     var progress by remember { mutableStateOf(Air.showProgress(ctx)) }
     var columns by remember { mutableIntStateOf(Air.columns(ctx)) }
     var keepHistory by remember { mutableStateOf(Air.keepHistory(ctx)) }
+    var camera by remember { mutableStateOf(Air.cameraFolder(ctx)) }
+    var query by remember { mutableStateOf<String?>(null) }
     var bin by remember(resumed, status.lastSync, tab) { mutableStateOf(Air.store(ctx).binStats()) }
     var askClear by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
     val store = remember(root) { Air.store(ctx.applicationContext) }
     LaunchedEffect(dir, tab) { selected = emptySet() }
+    LaunchedEffect(tab) { if (tab != Tab.Files) query = null }
     LaunchedEffect(Unit) { thread { Updater.checkIfDue(ctx.applicationContext) } }
 
     /** Dateiaktion im Hintergrund, danach neu anzeigen und abgleichen; Fehler als kurze Meldung. */
@@ -209,12 +213,13 @@ private fun AirApp(resumed: Int) {
         }
     }
 
-    BackHandler(enabled = adding || selected.isNotEmpty() || picking != null || (tab == Tab.Files && dir != root) || tab != Tab.Files) {
+    BackHandler(enabled = adding || selected.isNotEmpty() || picking != null || query != null || (tab == Tab.Files && dir != root) || tab != Tab.Files) {
         val p = picking
         when {
             adding -> adding = false
             p != null -> picking = if (p.dir == pickTop(p, root)) null else p.copy(dir = p.dir.parentFile ?: p.dir)
             selected.isNotEmpty() -> selected = emptySet()
+            query != null -> query = null
             tab != Tab.Files -> tab = Tab.Files
             else -> dir = dir.parentFile ?: root
         }
@@ -240,12 +245,13 @@ private fun AirApp(resumed: Int) {
                         PickFor.Copy -> t("Kopieren nach", "Copy to")
                         PickFor.Move -> t("Verschieben nach", "Move to")
                         PickFor.Import -> t("Ordner hinzufügen", "Add folder")
+                        PickFor.Camera -> t("Kamera-Ordner wählen", "Choose camera folder")
                     },
                 )
                 FolderPicker(
                     p.dir, pickTop(p, root), onOpen = { picking = p.copy(dir = it) },
                     pickLabel = when (p.mode) {
-                        PickFor.AirFolder -> t("Diesen Ordner nehmen", "Use this folder")
+                        PickFor.AirFolder, PickFor.Camera -> t("Diesen Ordner nehmen", "Use this folder")
                         PickFor.Copy -> t("$n hierher kopieren", "Copy $n here")
                         PickFor.Move -> t("$n hierher verschieben", "Move $n here")
                         PickFor.Import -> t("Diesen Ordner hinzufügen", "Add this folder")
@@ -257,7 +263,9 @@ private fun AirApp(resumed: Int) {
                         val into = dir
                         picking = null
                         when (p.mode) {
-                            PickFor.AirFolder -> {
+                            PickFor.AirFolder -> if (camera?.let { target.startsWith(it) || it.startsWith(target) } == true) {
+                                Toast.makeText(ctx, t("Nicht der Kamera-Ordner und nichts darüber: Sonst ginge jedes Foto doppelt.", "Not the camera folder and nothing above it: every photo would go twice."), Toast.LENGTH_LONG).show()
+                            } else {
                                 Air.setFolder(ctx, target)
                                 root = target
                             }
@@ -267,6 +275,14 @@ private fun AirApp(resumed: Int) {
                             PickFor.Import -> if (target == p.dir && (root.startsWith(target) || target == Environment.getExternalStorageDirectory())) {
                                 Toast.makeText(ctx, t("Diesen Ordner nicht: Darin liegt der Air-Ordner.", "Not this folder: the Air folder is inside it."), Toast.LENGTH_LONG).show()
                             } else edit { store.copy(listOf(target), into) }
+                            // Läge er im Air-Ordner (oder umgekehrt), kämen die Fotos über den Abgleich zurück
+                            PickFor.Camera -> if (target.startsWith(root) || root.startsWith(target)) {
+                                Toast.makeText(ctx, t("Nicht im Air-Ordner und nicht darüber: Sonst kämen die Fotos zurück aufs Handy.", "Not inside the Air folder and not above it: photos would come back to the phone."), Toast.LENGTH_LONG).show()
+                            } else {
+                                Air.setCameraFolder(ctx, target)
+                                camera = target
+                                thread { Air.sync(ctx.applicationContext) }
+                            }
                         }
                     },
                     onCancel = { picking = null },
@@ -294,6 +310,7 @@ private fun AirApp(resumed: Int) {
                     if (tab == Tab.History) {
                         if (history.isNotEmpty()) RoundAction(Ic.Trash, t("Verlauf leeren", "Clear history")) { askClear = true }
                     } else {
+                        if (tab == Tab.Files && query == null) RoundAction(Ic.Search, t("Suchen", "Search")) { query = "" }
                         RoundAction(Ic.Refresh, t("Jetzt abgleichen", "Sync now")) { thread { Air.sync(ctx.applicationContext) } }
                     }
                 }
@@ -302,11 +319,12 @@ private fun AirApp(resumed: Int) {
                         Tab.Files -> {
                             Explorer(
                                 root, dir, filter, refresh = Triple(status.lastSync, history.size, edits), status = status, pcName = pc.name,
-                                onFilter = { filter = it }, onOpenDir = { dir = it }, onOpenFile = { open(ctx, it) },
+                                onFilter = { filter = it }, onOpenDir = { dir = it; query = null }, onOpenFile = { open(ctx, it) },
                                 onSyncAnyway = { thread { Air.sync(ctx.applicationContext, allowMassDelete = true) } },
                                 selected = selected, onSelect = { f -> selected = if (f in selected) selected - f else selected + f },
                                 top = { UpdateCard(Updater.state) { thread { Updater.install(ctx.applicationContext) } } },
                                 columns = columns, onColumns = { columns = it; Air.setColumns(ctx, it) },
+                                query = query, onQuery = { query = it },
                             )
                             if (selected.isEmpty()) Box(
                                 Modifier.align(Alignment.BottomEnd).padding(18.dp, 18.dp, 18.dp, if (progress && status.current != null) 94.dp else 18.dp)
@@ -325,6 +343,18 @@ private fun AirApp(resumed: Int) {
                             bin = bin, onEmptyBin = { thread { Air.store(ctx.applicationContext).emptyBin() }; bin = 0 to 0L },
                             progress = progress, onProgress = { progress = it; Air.setShowProgress(ctx, it) },
                             history = keepHistory, onHistory = { on -> keepHistory = on; thread { Air.setKeepHistory(ctx.applicationContext, on) } },
+                            camera = camera,
+                            onCamera = {
+                                // Beim ersten Einschalten gleich die Kamera des Handys, sonst wählen
+                                val dcim = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
+                                val cam = File(dcim, "Camera")
+                                if (camera == null && cam.isDirectory && !cam.startsWith(root) && !root.startsWith(cam)) {
+                                    Air.setCameraFolder(ctx, cam)
+                                    camera = cam
+                                    thread { Air.sync(ctx.applicationContext) }
+                                } else picking = Pick(PickFor.Camera, (camera ?: dcim).takeIf { it.isDirectory } ?: Environment.getExternalStorageDirectory())
+                            },
+                            onCameraOff = { Air.setCameraFolder(ctx, null); camera = null },
                             always = always, onAlways = { always = it; AlwaysService.setEnabled(ctx, it) },
                             xiaomi = AlwaysService.xiaomi, batteryOk = batteryOk,
                             onAutostart = { AlwaysService.openAutostart(ctx) }, onBattery = { AlwaysService.openBattery(ctx) },
@@ -434,6 +464,9 @@ class ShareActivity : ComponentActivity() {
             return
         }
         Toast.makeText(app, t("Geht an den PC …", "Sending to PC …"), Toast.LENGTH_SHORT).show()
+        // Große Videos brauchen ein paar Sekunden: so lange unsichtbar und für Finger durchlässig, damit die andere App bedienbar bleibt
+        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        window.attributes = window.attributes.apply { alpha = 0f }
         // Erst nach dem Kopieren schließen: das Leserecht für fremde content://-Adressen endet mit finish()
         thread {
             val store = Air.store(app)

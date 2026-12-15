@@ -15,7 +15,7 @@ android {
         applicationId = "dev.hiarni.gimbo.air"
         minSdk = 26
         targetSdk = 35
-        versionName = "0.4.8"
+        versionName = "1.0.0"
         // Aus der Version berechnet (0.4.7 -> 407), damit sie nie wie bei 0.4.6 vergessen wird: Android installiert nur höhere Nummern
         versionCode = versionName!!.split('.').map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
     }
@@ -94,7 +94,7 @@ tasks.withType<Test>().configureEach {
     file("src/test/snapshots").mkdirs()
     systemProperty("gimbo.docs", rootProject.layout.projectDirectory.dir("../docs").asFile.path)
     // Ende-zu-Ende gegen den PC (LiveTest): -Pgimbo.pc=<Adresse> -Pgimbo.pcdir=<Air-Ordner des PCs>
-    listOf("gimbo.pc", "gimbo.pcdir", "gimbo.bench", "gimbo.rtt", "gimbo.quick").forEach { k -> project.findProperty(k)?.let { systemProperty(k, it.toString()) } }
+    listOf("gimbo.pc", "gimbo.pcdir", "gimbo.camdir", "gimbo.bench", "gimbo.rtt", "gimbo.quick").forEach { k -> project.findProperty(k)?.let { systemProperty(k, it.toString()) } }
     jvmArgs("-Dfile.encoding=UTF-8")
     outputs.upToDateWhen { false }
     testLogging { events("failed", "skipped"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }

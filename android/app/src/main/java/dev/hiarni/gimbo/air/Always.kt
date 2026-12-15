@@ -76,18 +76,19 @@ class AlwaysService : Service() {
     /** Jeden Ordner im Air-Ordner beobachten (FileObserver sieht keine Unterordner). */
     private fun observe() {
         watchers.forEach { it.stopWatching() }
-        val root = Air.folder(this)
-        watchers = root.walkTopDown().onEnter { it == root || !it.name.startsWith(".gimbo") }.filter { it.isDirectory }.map { dir ->
+        // Air-Ordner ohne eigene Hilfsdateien, Kamera-Ordner ohne versteckte (.pending-… entsteht, bevor das Foto fertig ist)
+        val roots = listOfNotNull(Air.folder(this) to ".gimbo", Air.cameraFolder(this)?.let { it to "." })
+        watchers = roots.flatMap { (root, skip) -> root.walkTopDown().onEnter { it == root || !it.name.startsWith(skip) }.filter { it.isDirectory }.map { dir ->
             @Suppress("DEPRECATION") // der neuere Konstruktor (File) kommt erst mit Android 10
             object : FileObserver(dir.path, CLOSE_WRITE or MOVED_TO or MOVED_FROM or DELETE or CREATE) {
                 override fun onEvent(event: Int, path: String?) {
-                    if (path == null || path.startsWith(".gimbo")) return // halbe Übertragungen und Papierkorb zählen nicht
+                    if (path == null || path.startsWith(skip)) return // halbe Übertragungen und Papierkorb zählen nicht
                     if (event and CREATE != 0 && File(dir, path).isDirectory) main.post { observe() }
                     main.removeCallbacks(syncLater)
                     main.postDelayed(syncLater, 2000)
                 }
             }.apply { startWatching() }
-        }.toList()
+        }.toList() }
     }
 
     private fun text(s: Status): String {

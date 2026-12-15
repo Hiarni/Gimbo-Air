@@ -141,6 +141,32 @@ class LiveTest {
         sync(force = true)
         assertFalse(File(phoneDir, "viele/1.txt").exists())
 
+        // 8. Kamera-Upload: nur zum PC in dessen Kamera-Ordner (nie in den Air-Ordner), versteckte halbe Fotos nicht,
+        //    ein zweites Mal schickt nichts, am Handy gelöscht bleibt am PC
+        System.getProperty("gimbo.camdir")?.let { camDir ->
+            val cam = kotlin.io.path.createTempDirectory("air-kamera").toFile()
+            File(cam, "IMG_1.jpg").writeText("foto")
+            File(cam, ".pending-1-IMG_2.jpg").writeText("halb")
+            File(cam, "2026/VID_1.mp4").apply { parentFile!!.mkdirs() }.writeBytes(ByteArray(2 shl 20))
+            val sent = HashMap<String, Meta>()
+            val none = object : SyncListener {}
+            AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+                assertTrue(c.hello(token).optBoolean("cam"))
+                assertEquals(2, uploadCamera(c, cam, sent, none) {})
+                assertEquals(0, uploadCamera(c, cam, sent, none) {})
+                File(cam, "IMG_1.jpg").delete()
+                assertEquals(0, uploadCamera(c, cam, sent, none) {})
+                // Stand verloren (Handy neu eingerichtet): schickt noch einmal, der PC behält die gleiche Datei ohne Papierkorb
+                assertEquals(1, uploadCamera(c, cam, HashMap(), none) {})
+            }
+            assertEquals("foto", File(camDir, "IMG_1.jpg").readText())
+            assertEquals(2L shl 20, File(camDir, "2026/VID_1.mp4").length())
+            assertFalse(File(camDir, ".pending-1-IMG_2.jpg").exists())
+            assertFalse(File(pcDir, "IMG_1.jpg").exists())
+            assertFalse("IMG_1.jpg" in sent)
+            cam.deleteRecursively()
+        }
+
         // Entkoppeln
         AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
             c.hello(token)

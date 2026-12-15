@@ -46,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -82,6 +83,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
@@ -131,6 +134,7 @@ object Ic {
     val Plus = icon("M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z")
     val Refresh = icon("M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z")
     val Settings = icon("M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z")
+    val Search = icon("M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z")
     val Chevron = icon("M10,6L8.59,7.41 13.17,12l-4.58,4.59L10,18l6,-6z")
     val Close = icon("M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z")
     val Share = icon("M18,16.08c-0.76,0 -1.44,0.3 -1.96,0.77L8.91,12.7c0.05,-0.23 0.09,-0.46 0.09,-0.7s-0.04,-0.47 -0.09,-0.7l7.05,-4.11c0.54,0.5 1.25,0.81 2.04,0.81 1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3c0,0.24 0.04,0.47 0.09,0.7L8.04,9.81C7.5,9.31 6.79,9 6,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3c0.79,0 1.5,-0.31 2.04,-0.81l7.12,4.16c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.61 1.31,2.92 2.92,2.92 1.61,0 2.92,-1.31 2.92,-2.92s-1.31,-2.92 -2.92,-2.92z")
@@ -150,6 +154,7 @@ object Ic {
 }
 
 val Coral = Color(0xFFF08A8A)
+val Amber = Color(0xFFE0A030)
 
 // ---------------------------------------------------------------- Bausteine
 
@@ -246,8 +251,9 @@ fun StatusCard(pcName: String, s: Status, modifier: Modifier = Modifier.padding(
     val (title, sub, dot) = when (s.phase) {
         Phase.Syncing -> Triple(if (s.current != null) progressTitle(s) else t("Abgleich läuft", "Syncing"), s.current?.let { "${it.name} · ${(it.done * 100 / maxOf(1, it.total))} %" } ?: pcName, Sky)
         Phase.Searching -> Triple(pcName, t("Suche im WLAN …", "Looking in Wi-Fi …"), Sky)
-        Phase.Synced -> Triple(pcName, t("Verbunden · alles aktuell", "Connected · up to date"), Mint)
-        Phase.Paused -> Triple(pcName, t("Am PC angehalten", "Paused on the PC"), Color(0xFFE0A030))
+        Phase.Synced -> if (s.noSpace > 0) Triple(pcName, t("Speicher voll · ${s.noSpace} vom PC warten", "Storage full · ${s.noSpace} from PC waiting"), Coral)
+        else Triple(pcName, t("Verbunden · alles aktuell", "Connected · up to date"), Mint)
+        Phase.Paused -> Triple(pcName, t("Am PC angehalten", "Paused on the PC"), Amber)
         Phase.Offline -> Triple(pcName, t("Nicht erreichbar", "Not reachable") + if (s.lastSync > 0) t(" · zuletzt ${fmtTime(s.lastSync)}", " · last ${fmtTime(s.lastSync)}") else "", c.onSurfaceVariant)
         else -> Triple(pcName, t("Gleicht ab, sobald beide im selben WLAN sind", "Syncs once both are in the same Wi-Fi"), c.onSurfaceVariant)
     }
@@ -335,6 +341,14 @@ fun Thumb(f: File, modifier: Modifier) {
 }
 
 /** Inhalt einer Ordnerebene, wie der Explorer ihn zeigt (Ordner zuerst). */
+/** Suche im Ordner samt Unterordnern: Name enthält den Text. Höchstens 300 Treffer, damit es auch bei riesigen Ordnern schnell bleibt. */
+fun search(dir: File, query: String, filter: Filter, check: () -> Unit = {}): List<File> = dir.walkTopDown()
+    .onEnter { it == dir || !(it.name.startsWith(".gimbo") || it.isHidden) }
+    .onEach { check() } // [check] bricht ab, sobald weitergetippt wurde
+    .filter { it != dir && !it.name.startsWith(".gimbo") && !it.isHidden && it.name.contains(query.trim(), ignoreCase = true) }
+    .filter { it.isDirectory || filter == Filter.All || kind(it) == filter }
+    .take(300).sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() })).toList()
+
 fun entries(dir: File, filter: Filter): List<File> =
     (dir.listFiles() ?: emptyArray()).filter { !it.name.startsWith(".gimbo") && !it.isHidden }
         .filter { it.isDirectory || filter == Filter.All || kind(it) == filter }
@@ -346,11 +360,18 @@ fun Explorer(
     root: File, dir: File, filter: Filter, refresh: Any, status: Status, pcName: String,
     onFilter: (Filter) -> Unit, onOpenDir: (File) -> Unit, onOpenFile: (File) -> Unit, onSyncAnyway: () -> Unit,
     selected: Set<File> = emptySet(), onSelect: (File) -> Unit = {}, top: @Composable () -> Unit = {},
-    columns: Int = 3, onColumns: (Int) -> Unit = {},
+    columns: Int = 3, onColumns: (Int) -> Unit = {}, query: String? = null, onQuery: (String?) -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
-    // Eine Ordnerebene lesen geht schnell genug für den Hauptthread (und der Screenshot-Test sieht sie so)
-    val entries = remember(dir, filter, refresh) { entries(dir, filter) }
+    // Eine Ordnerebene lesen geht schnell genug für den Hauptthread (und der Screenshot-Test sieht sie so); die Suche geht durch alle Unterordner
+    val level = remember(dir, filter, refresh) { entries(dir, filter) }
+    val found by produceState<List<File>?>(null, dir, filter, refresh, query) {
+        value = if (query.isNullOrBlank()) null else {
+            delay(250) // erst suchen, wenn kurz nicht getippt wird
+            withContext(Dispatchers.IO) { search(dir, query, filter) { ensureActive() } }
+        }
+    }
+    val entries = found ?: level
     val cols by rememberUpdatedState(columns)
     LazyVerticalGrid(
         GridCells.Fixed(columns), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
@@ -407,6 +428,18 @@ fun Explorer(
                     Spacer(Modifier.width(6.dp))
                     ZoomButton("+", t("Größer", "Larger"), columns > MIN_COLUMNS) { onColumns(columns - 1) }
                 }
+                if (query != null) {
+                    val focus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { focus.requestFocus() }
+                    OutlinedTextField(
+                        query, { onQuery(it) }, singleLine = true, shape = RoundedCornerShape(14.dp),
+                        placeholder = { Text(t("In diesem Ordner suchen", "Search this folder")) },
+                        leadingIcon = { Icon(Ic.Search, null, tint = c.onSurfaceVariant) },
+                        trailingIcon = { IconButton({ onQuery(null) }) { Icon(Ic.Close, t("Suche schließen", "Close search"), tint = c.onSurfaceVariant) } },
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Violet, cursorColor = Violet),
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).focusRequester(focus),
+                    )
+                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
                     items(Filter.entries) { f ->
                         val on = f == filter
@@ -427,7 +460,14 @@ fun Explorer(
                 }
             }
         }
-        if (entries.isEmpty()) {
+        if (entries.isEmpty() && !query.isNullOrBlank()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    t("Nichts gefunden", "Nothing found"), fontSize = 14.sp, color = c.onSurfaceVariant, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(24.dp, 40.dp),
+                )
+            }
+        } else if (entries.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.fillMaxWidth().padding(24.dp, 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(t("Dein Air-Ordner", "Your Air folder"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = c.onBackground)
@@ -692,6 +732,7 @@ fun HistoryScreen(pcName: String, status: Status, items: List<HistoryItem>, keep
                 Dir.Down -> Triple(Ic.Down, Mint, t("vom PC", "from PC"))
                 Dir.DeleteHere -> Triple(Ic.Trash, Coral, t("am PC gelöscht · im Papierkorb", "deleted on PC · in recycle bin"))
                 Dir.DeletePc -> Triple(Ic.Trash, Coral, t("hier gelöscht · am PC im Papierkorb", "deleted here · in PC recycle bin"))
+                Dir.Conflict -> Triple(Ic.Swap, Amber, t("auf beiden Seiten geändert · beide behalten, PC-Fassung mit „(PC)“", "changed on both sides · both kept, PC version with “(PC)”"))
             }
             Card(Modifier.padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -718,6 +759,7 @@ fun SettingsScreen(
     always: Boolean = true, onAlways: (Boolean) -> Unit = {}, xiaomi: Boolean = false, batteryOk: Boolean = true,
     onAutostart: () -> Unit = {}, onBattery: () -> Unit = {}, update: UpdateState = UpdateState.Idle, onUpdate: () -> Unit = {},
     changelog: List<ChangelogEntry> = emptyList(), history: Boolean = true, onHistory: (Boolean) -> Unit = {},
+    camera: File? = null, onCamera: () -> Unit = {}, onCameraOff: () -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     var askEmpty by remember { mutableStateOf(false) }
@@ -745,6 +787,12 @@ fun SettingsScreen(
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         row(Ic.Folder, t("Ordner", "Folder"), folder.path, t("Ändern", "Change"), onFolder)
         row(Ic.Desktop, "PC", pcName, t("Entkoppeln", "Unpair"), onUnpair)
+        row(
+            Ic.Image, t("Kamera-Upload", "Camera upload"),
+            camera?.let { t("${it.path} · nur zum PC, in dessen Kamera-Ordner", "${it.path} · to the PC only, into its camera folder") }
+                ?: t("Aus · Fotos und Videos gehen nur zum PC, nichts kommt zurück", "Off · photos and videos go to the PC only, nothing comes back"),
+            camera?.let { t("Ändern", "Change") }, onCamera,
+        ) { AirSwitch(camera != null) { if (it) onCamera() else onCameraOff() } }
         row(Ic.Refresh, t("Abgleichen", "Sync"), t("Sofort beim WLAN, sonst etwa alle 15 Minuten", "Right away on Wi-Fi, otherwise about every 15 minutes"), t("Jetzt", "Now"), onSync)
         row(
             Ic.Trash, t("Papierkorb", "Recycle bin"),

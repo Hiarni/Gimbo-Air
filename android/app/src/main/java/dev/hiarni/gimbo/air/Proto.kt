@@ -146,8 +146,9 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
     }
 
     /** Datei hochladen; gibt die Zeit zurück, die die Datei am PC jetzt hat. */
-    fun put(path: String, meta: Meta, open: (Long) -> InputStream, progress: (Long) -> Unit = {}): Long {
-        val req = JSONObject().put("op", "put").put("p", path).put("s", meta.size).put("m", meta.mtime)
+    /** [to] = "cam": in den Kamera-Ordner des PCs statt in den Air-Ordner (nur wenn hello „cam“ meldet, ältere PCs kennen ihn nicht). */
+    fun put(path: String, meta: Meta, open: (Long) -> InputStream, progress: (Long) -> Unit = {}, to: String? = null): Long {
+        val req = JSONObject().put("op", "put").put("p", path).put("s", meta.size).put("m", meta.mtime).putOpt("to", to)
         val now = quickPut && meta.size < QUICK_PUT // klein: gleich alles senden, Fortsetzen lohnt nicht
         val have = if (now) {
             out.write(req.put("now", true).toString().toByteArray())

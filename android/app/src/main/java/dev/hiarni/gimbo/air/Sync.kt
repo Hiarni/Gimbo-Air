@@ -93,9 +93,13 @@ interface Store {
     fun commitPart(path: String, key: String): Meta
     fun dropPart(path: String, key: String)
     fun trash(path: String)
+
+    /** Freier Platz für Downloads. */
+    fun free(): Long = Long.MAX_VALUE
 }
 
-enum class Dir { Up, Down, DeleteHere, DeletePc }
+/** Conflict = beide Seiten geändert, beide Fassungen behalten (nur für den Verlauf). */
+enum class Dir { Up, Down, DeleteHere, DeletePc, Conflict }
 
 interface SyncListener {
     /** Wie viele Dateien dieser Abgleich überträgt (für „3 von 12“). */
@@ -105,7 +109,8 @@ interface SyncListener {
     fun skipped(path: String, reason: String) = Unit
 }
 
-data class SyncResult(val up: Int, val down: Int, val deleted: Int, val held: Int, val skipped: Int)
+/** [noSpace] = Downloads, die wegen vollem Speicher warten. */
+data class SyncResult(val up: Int, val down: Int, val deleted: Int, val held: Int, val skipped: Int, val noSpace: Int = 0)
 
 /**
  * Führt einen Plan aus und hält den gemeinsamen Stand nach. Netzfehler brechen ab (der Stand bis dahin bleibt), abgelehnte Dateien werden übersprungen.
@@ -126,7 +131,8 @@ class Syncer(
         val remote = client.list()
         val local = store.list()
         val plan = plan(remote, local, base, allowMassDelete, ownDeletes)
-        val (moves, rest) = plan.acts.partition { it is Act.Download || it is Act.Upload }
+        val (all, rest) = plan.acts.partition { it is Act.Download || it is Act.Upload }
+        val (moves, noSpace) = fitSpace(all, remote, store.free())
         listener.planned(moves.size + rest.count { it is Act.Conflict })
         try {
             for (a in rest) step(client, a, remote, local) // Löschen, Konflikte, Merken: nacheinander, vorher (macht Platz)
@@ -134,7 +140,7 @@ class Syncer(
         } finally {
             synchronized(base) { saveBase() }
         }
-        return SyncResult(up.get(), down.get(), del.get(), plan.held, skipped.get())
+        return SyncResult(up.get(), down.get(), del.get(), plan.held, skipped.get(), noSpace)
     }
 
     private fun transfer(moves: List<Act>, remote: Map<String, Meta>, local: Map<String, Meta>) {
@@ -178,12 +184,14 @@ class Syncer(
                 }
                 is Act.Conflict -> {
                     val copy = conflictName(a.path)
-                    val got = download(c, a.path, copy, remote.getValue(a.path))
+                    // Im Verlauf nur eine Zeile „Konflikt“, nicht vier Übertragungen
+                    val got = download(c, a.path, copy, remote.getValue(a.path), report = false)
                     if (got != null) {
-                        upload(c, copy, got)
-                        upload(c, a.path, local.getValue(a.path))
+                        upload(c, copy, got, report = false)
+                        upload(c, a.path, local.getValue(a.path), report = false)
                         down.incrementAndGet()
                         up.addAndGet(2)
+                        listener.finished(a.path, Dir.Conflict)
                     }
                 }
                 is Act.Adopt -> remember { base[a.path] = Base(local.getValue(a.path).size, remote.getValue(a.path).mtime, local.getValue(a.path).mtime) }
@@ -214,7 +222,7 @@ class Syncer(
     }
 
     /** PC-Datei [remotePath] nach [localPath]; null, wenn sie sich seit der Liste geändert hat (kommt beim nächsten Mal). */
-    private fun download(client: AirClient, remotePath: String, localPath: String, r: Meta): Meta? {
+    private fun download(client: AirClient, remotePath: String, localPath: String, r: Meta, report: Boolean = true): Meta? {
         val key = sha256Hex("$remotePath|${r.size}|${r.mtime}".toByteArray()).take(24)
         var ok = false
         client.get(remotePath, store.partLength(localPath, key)) { head, body ->
@@ -243,15 +251,61 @@ class Syncer(
         }
         val now = local(localPath) { store.commitPart(localPath, key) }
         remember { base[localPath] = Base(r.size, r.mtime, now.mtime) }
-        listener.finished(localPath, Dir.Down)
+        if (report) listener.finished(localPath, Dir.Down)
         return now
     }
 
-    private fun upload(client: AirClient, path: String, l: Meta) {
-        val m = client.put(path, l, { offset -> store.read(path, offset) }) { done -> listener.progress(path, Dir.Up, done, l.size) }
+    private fun upload(client: AirClient, path: String, l: Meta, report: Boolean = true) {
+        val m = client.put(path, l, { offset -> store.read(path, offset) }, progress = { done -> listener.progress(path, Dir.Up, done, l.size) })
         remember { base[path] = Base(l.size, m, l.mtime) }
-        listener.finished(path, Dir.Up)
+        if (report) listener.finished(path, Dir.Up)
     }
+}
+
+/** Platz, der am Handy immer frei bleibt (Fotos, Updates, System). */
+const val SPACE_RESERVE = 200L shl 20
+
+/** Downloads, die nicht mehr in [free] passen, auslassen (sie kommen, sobald Platz ist); Uploads bleiben alle. Gibt die übrigen und die Zahl der ausgelassenen. */
+fun fitSpace(moves: List<Act>, remote: Map<String, Meta>, free: Long): Pair<List<Act>, Int> {
+    var left = free - SPACE_RESERVE
+    var skipped = 0
+    val keep = moves.filter { a ->
+        if (a !is Act.Download) return@filter true
+        val size = remote.getValue(a.path).size
+        (size <= left).also { if (it) left -= size else skipped++ }
+    }
+    return keep to skipped
+}
+
+/**
+ * Kamera-Upload: Dateien aus [root] (z. B. DCIM/Camera) gehen nur zum PC, in dessen Kamera-Ordner; nichts kommt zurück, Löschen am Handy
+ * lässt sie am PC. [sent] = schon geschickt (Größe, Zeit). Versteckte Dateien (.pending-…, .trashed-…, .thumbnails) bleiben außen vor.
+ */
+fun uploadCamera(client: AirClient, root: File, sent: MutableMap<String, Meta>, listener: SyncListener, save: () -> Unit): Int {
+    val files = root.walkTopDown().onEnter { it == root || !it.name.startsWith(".") }.filter { it.isFile && !it.name.startsWith(".") }
+        .associate { it.relativeTo(root).invariantSeparatorsPath to Meta(it.length(), it.lastModified()) }
+    sent.keys.retainAll(files.keys) // am Handy gelöscht: vergessen (bleibt am PC)
+    val todo = files.filter { (p, m) -> sent[p] != m }
+    if (todo.isEmpty()) return 0
+    listener.planned(todo.size)
+    var n = 0
+    try {
+        for ((p, m) in todo) {
+            try {
+                client.put(p, m, { o -> FolderStore(root).read(p, o) }, { d -> listener.progress(p, Dir.Up, d, m.size) }, to = "cam")
+                sent[p] = m
+                listener.finished(p, Dir.Up)
+                if (++n % 20 == 0) save()
+            } catch (e: RemoteError) {
+                listener.skipped(p, e.code) // z. B. am PC gerade gesperrt: nächstes Mal
+            } catch (e: java.io.FileNotFoundException) {
+                listener.skipped(p, "gone") // inzwischen am Handy gelöscht: kein Netzfehler
+            }
+        }
+    } finally {
+        save()
+    }
+    return n
 }
 
 /** Gemerkter Stand als JSON-Datei: {"fid": Ordner-Kennung des PCs, "files": {pfad: [größe, pc, handy]}}. */

@@ -36,6 +36,15 @@ public static class SafePath
 
     public static string Relative(string root, string full) => Path.GetRelativePath(root, full).Replace(Path.DirectorySeparatorChar, '/');
 
+    /// <summary>Ein Ordner ist der andere oder liegt darin (z. B. Kamera-Ordner im Air-Ordner: Fotos kämen zurück aufs Handy).</summary>
+    public static bool Overlap(string a, string b) => Inside(a, b) || Inside(b, a);
+
+    private static bool Inside(string parent, string child)
+    {
+        var r = Path.GetRelativePath(parent, child);
+        return r == "." || !(r == ".." || r.StartsWith(".." + Path.DirectorySeparatorChar) || Path.IsPathRooted(r));
+    }
+
     /// <summary>Wirft, wenn der Schutz nicht hält. Läuft bei jedem Debug-Start und im Bau bei GitHub („Gimbo Air.exe --selfcheck“).</summary>
     public static void SelfCheck()
     {
@@ -48,5 +57,8 @@ public static class SafePath
         ];
         foreach (var (rel, expected) in cases)
             if (Resolve(r, rel) != expected) throw new InvalidOperationException($"SafePath: „{rel}“ ergibt „{Resolve(r, rel)}“ statt „{expected}“");
+        (string, string, bool)[] overlaps = [(@"C:\Air", @"C:\Air\Kamera", true), (@"C:\Bilder\Kamera", @"C:\Bilder", true), (@"C:\Air", @"C:\Air", true), (@"C:\Air", @"C:\AirKamera", false), (@"C:\Air", @"D:\Air", false)];
+        foreach (var (a, b, want) in overlaps)
+            if (Overlap(a, b) != want) throw new InvalidOperationException($"SafePath.Overlap({a}, {b}) ist nicht {want}");
     }
 }

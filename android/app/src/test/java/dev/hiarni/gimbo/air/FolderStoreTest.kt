@@ -55,6 +55,14 @@ class FolderStoreTest {
         assertEquals("Neu (2)", store.newFolder(root, "Neu").let { store.newFolder(root, "Neu") }.name)
     }
 
+    @Test fun suche() {
+        file("Urlaub/Strand.jpg"); file("Urlaub/2026/strand-2.png"); file("Arbeit/Bericht.pdf"); file("Urlaub/.gimbo-papierkorb/strand-alt.jpg")
+        assertEquals(listOf("Strand.jpg", "strand-2.png"), search(root, " STRAND ", Filter.All).map { it.name }.sorted())
+        assertEquals(listOf("Urlaub"), search(root, "urlaub", Filter.All).map { it.name }) // Ordner zählen mit
+        assertEquals(listOf("Bericht.pdf"), search(root, "e", Filter.Docs).filter { it.isFile }.map { it.name })
+        assertEquals(listOf("strand-2.png"), search(File(root, "Urlaub/2026"), "strand", Filter.All).map { it.name }) // nur unterhalb
+    }
+
     @Test fun geteilteNamen() {
         assertEquals("Foto.jpg", withExtension("Foto.jpg", "png"))
         assertEquals("IMG-2041.jpg", withExtension("IMG-2041", "jpg"))

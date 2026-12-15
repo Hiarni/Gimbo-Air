@@ -20,6 +20,8 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         .filter { it.isFile && !it.name.startsWith(".gimbo") }
         .associate { it.relativeTo(root).invariantSeparatorsPath to Meta(it.length(), it.lastModified()) }
 
+    override fun free() = root.usableSpace
+
     override fun read(path: String, offset: Long): InputStream = FileInputStream(File(root, path)).apply {
         if (offset > 0) channel.position(offset)
     }

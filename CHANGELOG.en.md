@@ -12,6 +12,25 @@
 
 </div>
 
+## 1.0.0
+
+- Camera upload: photos and videos from the phone (e.g. DCIM/Camera) go to the PC by themselves, into a folder of their own (Pictures › Gimbo Air Kamera). One way only, nothing comes back to the phone, and what you delete on the phone stays on the PC. Turn it on and off in the settings
+- Storage full: if the phone has no room left, whatever still fits comes from the PC; the rest waits, and the top shows “Storage full · n from PC waiting” instead of a broken sync
+- Search: the magnifier at the top searches the folder and its subfolders by name, also together with the filters
+- Conflicts visible: if a file changes on both sides, the history now says so (both versions stay, the PC one with “(PC)”)
+- Sharing no longer blocks: while Gimbo Air takes over a large video, the other app stays usable
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Sharing-EC4899?style=flat-square" alt="Sharing"></picture> | Switching to another app while a share was being taken over cancelled it and the file was missing |
+
+</details>
+
 ## 0.4.8
 
 - New phone icon without a border: the Air gradient fills the whole icon, with just the arrows on top. Round, square and in the share menu it now looks right

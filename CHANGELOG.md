@@ -12,6 +12,25 @@
 
 </div>
 
+## 1.0.0
+
+- Kamera-Upload: Fotos und Videos vom Handy (z. B. DCIM/Camera) gehen von selbst zum PC, in einen eigenen Ordner (Bilder › Gimbo Air Kamera). Nur in diese Richtung, nichts kommt zurück aufs Handy, und am Handy Gelöschtes bleibt am PC. An- und abschalten in den Einstellungen
+- Speicher voll: Hat das Handy keinen Platz mehr, kommt vom PC, was noch passt; der Rest wartet, und oben steht „Speicher voll · n vom PC warten“ statt eines abgebrochenen Abgleichs
+- Suche: Die Lupe oben durchsucht den Ordner samt Unterordnern nach Namen, auch zusammen mit den Filtern
+- Konflikte sichtbar: Ändert sich eine Datei auf beiden Seiten, steht das jetzt im Verlauf (beide Fassungen bleiben, die vom PC mit „(PC)“)
+- Teilen blockiert nicht mehr: Während Gimbo Air ein großes Video übernimmt, bleibt die andere App bedienbar
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Teilen-EC4899?style=flat-square" alt="Teilen"></picture> | Wechselte man während des Übernehmens in eine andere App, brach das Teilen ab und die Datei fehlte |
+
+</details>
+
 ## 0.4.8
 
 - Neues Handy-Icon ohne Rand: der Air-Verlauf füllt das ganze Icon, darauf nur die Pfeile. Rund, eckig und im Teilen-Menü sieht es jetzt stimmig aus
