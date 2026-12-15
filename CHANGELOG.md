@@ -12,6 +12,24 @@
 
 </div>
 
+## 0.4.0
+
+- Dateien und Ordner am Handy auswählen (lang drücken, einzeln oder alle) und teilen, kopieren, verschieben, umbenennen oder löschen; neue Ordner anlegen
+- Ganze Ordner auf einmal hinzufügen: am Handy über „+“ mit allen Unterordnern, am PC per Rechtsklick › Senden an › Gimbo Air
+- „Immer verbunden“: Das Handy gleicht auch bei geschlossener App sofort ab und startet nach einem Neustart von selbst; auf Xiaomi, Redmi und Poco führt die App zu den nötigen Einstellungen für Autostart und Akku
+- Updates wie in der Gimbo-Familie: Die Handy-App meldet neue Versionen und installiert sie mit einem Tipp, das PC-Programm spielt sie auf Wunsch selbst ein
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Bei geschlossener App kam auf manchen Handys (z. B. Xiaomi mit HyperOS) nichts an, weil das System den Abgleich im Hintergrund schlafen legte |
+
+</details>
+
 ## 0.3.0
 
 - Bis zu 8 Dateien gleichzeitig: Viele kleine Dateien wie Fotos sind im WLAN um ein Vielfaches schneller abgeglichen (gemessen 5- bis 10-mal)

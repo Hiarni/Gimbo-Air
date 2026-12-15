@@ -33,6 +33,8 @@ public partial class Flyout : TrayPane
         SizeChanged += (_, _) => PlaceBottomRight(); // Übertragung beginnt oder endet: Höhe ändert sich, unten bleiben
     }
 
+    private void OnUpdateHint(object sender, RoutedEventArgs e) => _ = App.Me.InstallUpdate();
+
     private void Refresh()
     {
         var s = App.Settings;
@@ -42,6 +44,9 @@ public partial class Flyout : TrayPane
         DeviceState.Text = state;
         Dot.Fill = new SolidColorBrush(dot);
         FolderPath.Text = s.Folder;
+        // Spielt sich das Update nicht selbst ein, hier darauf hinweisen
+        UpdateHint.Visibility = App.Update != null && !s.AutoUpdate && !App.Updating ? Visibility.Visible : Visibility.Collapsed;
+        if (App.Update is { } u) UpdateHint.Content = L.T($"Update {u.VersionText} installieren", $"Install update {u.VersionText}");
 
         var now = Activity.Current();
         NowCard.Visibility = now != null ? Visibility.Visible : Visibility.Collapsed;

@@ -31,10 +31,11 @@ Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · k
 |---|---|
 | **Ordner** | Am PC und am Handy frei wählbar. Beide Seiten bleiben gleich, auch bei Änderungen, Unterordnern und Löschungen |
 | **Koppeln** | Wie bei Bluetooth: Das Handy findet den PC im WLAN, an beiden Geräten steht dieselbe Zahl, einmal bestätigen. Kein Konto, kein QR-Code |
-| **Abgleich** | Sofort beim Verbinden mit dem WLAN und solange die App offen ist (Änderungen am PC sind sofort da), bis zu 8 Dateien gleichzeitig, sonst etwa alle 15 Minuten im Hintergrund. Abgebrochene Übertragungen laufen an der Stelle weiter |
-| **Handy-App** | Datei-Explorer für den Air-Ordner mit Vorschaubildern und Filtern (Fotos, Videos, Musik, Dokumente, Archive; abgeglichen wird jedes Format), Verlauf zum Leeren, „Teilen › Gimbo Air“ aus jeder App, „+“ zum Hinzufügen |
+| **Abgleich** | Mit „Immer verbunden“ sofort in beide Richtungen, auch bei geschlossener App und nach einem Neustart (eine leise Daueranzeige hält Gimbo Air wach). Bis zu 8 Dateien gleichzeitig; abgebrochene Übertragungen laufen an der Stelle weiter |
+| **Handy-App** | Datei-Explorer für den Air-Ordner mit Vorschaubildern und Filtern (Fotos, Videos, Musik, Dokumente, Archive; abgeglichen wird jedes Format). Lang drücken wählt aus: teilen, kopieren, verschieben, umbenennen, löschen. „+“ fügt Dateien, ganze Ordner mit Unterordnern oder einen neuen Ordner hinzu, „Teilen › Gimbo Air“ geht aus jeder App |
 | **Fortschritt** | Während einer Übertragung am PC ein kleines Fenster über dem Infobereich, am Handy eine Karte in der App und im Hintergrund eine Benachrichtigung. Verschwindet von selbst, auf beiden Seiten abschaltbar |
-| **PC** | Nur ein Symbol im Infobereich: Klick zeigt Handy, laufende Übertragung, Ordner und die letzten Übertragungen, Rechtsklick ein kleines Menü mit Anhalten. Dazu eine Einstellungsseite; der Windows-Explorer ist die eigentliche Oberfläche |
+| **PC** | Nur ein Symbol im Infobereich: Klick zeigt Handy, laufende Übertragung, Ordner und die letzten Übertragungen, Rechtsklick ein kleines Menü mit Anhalten. Dazu eine Einstellungsseite; der Windows-Explorer ist die eigentliche Oberfläche, mit Rechtsklick › Senden an › Gimbo Air für Dateien und ganze Ordner |
+| **Updates** | Die Handy-App meldet neue Versionen und installiert sie mit einem Tipp. Das PC-Programm prüft alle 6 Stunden und spielt Updates auf Wunsch selbst ein, nie mitten in einer Übertragung |
 | **Sicher** | Verschlüsselt (TLS), nur gekoppelte Geräte, kein Internet nötig. Gelöschtes landet am PC im Papierkorb und am Handy 30 Tage in `.gimbo-papierkorb` (in den Einstellungen von Hand leerbar). Ändern sich beide Seiten gleichzeitig, bleiben beide Fassungen erhalten. Fehlen auf einmal sehr viele Dateien, fragt die App nach, bevor sie löscht |
 
 ## Einrichten
@@ -43,7 +44,9 @@ Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · k
 2. **Handy:** `Gimbo-Air-….apk` aus [Releases](../../releases/latest) am Handy öffnen und installieren (beim ersten Mal das Installieren aus dieser Quelle erlauben). Die App bittet um **Zugriff auf alle Dateien**, damit der Air-Ordner frei wählbar ist; Dateien verlassen dabei nie dein WLAN.
 3. Am Handy **PC suchen**, die Zahl an beiden Geräten vergleichen und bestätigen. Standardordner: `C:\Users\<Name>\Gimbo Air` am PC und `Gimbo Air` im Handyspeicher, beide jederzeit änderbar.
 
-**Gut zu wissen:** Der PC muss an sein und Gimbo Air laufen (das Setup trägt es in den Autostart ein). Löschst du am Handy, wandert die Datei am PC in den Papierkorb, und umgekehrt.
+**Xiaomi, Redmi, Poco (HyperOS/MIUI):** Das System legt Apps im Hintergrund besonders gern schlafen. In der App unter **Einstellungen › Im Hintergrund** einmal **Autostart** erlauben und beim **Akku** „Keine Einschränkungen“ wählen; die App öffnet beide Seiten direkt.
+
+**Gut zu wissen:** Der PC muss an sein und Gimbo Air laufen (das Setup trägt es in den Autostart ein). Löschst du am Handy, wandert die Datei am PC in den Papierkorb, und umgekehrt. Für Updates braucht das PC-Programm Zugang zu GitHub; eine Firewall, die ausgehende Verbindungen sperrt, muss Gimbo Air das erlauben.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Air"></p>
 

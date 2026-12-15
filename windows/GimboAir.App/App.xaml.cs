@@ -1,3 +1,6 @@
+using Process = System.Diagnostics.Process;
+using ProcessStartInfo = System.Diagnostics.ProcessStartInfo;
+using System.Net.Http;
 using System.Windows;
 using GimboAir.App.Services;
 
@@ -12,6 +15,22 @@ public partial class App : Application
     private SettingsWindow? _window;
     private Server? _server;
     private Discovery? _discovery;
+    private readonly System.Windows.Threading.DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromHours(6) };
+    private static readonly HttpClient Http = AppUpdate.CreateClient();
+
+    // Entwickler-Fassung und Test-Instanzen (eigener Einstellungs-Ordner) tauschen nichts aus und legen keine Verknüpfung an
+#if DEBUG
+    private static readonly bool Dev = true;
+#else
+    private static readonly bool Dev = Environment.GetEnvironmentVariable("GIMBO_AIR_HOME") is { Length: > 0 };
+#endif
+
+    /// <summary>Neuere Version auf GitHub, sonst null.</summary>
+    public static AppRelease? Update { get; private set; }
+    public static DateTime? UpdateChecked { get; private set; }
+    public static string? UpdateError { get; private set; }
+    public static bool Updating { get; private set; }
+    public static event Action? UpdateChanged;
 
     public static Settings Settings { get; private set; } = new();
 
@@ -32,7 +51,13 @@ public partial class App : Application
         if (e.Args.Contains("--en")) System.Globalization.CultureInfo.CurrentUICulture = new("en-US");
 #endif
         SafePath.SelfCheck();
-        _single = new SingleInstance();
+        if (e.Args.FirstOrDefault() == "--send") // Explorer › Senden an › Gimbo Air: kopieren und gleich wieder beenden
+        {
+            Recycle.CopyInto(e.Args.Skip(1), Settings.Load().Folder);
+            Shutdown();
+            return;
+        }
+        _single = new SingleInstance(e.Args.Contains("--nach-update") ? TimeSpan.FromSeconds(20) : default);
         if (!_single.IsFirst)
         {
             _single.SignalFirst();
@@ -55,6 +80,20 @@ public partial class App : Application
         _tray = new Tray();
         _progress.Tick += (_, _) => ProgressToast.Tick();
         _progress.Start();
+        if (Environment.ProcessPath is { } exe) AppUpdate.CleanupOld(exe);
+        if (!Dev) SendTo.Apply(Settings.SendTo);
+#if DEBUG
+        var demo = e.Args.Contains("--demo"); // README-Bilder: kein Netz, Abzeichen „Aktuell“
+#else
+        var demo = false;
+#endif
+        _updateTimer.Tick += (_, _) => _ = CheckUpdate(automatic: true);
+        if (demo) UpdateChecked = DateTime.Now;
+        else
+        {
+            _updateTimer.Start();
+            _ = CheckUpdate(automatic: true);
+        }
 #if DEBUG
         if (e.Args.Contains("--demo")) // Beispiel-Übertragungen für Bilder und zum Ansehen
         {
@@ -101,6 +140,58 @@ public partial class App : Application
         _window.Activate();
     }
 
+    /// <summary>Bei GitHub nachsehen; ist „automatisch“ an, gleich einspielen, sobald nichts übertragen wird.</summary>
+    public async Task CheckUpdate(bool automatic = false)
+    {
+        if (Updating) return;
+        try
+        {
+            var r = await AppUpdate.CheckAsync(Http);
+            var current = Environment.ProcessPath is { } exe ? AppUpdate.ExeVersion(exe) : null;
+            Update = r != null && current != null && r.Version > current ? r : null;
+            UpdateError = null;
+        }
+        catch (Exception ex)
+        {
+            Log(ex);
+            UpdateError = ex is InvalidOperationException ? ex.Message : L.T("Keine Verbindung zu GitHub", "Can't reach GitHub");
+        }
+        UpdateChecked = DateTime.Now;
+        UpdateChanged?.Invoke();
+        if (!automatic || Update == null || !Settings.AutoUpdate || Dev) return;
+        while (Activity.Current() != null) await Task.Delay(TimeSpan.FromMinutes(1)); // nie mitten in einer Übertragung
+        await InstallUpdate();
+    }
+
+    /// <summary>Laden, prüfen, EXE tauschen und neu starten. Schlägt etwas fehl, bleibt die laufende Fassung unverändert.</summary>
+    public async Task InstallUpdate()
+    {
+        if (Update is not { } r || Environment.ProcessPath is not { } exe || Updating) return;
+        Updating = true;
+        UpdateChanged?.Invoke();
+        try
+        {
+            var fresh = await AppUpdate.PrepareAsync(Http, r, exe);
+            AppUpdate.Swap(exe, fresh);
+            Process.Start(new ProcessStartInfo(exe, "--tray --nach-update") { UseShellExecute = false });
+            Quit();
+        }
+        catch (Exception ex)
+        {
+            Log(ex);
+            UpdateError = ex is InvalidOperationException ? ex.Message : L.T("Update fehlgeschlagen", "Update failed");
+            Updating = false;
+            UpdateChanged?.Invoke();
+        }
+    }
+
+    public void SetSendTo(bool on)
+    {
+        lock (Settings.Lock) Settings.SendTo = on;
+        Settings.Save();
+        if (!Dev) SendTo.Apply(on);
+    }
+
     /// <summary>Unerwartete Fehler nach %APPDATA%\Gimbo Air\fehler.log (höchstens etwa 1 MB, dann neu).</summary>
     private static void Log(object error)
     {
@@ -120,6 +211,7 @@ public partial class App : Application
     public void Quit()
     {
         _progress.Stop();
+        _updateTimer.Stop();
         _tray?.Dispose();
         _discovery?.Dispose();
         _server?.Dispose();

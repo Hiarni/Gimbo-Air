@@ -45,6 +45,9 @@ data class Pc(val name: String, val fingerprint: String, val host: String, val p
 /** Zustand und Abläufe der App: Kopplung, Ordner, Abgleich. Ein Abgleich läuft nie doppelt. */
 object Air {
     private val running = AtomicBoolean(false)
+
+    /** Läuft gerade ein Abgleich? */
+    val busy get() = running.get()
     private val _status = MutableStateFlow(Status())
     private val _history = MutableStateFlow<List<HistoryItem>>(emptyList())
     val status: StateFlow<Status> = _status
@@ -122,6 +125,7 @@ object Air {
         File(ctx.filesDir, "base.json").delete()
         _status.update { Status() }
         Background.setup(ctx)
+        AlwaysService.update(ctx)
         syncSoon(ctx)
     }
 
@@ -131,6 +135,7 @@ object Air {
         runCatching { connect(ctx, pc)?.use { it.hello(pc.token); it.call(JSONObject().put("op", "unpair")) } }
         savePc(ctx, null)
         File(ctx.filesDir, "base.json").delete()
+        AlwaysService.update(ctx)
         _status.update { Status(phase = Phase.Unpaired) }
     }
 
@@ -166,6 +171,7 @@ object Air {
                 } catch (e: RemoteError) {
                     if (e.code == "unpaired") {
                         savePc(ctx, null) // am PC entkoppelt
+                        AlwaysService.update(ctx)
                         return _status.update { Status(phase = Phase.Unpaired) }
                     }
                     return _status.update { it.copy(phase = if (e.code == "paused") Phase.Paused else Phase.Offline) }
@@ -201,7 +207,7 @@ object Air {
      * Bei offener App: hat sich am PC etwas geändert? Neuere PCs halten die Anfrage offen, bis sich im Ordner etwas tut
      * (Änderung kommt sofort), ältere werden alle drei Sekunden gefragt.
      */
-    fun watch(ctx: Context, alive: () -> Boolean) {
+    fun watch(ctx: Context, retry: Long = 5000, alive: () -> Boolean) {
         val pc = pc(ctx) ?: return
         while (alive()) {
             runCatching {
@@ -215,7 +221,7 @@ object Air {
                     }
                 }
             }
-            if (alive()) Thread.sleep(5000)
+            if (alive()) Thread.sleep(retry) // PC aus oder kein WLAN: der Dienst fragt seltener, das schont den Akku
         }
     }
 

@@ -12,6 +12,24 @@
 
 </div>
 
+## 0.4.0
+
+- Select files and folders on the phone (long press, one by one or all) and share, copy, move, rename or delete them; create new folders
+- Add whole folders at once: on the phone via “+” with all subfolders, on the PC via right-click › Send to › Gimbo Air
+- “Always connected”: the phone syncs right away even with the app closed and starts by itself after a restart; on Xiaomi, Redmi and Poco the app leads you to the settings needed for autostart and battery
+- Updates like the rest of the Gimbo family: the phone app announces new versions and installs them with one tap, the PC program can install them by itself
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | With the app closed, nothing arrived on some phones (e.g. Xiaomi with HyperOS) because the system put the background sync to sleep |
+
+</details>
+
 ## 0.3.0
 
 - Up to 8 files at once: many small files such as photos sync many times faster over Wi-Fi (measured 5 to 10 times)

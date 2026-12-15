@@ -87,13 +87,7 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     /** Datei von außen (Teilen, „+“) in den Ordner [dir] übernehmen, ohne etwas zu überschreiben. */
     fun import(dir: File, name: String, src: InputStream): File {
         dir.mkdirs()
-        val clean = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifEmpty { "Datei" }
-        var f = File(dir, clean)
-        var i = 2
-        while (f.exists()) {
-            f = File(dir, clean.substringBeforeLast('.', clean) + " ($i)" + (if ('.' in clean) "." + clean.substringAfterLast('.') else ""))
-            i++
-        }
+        val f = free(dir, name.replace(BAD, "_").trim().ifEmpty { "Datei" })
         val part = File(dir, ".gimbo-in-${System.nanoTime()}")
         try {
             src.use { i2 -> FileOutputStream(part).use { i2.copyTo(it, 256 * 1024) } }
@@ -103,5 +97,75 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         }
         changed(f)
         return f
+    }
+
+    // ---------------------------------------------------------------- Dateiaktionen der App (der Abgleich bildet sie am PC ab)
+
+    /** Name, den Windows und der Abgleich annehmen; sonst null. */
+    fun validName(name: String): String? = name.trim().takeIf {
+        it.isNotEmpty() && !BAD.containsMatchIn(it) && !it.startsWith(".gimbo") && !it.endsWith('.') && it != ".." &&
+            it.substringBefore('.').uppercase() !in RESERVED
+    }
+
+    /** Freier Name in [dir]: „Foto.jpg“, sonst „Foto (2).jpg“ usw. (bei Ordnern ohne Endung). */
+    fun free(dir: File, name: String, folder: Boolean = false): File {
+        var f = File(dir, name)
+        var i = 2
+        while (f.exists()) {
+            f = File(dir, if (folder || '.' !in name) "$name ($i)" else name.substringBeforeLast('.') + " ($i)." + name.substringAfterLast('.'))
+            i++
+        }
+        return f
+    }
+
+    fun rename(f: File, name: String): File {
+        val n = validName(name) ?: throw IOException("Name")
+        if (n == f.name) return f
+        val to = File(f.parentFile, n)
+        if (to.exists() && !to.path.equals(f.path, ignoreCase = true)) throw IOException("Gibt es schon")
+        if (!f.renameTo(to)) throw IOException("Umbenennen fehlgeschlagen")
+        changed(f)
+        changed(to)
+        return to
+    }
+
+    fun newFolder(dir: File, name: String): File {
+        val f = free(dir, validName(name) ?: throw IOException("Name"), folder = true)
+        if (!f.mkdirs()) throw IOException("Ordner anlegen fehlgeschlagen")
+        return f
+    }
+
+    /** Dateien und Ordner (mit allem darin) nach [dir] kopieren, ohne etwas zu überschreiben; auch von außerhalb des Air-Ordners. */
+    fun copy(items: List<File>, dir: File) = items.forEach { f ->
+        if (f.isDirectory && dir.startsWith(f)) throw IOException("Ordner in sich selbst")
+        val to = free(dir, f.name, f.isDirectory)
+        f.walkTopDown().onEnter { !it.name.startsWith(".gimbo") }.forEach { s ->
+            val t = File(to, s.relativeTo(f).path)
+            if (s.isDirectory) t.mkdirs() else if (!s.name.startsWith(".gimbo")) {
+                t.parentFile?.mkdirs()
+                s.copyTo(t)
+                t.setLastModified(s.lastModified())
+                changed(t)
+            }
+        }
+    }
+
+    /** Innerhalb des Air-Ordners verschieben (Umbenennen, also sofort); gleicher Name im Ziel bekommt „(2)“. */
+    fun move(items: List<File>, dir: File) = items.forEach { f ->
+        if (f.parentFile == dir) return@forEach
+        if (f.isDirectory && dir.startsWith(f)) throw IOException("Ordner in sich selbst")
+        dir.mkdirs()
+        val to = free(dir, f.name, f.isDirectory)
+        if (!f.renameTo(to)) throw IOException("Verschieben fehlgeschlagen: ${f.name}")
+        changed(f)
+        changed(to)
+    }
+
+    /** In den Papierkorb (Ordner mit allem darin); am PC landet es beim Abgleich im Windows-Papierkorb. */
+    fun delete(items: List<File>) = items.forEach { trash(it.relativeTo(root).invariantSeparatorsPath) }
+
+    private companion object {
+        val BAD = Regex("[\\\\/:*?\"<>|]")
+        val RESERVED = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
     }
 }

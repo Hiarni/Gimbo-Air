@@ -1,0 +1,57 @@
+package dev.hiarni.gimbo.air
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.io.IOException
+import kotlin.io.path.createTempDirectory
+
+class FolderStoreTest {
+    private val root = createTempDirectory("air").toFile()
+    private val store = FolderStore(root)
+    private fun file(p: String, text: String = p) = File(root, p).apply { parentFile!!.mkdirs(); writeText(text) }
+
+    @Test fun namen() {
+        assertEquals("Foto.jpg", store.validName("  Foto.jpg "))
+        listOf("", "a/b", "frage?", "con", "COM1.txt", "punkt.", ".gimbo-x", "..").forEach { assertNull(it, store.validName(it)) }
+        file("Foto.jpg")
+        assertEquals("Foto (2).jpg", store.free(root, "Foto.jpg").name)
+        File(root, "Urlaub.2025").mkdirs()
+        assertEquals("Urlaub.2025 (2)", store.free(root, "Urlaub.2025", folder = true).name)
+    }
+
+    @Test fun umbenennenKopierenVerschiebenLoeschen() {
+        val a = file("Urlaub/Strand/a.jpg", "A")
+        file("Urlaub/b.txt", "B")
+        val urlaub = File(root, "Urlaub")
+
+        assertEquals("c.jpg", store.rename(a, "c.jpg").name)
+        assertTrue(runCatching { store.rename(File(root, "Urlaub/b.txt"), "x?.txt") }.exceptionOrNull() is IOException)
+
+        // Ganzen Ordner kopieren: alles drin, zweite Kopie bekommt „(2)“; nie in sich selbst
+        val ziel = File(root, "Ziel").apply { mkdirs() }
+        store.copy(listOf(urlaub), ziel)
+        store.copy(listOf(urlaub), ziel)
+        assertEquals("A", File(ziel, "Urlaub/Strand/c.jpg").readText())
+        assertEquals("B", File(ziel, "Urlaub (2)/b.txt").readText())
+        assertTrue(runCatching { store.copy(listOf(urlaub), File(urlaub, "Strand")) }.isFailure)
+
+        // Verschieben: Quelle weg, Ziel da; gleicher Name → „(2)“
+        file("b.txt", "B2")
+        store.move(listOf(File(root, "b.txt")), urlaub)
+        assertFalse(File(root, "b.txt").exists())
+        assertEquals("B2", File(urlaub, "b (2).txt").readText())
+        assertTrue(runCatching { store.move(listOf(urlaub), File(urlaub, "Strand")) }.isFailure)
+
+        // Löschen: Ordner mit allem in den Papierkorb, nichts davon wird mehr abgeglichen
+        store.delete(listOf(urlaub))
+        assertFalse(urlaub.exists())
+        assertTrue(store.binStats().first >= 3)
+        assertTrue(store.list().keys.none { it.startsWith("Urlaub/") })
+
+        assertEquals("Neu (2)", store.newFolder(root, "Neu").let { store.newFolder(root, "Neu") }.name)
+    }
+}

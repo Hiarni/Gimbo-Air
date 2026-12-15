@@ -9,7 +9,9 @@ import android.util.Size
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +28,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -37,6 +41,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -45,6 +51,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,7 +65,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -114,6 +125,15 @@ object Ic {
     val Refresh = icon("M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z")
     val Settings = icon("M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z")
     val Chevron = icon("M10,6L8.59,7.41 13.17,12l-4.58,4.59L10,18l6,-6z")
+    val Close = icon("M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z")
+    val Share = icon("M18,16.08c-0.76,0 -1.44,0.3 -1.96,0.77L8.91,12.7c0.05,-0.23 0.09,-0.46 0.09,-0.7s-0.04,-0.47 -0.09,-0.7l7.05,-4.11c0.54,0.5 1.25,0.81 2.04,0.81 1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3c0,0.24 0.04,0.47 0.09,0.7L8.04,9.81C7.5,9.31 6.79,9 6,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3c0.79,0 1.5,-0.31 2.04,-0.81l7.12,4.16c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.61 1.31,2.92 2.92,2.92 1.61,0 2.92,-1.31 2.92,-2.92s-1.31,-2.92 -2.92,-2.92z")
+    val Copy = icon("M16,1H4c-1.1,0 -2,0.9 -2,2v14h2V3h12V1zM19,5H8c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h11c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2zM19,21H8V7h11v14z")
+    val Move = icon("M20,6h-8l-2,-2H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8c0,-1.1 -0.9,-2 -2,-2zM12,17v-3H8v-4h4V7l5,5 -5,5z")
+    val Edit = icon("M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z")
+    val NewFolder = icon("M20,6h-8l-2,-2H4c-1.11,0 -1.99,0.89 -1.99,2L2,18c0,1.11 0.89,2 2,2h16c1.11,0 2,-0.89 2,-2V8c0,-1.11 -0.89,-2 -2,-2zM19,14h-3v3h-2v-3h-3v-2h3V9h2v3h3v2z")
+    val Download = icon("M5,20h14v-2H5v2zM19,9h-4V3H9v6H5l7,7 7,-7z")
+    val Power = icon("M13,3h-2v10h2V3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z")
+    val Battery = icon("M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4zM11,20v-5.5H9L13,7v5.5h2L11,20z")
     val Check = icon("M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z")
     val Music = icon("M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z")
     val Archive = icon("M20.54,5.23l-1.39,-1.68C18.88,3.21 18.47,3 18,3H6c-0.47,0 -0.88,0.21 -1.16,0.55L3.46,5.23C3.17,5.57 3,6.02 3,6.5V19c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V6.5c0,-0.48 -0.17,-0.93 -0.46,-1.27zM12,17.5L6.5,12H10v-2h4v2h3.5L12,17.5zM5.12,5l0.81,-1h12l0.94,1H5.12z")
@@ -306,24 +326,29 @@ fun Thumb(f: File, modifier: Modifier) {
     }
 }
 
+/** Inhalt einer Ordnerebene, wie der Explorer ihn zeigt (Ordner zuerst). */
+fun entries(dir: File, filter: Filter): List<File> =
+    (dir.listFiles() ?: emptyArray()).filter { !it.name.startsWith(".gimbo") && !it.isHidden }
+        .filter { it.isDirectory || filter == Filter.All || kind(it) == filter }
+        .sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Explorer(
     root: File, dir: File, filter: Filter, refresh: Any, status: Status, pcName: String,
     onFilter: (Filter) -> Unit, onOpenDir: (File) -> Unit, onOpenFile: (File) -> Unit, onSyncAnyway: () -> Unit,
+    selected: Set<File> = emptySet(), onSelect: (File) -> Unit = {}, top: @Composable () -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     // Eine Ordnerebene lesen geht schnell genug für den Hauptthread (und der Screenshot-Test sieht sie so)
-    val entries = remember(dir, filter, refresh) {
-        (dir.listFiles() ?: emptyArray()).filter { !it.name.startsWith(".gimbo") && !it.isHidden }
-            .filter { it.isDirectory || filter == Filter.All || kind(it) == filter }
-            .sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
-    }
+    val entries = remember(dir, filter, refresh) { entries(dir, filter) }
     LazyVerticalGrid(
         GridCells.Fixed(3), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(span = { GridItemSpan(3) }) {
             Column {
+                top()
                 StatusCard(pcName, status, Modifier)
                 if (status.held > 0) {
                     Spacer(Modifier.height(8.dp))
@@ -384,18 +409,179 @@ fun Explorer(
             }
         }
         items(entries, key = { it.path }) { f ->
-            if (f.isDirectory) {
-                Column(
-                    Modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(Sky.copy(alpha = 0.10f))
-                        .clickable { onOpenDir(f) }.padding(12.dp),
-                ) {
-                    Icon(Ic.Folder, null, tint = Sky, modifier = Modifier.size(34.dp))
-                    Spacer(Modifier.weight(1f))
-                    Text(f.name, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
+            val on = f in selected
+            // Lang drücken wählt aus; während einer Auswahl wählt jedes Tippen dazu oder ab
+            Box(
+                Modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).combinedClickable(
+                    onClick = { if (selected.isNotEmpty()) onSelect(f) else if (f.isDirectory) onOpenDir(f) else onOpenFile(f) },
+                    onLongClick = { onSelect(f) },
+                ),
+            ) {
+                if (f.isDirectory) {
+                    Column(Modifier.fillMaxSize().background(Sky.copy(alpha = 0.10f)).padding(12.dp)) {
+                        Icon(Ic.Folder, null, tint = Sky, modifier = Modifier.size(34.dp))
+                        Spacer(Modifier.weight(1f))
+                        Text(f.name, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
+                    }
+                } else {
+                    Thumb(f, Modifier.fillMaxSize())
                 }
-            } else {
-                Thumb(f, Modifier.aspectRatio(1f).clickable { onOpenFile(f) })
+                if (on) Box(Modifier.fillMaxSize().background(Violet.copy(alpha = 0.16f)).border(3.dp, Violet, RoundedCornerShape(18.dp)))
+                if (selected.isNotEmpty()) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(8.dp).size(22.dp).clip(CircleShape)
+                            .then(if (on) Modifier.background(AirGradient) else Modifier.background(Color.Black.copy(alpha = 0.18f)).border(2.dp, Color.White, CircleShape)),
+                        contentAlignment = Alignment.Center,
+                    ) { if (on) Icon(Ic.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
+                }
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Auswahl und Dateiaktionen
+
+/** Kopf während einer Auswahl: schließen, Anzahl, alle auswählen. */
+@Composable
+fun SelectionHeader(count: Int, onClose: () -> Unit, onAll: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(18.dp, 22.dp, 18.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        RoundAction(Ic.Close, t("Auswahl beenden", "End selection"), onClose)
+        Spacer(Modifier.width(14.dp))
+        Text(t("$count ausgewählt", "$count selected"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.onBackground, modifier = Modifier.weight(1f))
+        Text(
+            t("Alle", "All"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.background,
+            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(c.onBackground).clickable(onClick = onAll).padding(16.dp, 9.dp),
+        )
+    }
+}
+
+/** Aktionen für die Auswahl, an Stelle der unteren Leiste. */
+@Composable
+fun SelectionBar(count: Int, onShare: () -> Unit, onCopy: () -> Unit, onMove: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp, 26.dp, 0.dp, 0.dp)).background(c.onBackground)
+            .navigationBarsPadding().padding(6.dp, 12.dp, 6.dp, 12.dp),
+        horizontalArrangement = Arrangement.SpaceAround,
+    ) {
+        for ((ic, label, action) in listOf(
+            Triple(Ic.Share, t("Teilen", "Share"), onShare),
+            Triple(Ic.Copy, t("Kopieren", "Copy"), onCopy),
+            Triple(Ic.Move, t("Verschieben", "Move"), onMove),
+            Triple(Ic.Edit, t("Umbenennen", "Rename"), onRename),
+            Triple(Ic.Trash, t("Löschen", "Delete"), onDelete),
+        )) {
+            val enabled = ic != Ic.Edit || count == 1
+            Column(
+                Modifier.clip(RoundedCornerShape(14.dp)).clickable(enabled = enabled, onClick = action).padding(8.dp, 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val tint = if (!enabled) c.background.copy(alpha = 0.35f) else if (ic == Ic.Trash) Coral else c.background
+                Icon(ic, label, tint = tint, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.height(4.dp))
+                Text(label, fontSize = 10.5.sp, color = if (enabled) c.background else c.background.copy(alpha = 0.35f))
+            }
+        }
+    }
+}
+
+/** Name eingeben (Umbenennen, neuer Ordner); beim Umbenennen ist der Name ohne Endung vorausgewählt. */
+@Composable
+fun NameDialog(title: String, initial: String, ok: String, valid: (String) -> Boolean, onOk: (String) -> Unit, onCancel: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val base = if ('.' in initial.drop(1)) initial.substringBeforeLast('.').length else initial.length
+    var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, base))) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val okay = valid(value.text)
+    AlertDialog(
+        onDismissRequest = onCancel,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = c.surface,
+        title = { Text(title, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value, { value = it }, singleLine = true, shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Violet, cursorColor = Violet),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+                if (!okay && value.text.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(t("Dieser Name geht nicht (z. B. wegen \\ / : * ? \" < > |).", "This name won't work (e.g. because of \\ / : * ? \" < > |)."), fontSize = 12.sp, color = Coral)
+                }
+            }
+        },
+        confirmButton = { TextButton({ if (okay) onOk(value.text.trim()) }, enabled = okay) { Text(ok, color = if (okay) Violet else c.onSurfaceVariant, fontWeight = FontWeight.SemiBold) } },
+        dismissButton = { TextButton(onCancel) { Text(t("Abbrechen", "Cancel"), color = c.onSurface) } },
+    )
+}
+
+/** Unten aufgehende Auswahl hinter dem „+“: Dateien, ganzer Ordner, neuer Ordner. */
+@Composable
+fun AddSheet(onFiles: () -> Unit, onFolder: () -> Unit, onNewFolder: () -> Unit, onDismiss: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)).clickable(onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp, 28.dp, 0.dp, 0.dp)).background(c.surface)
+                .clickable(enabled = false) {}.navigationBarsPadding().padding(18.dp, 10.dp, 18.dp, 18.dp),
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).size(38.dp, 4.dp).clip(RoundedCornerShape(4.dp)).background(c.outlineVariant))
+            Spacer(Modifier.height(12.dp))
+            Text(t("Hinzufügen", "Add"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+            Spacer(Modifier.height(6.dp))
+            for ((ic, tint, title, sub, action) in listOf(
+                Opt(Ic.File, Sky, t("Dateien vom Handy", "Files from the phone"), t("Eine oder mehrere, aus jeder App", "One or more, from any app"), onFiles),
+                Opt(Ic.Folder, Mint, t("Ganzen Ordner vom Handy", "Whole folder from the phone"), t("Mit allen Unterordnern, z. B. ein Kamera-Album", "With all subfolders, e.g. a camera album"), onFolder),
+                Opt(Ic.NewFolder, Violet, t("Neuer Ordner", "New folder"), t("Hier im Air-Ordner", "Here in the Air folder"), onNewFolder),
+            )) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = action).padding(4.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).clip(CircleShape).background(tint.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+                        Icon(ic, null, tint = tint, modifier = Modifier.size(21.dp))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                        Text(sub, fontSize = 12.sp, color = c.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class Opt(val ic: ImageVector, val tint: Color, val title: String, val sub: String, val action: () -> Unit)
+
+/** Karte über den Dateien, wenn es eine neue Version gibt. */
+@Composable
+fun UpdateCard(state: UpdateState, onInstall: () -> Unit) {
+    val info = Updater.infoOf(state) ?: return
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(22.dp)).background(c.onBackground).padding(14.dp, 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Ic.Download, null, tint = Sky, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(t("Update ${info.version} ist da", "Update ${info.version} is here"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.background)
+            Text(
+                when (state) {
+                    is UpdateState.Downloading -> t("Lädt … ${(state.progress * 100).toInt()} %", "Downloading … ${(state.progress * 100).toInt()} %")
+                    is UpdateState.Installing -> t("Wird installiert …", "Installing …")
+                    is UpdateState.Failed -> state.message
+                    else -> info.notes.firstOrNull() ?: ""
+                },
+                fontSize = 12.sp, color = c.background.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (state is UpdateState.Available || state is UpdateState.Failed) {
+            Spacer(Modifier.width(10.dp))
+            Text(
+                t("Installieren", "Install"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(AirGradient).clickable(onClick = onInstall).padding(14.dp, 8.dp),
+            )
         }
     }
 }
@@ -444,6 +630,8 @@ fun HistoryScreen(pcName: String, status: Status, items: List<HistoryItem>) {
 fun SettingsScreen(
     folder: File, pcName: String, onFolder: () -> Unit, onSync: () -> Unit, onUnpair: () -> Unit, version: String,
     bin: Pair<Int, Long>, onEmptyBin: () -> Unit, progress: Boolean, onProgress: (Boolean) -> Unit,
+    always: Boolean = true, onAlways: (Boolean) -> Unit = {}, xiaomi: Boolean = false, batteryOk: Boolean = true,
+    onAutostart: () -> Unit = {}, onBattery: () -> Unit = {}, update: UpdateState = UpdateState.Idle, onUpdate: () -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     var askEmpty by remember { mutableStateOf(false) }
@@ -466,7 +654,9 @@ fun SettingsScreen(
             }
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    @Composable
+    fun group(text: String) = Text(text.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(24.dp, 8.dp, 24.dp, 0.dp))
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         row(Ic.Folder, t("Ordner", "Folder"), folder.path, t("Ändern", "Change"), onFolder)
         row(Ic.Desktop, "PC", pcName, t("Entkoppeln", "Unpair"), onUnpair)
         row(Ic.Refresh, t("Abgleichen", "Sync"), t("Sofort beim WLAN, sonst etwa alle 15 Minuten", "Right away on Wi-Fi, otherwise about every 15 minutes"), t("Jetzt", "Now"), onSync)
@@ -478,6 +668,54 @@ fun SettingsScreen(
         )
         row(Ic.Progress, t("Fortschritt anzeigen", "Show progress"), t("Karte in der App, im Hintergrund als Benachrichtigung", "Card in the app, notification in the background"), null, {}) {
             AirSwitch(progress, onProgress)
+        }
+        group(t("Im Hintergrund", "In the background"))
+        row(Ic.Swap, t("Immer verbunden", "Always connected"), t("Änderungen gehen sofort hin und her, auch bei geschlossener App", "Changes go back and forth right away, even with the app closed"), null, {}) {
+            AirSwitch(always, onAlways)
+        }
+        if (xiaomi) {
+            Card(Modifier.padding(horizontal = 16.dp), tint = Brush.linearGradient(listOf(Sky.copy(alpha = 0.10f), Mint.copy(alpha = 0.10f)))) {
+                Text(
+                    t("Xiaomi / HyperOS: Damit Gimbo Air nicht schlafen gelegt wird, einmal Autostart erlauben und beim Akku „Keine Einschränkungen“ wählen.",
+                        "Xiaomi / HyperOS: so Gimbo Air isn't put to sleep, allow Autostart once and choose “No restrictions” for the battery."),
+                    fontSize = 12.5.sp, color = c.onSurface, lineHeight = 17.sp,
+                )
+            }
+            row(Ic.Power, "Autostart", t("Nach einem Neustart von selbst starten", "Start by itself after a restart"), t("Öffnen", "Open"), onAutostart)
+        }
+        row(
+            Ic.Battery, t("Akku: Keine Einschränkungen", "Battery: no restrictions"),
+            if (batteryOk) t("Erledigt · Android beendet Gimbo Air nicht im Hintergrund", "Done · Android won't stop Gimbo Air in the background")
+            else t("Sonst kann Android Gimbo Air im Hintergrund beenden", "Otherwise Android may stop Gimbo Air in the background"),
+            if (batteryOk) null else t("Öffnen", "Open"), onBattery,
+        )
+        group("App")
+        row(
+            Ic.Download, "Gimbo Air $version",
+            when (update) {
+                UpdateState.Checking -> t("Sucht nach Updates …", "Checking for updates …")
+                UpdateState.UpToDate -> t("Aktuell", "Up to date")
+                is UpdateState.Available -> t("Version ${update.info.version} ist da", "Version ${update.info.version} is available")
+                is UpdateState.Downloading -> t("Lädt … ${(update.progress * 100).toInt()} %", "Downloading … ${(update.progress * 100).toInt()} %")
+                is UpdateState.Installing -> t("Wird installiert …", "Installing …")
+                is UpdateState.Failed -> update.message
+                UpdateState.Idle -> t("Updates kommen von GitHub", "Updates come from GitHub")
+            },
+            when (update) {
+                is UpdateState.Available -> t("Installieren", "Install")
+                is UpdateState.Failed -> if (update.info != null) t("Installieren", "Install") else t("Prüfen", "Check")
+                UpdateState.Idle, UpdateState.UpToDate -> t("Prüfen", "Check")
+                else -> null
+            },
+            onUpdate,
+        )
+        Updater.infoOf(update)?.notes?.takeIf { it.isNotEmpty() }?.let { notes ->
+            Card(Modifier.padding(horizontal = 16.dp)) {
+                Column {
+                    Text(t("Neu in ${Updater.infoOf(update)!!.version}", "New in ${Updater.infoOf(update)!!.version}"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                    notes.forEach { Text("• $it", fontSize = 12.5.sp, color = c.onSurfaceVariant, lineHeight = 17.sp) }
+                }
+            }
         }
         Text("Gimbo Air $version", fontSize = 12.sp, color = c.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(16.dp), textAlign = TextAlign.Center)
     }
@@ -543,9 +781,12 @@ fun ProgressCard(s: Status, modifier: Modifier = Modifier) {
 // ---------------------------------------------------------------- Ordner wählen (eigener kleiner Browser)
 
 @Composable
-fun FolderPicker(dir: File, top: File, onOpen: (File) -> Unit, onPick: (File) -> Unit, onCancel: () -> Unit) {
+fun FolderPicker(
+    dir: File, top: File, onOpen: (File) -> Unit, onPick: (File) -> Unit, onCancel: () -> Unit,
+    pickLabel: String = t("Diesen Ordner nehmen", "Use this folder"), onNewFolder: (() -> Unit)? = null, hide: File? = null,
+) {
     val c = MaterialTheme.colorScheme
-    val subs = remember(dir) { (dir.listFiles() ?: emptyArray()).filter { it.isDirectory && !it.name.startsWith(".") }.sortedBy { it.name.lowercase() } }
+    val subs = remember(dir) { (dir.listFiles() ?: emptyArray()).filter { it.isDirectory && !it.name.startsWith(".") && it != hide }.sortedBy { it.name.lowercase() } }
     Column(Modifier.fillMaxSize()) {
         Text(
             dir.path.removePrefix(top.path).ifEmpty { "/" }, fontSize = 13.sp, color = c.onSurfaceVariant,
@@ -562,9 +803,18 @@ fun FolderPicker(dir: File, top: File, onOpen: (File) -> Unit, onPick: (File) ->
                     }
                 }
             }
+            if (onNewFolder != null) item {
+                Card(onClick = onNewFolder) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Ic.NewFolder, null, tint = Violet, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(t("Neuer Ordner …", "New folder …"), color = c.onSurface, fontSize = 14.sp)
+                    }
+                }
+            }
         }
         Column(Modifier.padding(20.dp, 8.dp, 20.dp, 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            AirButton(t("Diesen Ordner nehmen", "Use this folder")) { onPick(dir) }
+            AirButton(pickLabel) { onPick(dir) }
             AirButton(t("Abbrechen", "Cancel"), primary = false, onClick = onCancel)
         }
     }

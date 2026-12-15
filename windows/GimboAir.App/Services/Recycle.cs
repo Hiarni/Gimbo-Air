@@ -24,6 +24,22 @@ public static class Recycle
     private const uint FO_DELETE = 3;
     private const ushort FOF_SILENT = 0x4, FOF_NOCONFIRMATION = 0x10, FOF_ALLOWUNDO = 0x40, FOF_NOERRORUI = 0x400;
 
+    private const uint FO_COPY = 2;
+    private const ushort FOF_RENAMEONCOLLISION = 0x8, FOF_NOCONFIRMMKDIR = 0x200;
+
+    /// <summary>„Senden an“: Dateien und ganze Ordner hineinkopieren, mit dem Fortschritt von Windows; Gleichnamiges bekommt „(2)“.</summary>
+    public static void CopyInto(IEnumerable<string> paths, string dir)
+    {
+        var op = new SHFILEOPSTRUCT
+        {
+            wFunc = FO_COPY,
+            pFrom = string.Join("\0", paths) + "\0\0",
+            pTo = dir + "\0\0",
+            fFlags = FOF_RENAMEONCOLLISION | FOF_NOCONFIRMMKDIR | FOF_ALLOWUNDO,
+        };
+        SHFileOperation(ref op);
+    }
+
     public static bool File(string path)
     {
         var op = new SHFILEOPSTRUCT

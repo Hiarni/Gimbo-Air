@@ -51,6 +51,9 @@
                 </DockPanel>
             </Border>
 
+            <Button x:Name="UpdateHint" Style="{StaticResource Link}" Margin="14,0,14,8" HorizontalAlignment="Left"
+                    Visibility="Collapsed" Click="OnUpdateHint" />
+
             <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="10"
                     Background="{DynamicResource LayerFillColorDefaultBrush}">
                 <UniformGrid Columns="2">

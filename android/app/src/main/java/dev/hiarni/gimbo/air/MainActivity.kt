@@ -68,10 +68,13 @@ class MainActivity : ComponentActivity() {
         Notify.cancel(this) // offen: die App zeigt den Fortschritt selbst
         if (Air.pc(this) != null && Air.hasStorage(this)) {
             Background.setup(this)
-            watching = true
-            thread { Air.sync(applicationContext) } // beim Öffnen sofort, danach PC-Änderungen beobachten
-            val gen = ++watchGen // nach Pause und Rückkehr nur ein Beobachter, der alte endet mit seiner nächsten Antwort
-            thread { Air.watch(applicationContext) { watching && gen == watchGen } }
+            AlwaysService.update(this)
+            thread { Air.sync(applicationContext) } // beim Öffnen sofort
+            if (!AlwaysService.enabled(this)) { // sonst beobachtet der Dienst die PC-Änderungen
+                watching = true
+                val gen = ++watchGen // nach Pause und Rückkehr nur ein Beobachter, der alte endet mit seiner nächsten Antwort
+                thread { Air.watch(applicationContext) { watching && gen == watchGen } }
+            }
         }
     }
 
@@ -81,6 +84,11 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 }
+
+/** Wofür die Ordnerwahl gerade offen ist. */
+private enum class PickFor { AirFolder, Copy, Move, Import }
+
+private data class Pick(val mode: PickFor, val dir: File)
 
 @Composable
 private fun AirApp(resumed: Int) {
@@ -95,13 +103,38 @@ private fun AirApp(resumed: Int) {
     var root by remember(resumed) { mutableStateOf(Air.folder(ctx)) }
     var dir by remember(root) { mutableStateOf(root) }
     var filter by remember { mutableStateOf(Filter.All) }
-    var picking by remember { mutableStateOf<File?>(null) }
+    var picking by remember { mutableStateOf<Pick?>(null) }
+    var selected by remember { mutableStateOf<Set<File>>(emptySet()) }
+    var edits by remember { mutableIntStateOf(0) }
+    var adding by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<File?>(null) }
+    var newFolderIn by remember { mutableStateOf<File?>(null) }
+    var askDelete by remember { mutableStateOf(false) }
+    var always by remember { mutableStateOf(AlwaysService.enabled(ctx)) }
+    val batteryOk = remember(resumed) { AlwaysService.batteryOk(ctx) }
     var pairClient by remember { mutableStateOf<AirClient?>(null) }
     var pairToken by remember { mutableStateOf("") }
     var progress by remember { mutableStateOf(Air.showProgress(ctx)) }
     var bin by remember(resumed, status.lastSync, tab) { mutableStateOf(Air.store(ctx).binStats()) }
     var askClear by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
+    val store = remember(root) { Air.store(ctx.applicationContext) }
+    LaunchedEffect(dir, tab) { selected = emptySet() }
+    LaunchedEffect(Unit) { thread { Updater.checkIfDue(ctx.applicationContext) } }
+
+    /** Dateiaktion im Hintergrund, danach neu anzeigen und abgleichen; Fehler als kurze Meldung. */
+    fun edit(deletes: Boolean = false, block: () -> Unit) {
+        val app = ctx.applicationContext
+        selected = emptySet()
+        thread {
+            val r = runCatching(block)
+            (ctx as MainActivity).runOnUiThread {
+                edits++
+                r.exceptionOrNull()?.let { Toast.makeText(ctx, t("Ging nicht: ", "Didn't work: ") + it.message, Toast.LENGTH_LONG).show() }
+            }
+            Air.sync(app, allowMassDelete = deletes) // selbst gelöscht: auch viele Dateien auf einmal sind gewollt
+        }
+    }
 
     // Benachrichtigung für den Fortschritt im Hintergrund: ab Android 13 einmal um Erlaubnis bitten
     val notifyPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -172,9 +205,12 @@ private fun AirApp(resumed: Int) {
         }
     }
 
-    BackHandler(enabled = picking != null || (tab == Tab.Files && dir != root) || tab != Tab.Files) {
+    BackHandler(enabled = adding || selected.isNotEmpty() || picking != null || (tab == Tab.Files && dir != root) || tab != Tab.Files) {
+        val p = picking
         when {
-            picking != null -> picking = if (picking == Environment.getExternalStorageDirectory()) null else picking!!.parentFile
+            adding -> adding = false
+            p != null -> picking = if (p.dir == pickTop(p, root)) null else p.copy(dir = p.dir.parentFile ?: p.dir)
+            selected.isNotEmpty() -> selected = emptySet()
             tab != Tab.Files -> tab = Tab.Files
             else -> dir = dir.parentFile ?: root
         }
@@ -192,12 +228,45 @@ private fun AirApp(resumed: Int) {
             } }
 
             picking != null -> Column(Modifier.navigationBarsPadding()) {
-                Header(t("Ordner wählen", "Choose folder"))
-                FolderPicker(picking!!, Environment.getExternalStorageDirectory(), onOpen = { picking = it }, onPick = {
-                    Air.setFolder(ctx, it)
-                    root = it
-                    picking = null
-                }, onCancel = { picking = null })
+                val p = picking!!
+                val n = selected.size
+                Header(
+                    when (p.mode) {
+                        PickFor.AirFolder -> t("Ordner wählen", "Choose folder")
+                        PickFor.Copy -> t("Kopieren nach", "Copy to")
+                        PickFor.Move -> t("Verschieben nach", "Move to")
+                        PickFor.Import -> t("Ordner hinzufügen", "Add folder")
+                    },
+                )
+                FolderPicker(
+                    p.dir, pickTop(p, root), onOpen = { picking = p.copy(dir = it) },
+                    pickLabel = when (p.mode) {
+                        PickFor.AirFolder -> t("Diesen Ordner nehmen", "Use this folder")
+                        PickFor.Copy -> t("$n hierher kopieren", "Copy $n here")
+                        PickFor.Move -> t("$n hierher verschieben", "Move $n here")
+                        PickFor.Import -> t("Diesen Ordner hinzufügen", "Add this folder")
+                    },
+                    onNewFolder = if (p.mode == PickFor.Copy || p.mode == PickFor.Move) ({ newFolderIn = p.dir }) else null,
+                    hide = if (p.mode == PickFor.Import) root else null,
+                    onPick = { target ->
+                        val items = selected.toList()
+                        val into = dir
+                        picking = null
+                        when (p.mode) {
+                            PickFor.AirFolder -> {
+                                Air.setFolder(ctx, target)
+                                root = target
+                            }
+                            PickFor.Copy -> edit { store.copy(items, target) }
+                            PickFor.Move -> edit(deletes = true) { store.move(items, target) } // am alten Ort fehlt dann viel: gewollt
+                            // Nicht den ganzen Speicher und nichts, worin der Air-Ordner selbst liegt
+                            PickFor.Import -> if (target == p.dir && (root.startsWith(target) || target == Environment.getExternalStorageDirectory())) {
+                                Toast.makeText(ctx, t("Diesen Ordner nicht: Darin liegt der Air-Ordner.", "Not this folder: the Air folder is inside it."), Toast.LENGTH_LONG).show()
+                            } else edit { store.copy(listOf(target), into) }
+                        }
+                    },
+                    onCancel = { picking = null },
+                )
             }
 
             pc == null -> Column(Modifier.navigationBarsPadding()) {
@@ -210,7 +279,8 @@ private fun AirApp(resumed: Int) {
             }
 
             else -> Column {
-                Header(
+                if (tab == Tab.Files && selected.isNotEmpty()) SelectionHeader(selected.size, onClose = { selected = emptySet() }, onAll = { selected = entries(dir, filter).toSet() })
+                else Header(
                     when (tab) {
                         Tab.Files -> t("Dateien", "Files")
                         Tab.History -> t("Verlauf", "History")
@@ -227,26 +297,33 @@ private fun AirApp(resumed: Int) {
                     when (tab) {
                         Tab.Files -> {
                             Explorer(
-                                root, dir, filter, refresh = status.lastSync to history.size, status = status, pcName = pc.name,
+                                root, dir, filter, refresh = Triple(status.lastSync, history.size, edits), status = status, pcName = pc.name,
                                 onFilter = { filter = it }, onOpenDir = { dir = it }, onOpenFile = { open(ctx, it) },
                                 onSyncAnyway = { thread { Air.sync(ctx.applicationContext, allowMassDelete = true) } },
+                                selected = selected, onSelect = { f -> selected = if (f in selected) selected - f else selected + f },
+                                top = { UpdateCard(Updater.state) { thread { Updater.install(ctx.applicationContext) } } },
                             )
-                            Box(
+                            if (selected.isEmpty()) Box(
                                 Modifier.align(Alignment.BottomEnd).padding(18.dp, 18.dp, 18.dp, if (progress && status.current != null) 94.dp else 18.dp)
                                     .size(58.dp).clip(RoundedCornerShape(20.dp))
-                                    .background(AirGradient).clickable { pickFiles.launch("*/*") },
+                                    .background(AirGradient).clickable { adding = true },
                                 contentAlignment = Alignment.Center,
-                            ) { Icon(Ic.Plus, t("Dateien hinzufügen", "Add files"), tint = Color.White, modifier = Modifier.size(28.dp)) }
+                            ) { Icon(Ic.Plus, t("Hinzufügen", "Add"), tint = Color.White, modifier = Modifier.size(28.dp)) }
                         }
 
                         Tab.History -> HistoryScreen(pc.name, status, history)
                         Tab.Settings -> SettingsScreen(
-                            root, pc.name, onFolder = { picking = root.takeIf { it.exists() } ?: Environment.getExternalStorageDirectory() },
+                            root, pc.name, onFolder = { picking = Pick(PickFor.AirFolder, root.takeIf { it.exists() } ?: Environment.getExternalStorageDirectory()) },
                             onSync = { thread { Air.sync(ctx.applicationContext) } },
                             onUnpair = { thread { Air.unpair(ctx.applicationContext) } },
                             version = BuildConfig.VERSION_NAME,
                             bin = bin, onEmptyBin = { thread { Air.store(ctx.applicationContext).emptyBin() }; bin = 0 to 0L },
                             progress = progress, onProgress = { progress = it; Air.setShowProgress(ctx, it) },
+                            always = always, onAlways = { always = it; AlwaysService.setEnabled(ctx, it) },
+                            xiaomi = AlwaysService.xiaomi, batteryOk = batteryOk,
+                            onAutostart = { AlwaysService.openAutostart(ctx) }, onBattery = { AlwaysService.openBattery(ctx) },
+                            update = Updater.state,
+                            onUpdate = { thread { if (Updater.infoOf(Updater.state) != null) Updater.install(ctx.applicationContext) else Updater.check(ctx.applicationContext) } },
                         )
                     }
                     if (progress) ProgressCard(status, Modifier.align(Alignment.BottomCenter).padding(14.dp))
@@ -257,10 +334,65 @@ private fun AirApp(resumed: Int) {
                         t("Leeren", "Clear"), onOk = { askClear = false; thread { Air.clearHistory(ctx.applicationContext) } }, onCancel = { askClear = false },
                     )
                 }
-                BottomBar(tab) { tab = it }
+                if (askDelete) {
+                    val n = selected.size
+                    Confirm(
+                        t("$n ${if (n == 1) "Element" else "Elemente"} löschen?", "Delete $n ${if (n == 1) "item" else "items"}?"),
+                        t("Landet hier 30 Tage im Papierkorb und am PC im Windows-Papierkorb.", "Stays in the recycle bin here for 30 days and goes to the Windows recycle bin on the PC."),
+                        t("Löschen", "Delete"), onOk = { askDelete = false; val items = selected.toList(); edit(deletes = true) { store.delete(items) } },
+                        onCancel = { askDelete = false },
+                    )
+                }
+                if (tab == Tab.Files && selected.isNotEmpty()) SelectionBar(
+                    selected.size,
+                    onShare = { share(ctx, selected) },
+                    onCopy = { picking = Pick(PickFor.Copy, dir) },
+                    onMove = { picking = Pick(PickFor.Move, dir) },
+                    onRename = { renaming = selected.single() },
+                    onDelete = { askDelete = true },
+                ) else BottomBar(tab) { tab = it }
             }
         }
+        if (adding) AddSheet(
+            onFiles = { adding = false; pickFiles.launch("*/*") },
+            onFolder = { adding = false; picking = Pick(PickFor.Import, Environment.getExternalStorageDirectory()) },
+            onNewFolder = { adding = false; newFolderIn = dir },
+            onDismiss = { adding = false },
+        )
+        renaming?.let { f ->
+            NameDialog(
+                t("Umbenennen", "Rename"), f.name, t("Umbenennen", "Rename"), valid = { store.validName(it) != null },
+                onOk = { name -> renaming = null; edit { store.rename(f, name) } }, onCancel = { renaming = null },
+            )
+        }
+        newFolderIn?.let { d ->
+            NameDialog(
+                t("Neuer Ordner", "New folder"), "", t("Anlegen", "Create"), valid = { store.validName(it) != null },
+                onOk = { name ->
+                    newFolderIn = null
+                    val made = runCatching { store.newFolder(d, name) }.getOrNull()
+                    val p = picking
+                    if (made != null && p != null) picking = p.copy(dir = made) else edits++ // in der Zielwahl gleich hinein
+                },
+                onCancel = { newFolderIn = null },
+            )
+        }
     }
+}
+
+/** Obergrenze der Ordnerwahl: der Air-Ordner beim Kopieren und Verschieben, sonst der ganze Speicher. */
+private fun pickTop(p: Pick, root: File): File =
+    if (p.mode == PickFor.Copy || p.mode == PickFor.Move) root else Environment.getExternalStorageDirectory()
+
+/** Teilen: Ordner geben alle Dateien darin weiter. */
+private fun share(ctx: android.content.Context, items: Set<File>) {
+    val files = items.flatMap { f -> if (f.isDirectory) f.walkTopDown().onEnter { !it.name.startsWith(".gimbo") }.filter { it.isFile }.toList() else listOf(f) }
+    if (files.isEmpty()) return
+    val uris = ArrayList(files.map { FileProvider.getUriForFile(ctx, ctx.packageName + ".files", it) })
+    val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+    else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+    val type = files.map { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.extension.lowercase()) ?: "*/*" }.distinct().singleOrNull() ?: "*/*"
+    ctx.startActivity(Intent.createChooser(send.setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
 }
 
 private fun displayName(ctx: android.content.Context, u: Uri): String =

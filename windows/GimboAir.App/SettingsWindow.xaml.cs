@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using GimboAir.App.Services;
 using Microsoft.Win32;
 
@@ -21,9 +22,59 @@ public partial class SettingsWindow : Window
         ProgressTitle.Text = L.T("Fortschritt anzeigen", "Show progress");
         ProgressSub.Text = L.T("kleines Fenster beim Übertragen", "small window while transferring");
         ProgressBox.IsChecked = App.Settings.ShowProgress;
+        UpdateGroup.Text = L.T("PROGRAMM-UPDATE", "PROGRAM UPDATE");
+        AutoUpdateTitle.Text = L.T("Updates automatisch einspielen", "Install updates automatically");
+        AutoUpdateSub.Text = L.T("nur wenn gerade nichts übertragen wird, danach kurzer Neustart", "only when nothing is transferring, then a quick restart");
+        AutoUpdateBox.IsChecked = App.Settings.AutoUpdate;
+        ExplorerGroup.Text = "EXPLORER";
+        SendToTitle.Text = L.T("Senden an › Gimbo Air", "Send to › Gimbo Air");
+        SendToSub.Text = L.T("Rechtsklick auf Dateien oder Ordner kopiert sie in den Air-Ordner", "Right-click files or folders to copy them into the Air folder");
+        SendToBox.IsChecked = App.Settings.SendTo;
         ShowDevices();
+        ShowUpdate();
+        App.UpdateChanged += OnUpdateChanged;
+        Closed += (_, _) => App.UpdateChanged -= OnUpdateChanged;
         Activated += (_, _) => ShowDevices(); // neu gekoppelt, während das Fenster offen war
     }
+
+    private void OnUpdateChanged() => Dispatcher.BeginInvoke(ShowUpdate);
+
+    /// <summary>Wie in der Gimbo-Familie: Version mit Abzeichen, zuletzt geprüft, ein Knopf, Neuerungen in einer Karte.</summary>
+    private void ShowUpdate()
+    {
+        var current = Environment.ProcessPath is { } exe ? AppUpdate.ExeVersion(exe) : null;
+        VersionText.Text = "Gimbo Air " + (current?.ToString(3) ?? "");
+        var (badge, color) = App.Updating ? (L.T("Wird installiert …", "Installing …"), "#7B6CFF")
+            : App.Update is { } r ? (L.T($"v{r.VersionText} verfügbar", $"v{r.VersionText} available"), "#4F8CFF")
+            : App.UpdateError != null ? (L.T("Prüfung fehlgeschlagen", "Check failed"), "#F08A8A")
+            : App.UpdateChecked != null ? (L.T("Aktuell", "Up to date"), "#2BB894") : ("", "#00000000");
+        BadgeText.Text = badge;
+        var c = (Color)ColorConverter.ConvertFromString(color);
+        Badge.Background = new SolidColorBrush(Color.FromArgb(0x26, c.R, c.G, c.B));
+        BadgeText.Foreground = new SolidColorBrush(c);
+        Badge.Visibility = badge.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSub.Text = App.UpdateError ?? (App.UpdateChecked is { } t ? L.T($"Zuletzt geprüft um {t:t}", $"Last checked at {t:t}") : L.T("Updates kommen von GitHub", "Updates come from GitHub"));
+        UpdateButton.Content = App.Update != null ? L.T("Jetzt aktualisieren", "Update now") : L.T("Jetzt prüfen", "Check now");
+        UpdateButton.IsEnabled = !App.Updating;
+        NotesCard.Visibility = App.Update != null ? Visibility.Visible : Visibility.Collapsed;
+        NotesText.Text = App.Update != null ? L.T($"Version {App.Update.VersionText} ist da. Die Neuerungen stehen im Changelog auf GitHub.", $"Version {App.Update.VersionText} is here. What's new is in the changelog on GitHub.") : "";
+    }
+
+    private async void OnUpdate(object sender, RoutedEventArgs e)
+    {
+        UpdateButton.IsEnabled = false;
+        if (App.Update != null) await App.Me.InstallUpdate();
+        else await App.Me.CheckUpdate();
+        ShowUpdate();
+    }
+
+    private void OnAutoUpdate(object sender, RoutedEventArgs e)
+    {
+        lock (Settings.Lock) App.Settings.AutoUpdate = AutoUpdateBox.IsChecked == true;
+        App.Settings.Save();
+    }
+
+    private void OnSendTo(object sender, RoutedEventArgs e) => App.Me.SetSendTo(SendToBox.IsChecked == true);
 
     private void ShowDevices()
     {

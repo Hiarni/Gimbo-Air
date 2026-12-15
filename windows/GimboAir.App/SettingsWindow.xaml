@@ -52,5 +52,49 @@
                 </StackPanel>
             </DockPanel>
         </Border>
+
+        <TextBlock x:Name="UpdateGroup" Style="{StaticResource Group}" />
+        <Border Style="{StaticResource Row}">
+            <StackPanel>
+                <DockPanel>
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" />
+                    <Button x:Name="UpdateButton" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnUpdate" />
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="VersionText" Style="{StaticResource Title}" />
+                            <Border x:Name="Badge" CornerRadius="8" Padding="8,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="BadgeText" FontSize="11" FontWeight="SemiBold" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock x:Name="UpdateSub" Style="{StaticResource Sub}" />
+                    </StackPanel>
+                </DockPanel>
+                <Border x:Name="NotesCard" Style="{StaticResource Card}" Margin="38,10,0,0" Visibility="Collapsed">
+                    <TextBlock x:Name="NotesText" TextWrapping="Wrap" FontSize="12" />
+                </Border>
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Row}">
+            <DockPanel>
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE777;" />
+                <CheckBox x:Name="AutoUpdateBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnAutoUpdate" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="AutoUpdateTitle" Style="{StaticResource Title}" />
+                    <TextBlock x:Name="AutoUpdateSub" Style="{StaticResource Sub}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <TextBlock x:Name="ExplorerGroup" Style="{StaticResource Group}" />
+        <Border Style="{StaticResource Row}">
+            <DockPanel>
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE724;" />
+                <CheckBox x:Name="SendToBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnSendTo" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="SendToTitle" Style="{StaticResource Title}" />
+                    <TextBlock x:Name="SendToSub" Style="{StaticResource Sub}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
     </StackPanel>
 </Window>

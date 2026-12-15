@@ -33,6 +33,12 @@ public sealed class Settings
 
     /// <summary>Kleines Fenster mit dem Fortschritt beim Übertragen.</summary>
     public bool ShowProgress { get; set; } = true;
+
+    /// <summary>Neue Versionen von GitHub selbst einspielen (nur wenn gerade nichts übertragen wird).</summary>
+    public bool AutoUpdate { get; set; } = true;
+
+    /// <summary>Rechtsklick › Senden an › Gimbo Air im Explorer.</summary>
+    public bool SendTo { get; set; } = true;
     public List<Device> Devices { get; set; } = [];
 
     public static Settings Load()

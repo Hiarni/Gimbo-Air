@@ -53,7 +53,10 @@ object Background {
 
     class NetReceiver : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
-            if (Air.pc(ctx) != null) now(ctx)
+            if (Air.pc(ctx) != null) {
+                now(ctx)
+                AlwaysService.update(ctx) // falls das System den Dienst beendet hat; aus dem Hintergrund klappt das nicht immer
+            }
         }
     }
 
@@ -63,6 +66,7 @@ object Background {
             if (Air.pc(ctx) != null) {
                 setup(ctx)
                 now(ctx)
+                AlwaysService.update(ctx) // nach Neustart oder Update von selbst wieder „immer verbunden“
             }
         }
     }

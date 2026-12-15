@@ -31,10 +31,11 @@ One folder on the PC, one on the phone, always the same · only in your own Wi-F
 |---|---|
 | **Folder** | Free choice on the PC and on the phone. Both sides stay the same, including changes, subfolders and deletions |
 | **Pairing** | Like Bluetooth: the phone finds the PC in your Wi-Fi, both devices show the same number, confirm once. No account, no QR code |
-| **Sync** | Right away when joining the Wi-Fi and while the app is open (changes on the PC arrive right away), up to 8 files at once, otherwise about every 15 minutes in the background. Interrupted transfers resume where they stopped |
-| **Phone app** | File explorer for the Air folder with thumbnails and filters (photos, videos, music, documents, archives; every format is synced), history you can clear, “Share › Gimbo Air” from any app, “+” to add files |
+| **Sync** | With “Always connected” right away in both directions, even with the app closed and after a restart (a quiet ongoing notification keeps Gimbo Air awake). Up to 8 files at once; interrupted transfers resume where they stopped |
+| **Phone app** | File explorer for the Air folder with thumbnails and filters (photos, videos, music, documents, archives; every format is synced). Long press selects: share, copy, move, rename, delete. “+” adds files, whole folders with subfolders or a new folder, “Share › Gimbo Air” works from any app |
 | **Progress** | While transferring, a small window above the tray on the PC, a card in the app on the phone and a notification in the background. It disappears by itself and can be turned off on both sides |
-| **PC** | Just a tray icon: a click shows the phone, the running transfer, the folder and the latest transfers, a right-click a small menu with pause. Plus a settings page; Windows Explorer is the real interface |
+| **PC** | Just a tray icon: a click shows the phone, the running transfer, the folder and the latest transfers, a right-click a small menu with pause. Plus a settings page; Windows Explorer is the real interface, with right-click › Send to › Gimbo Air for files and whole folders |
+| **Updates** | The phone app announces new versions and installs them with one tap. The PC program checks every 6 hours and can install updates by itself, never in the middle of a transfer |
 | **Safe** | Encrypted (TLS), paired devices only, no internet needed. Deleted files go to the recycle bin on the PC and stay 30 days in `.gimbo-papierkorb` on the phone (can be emptied by hand in the settings). If both sides change at once, both versions are kept. If very many files vanish at once, the app asks before deleting |
 
 ## Setup
@@ -43,7 +44,9 @@ One folder on the PC, one on the phone, always the same · only in your own Wi-F
 2. **Phone:** open `Gimbo-Air-….apk` from [Releases](../../releases/latest) on the phone and install it (allow installing from this source the first time). The app asks for **access to all files** so the Air folder can be anywhere; files never leave your Wi-Fi.
 3. On the phone tap **Find PC**, compare the number on both devices and confirm. Default folders: `C:\Users\<name>\Gimbo Air` on the PC and `Gimbo Air` in phone storage, both changeable any time.
 
-**Good to know:** the PC has to be on with Gimbo Air running (setup adds it to autostart). Delete a file on the phone and it goes to the PC's recycle bin, and the other way round.
+**Xiaomi, Redmi, Poco (HyperOS/MIUI):** the system is especially keen to put background apps to sleep. In the app under **Settings › In the background**, allow **Autostart** once and choose “No restrictions” for the **battery**; the app opens both pages directly.
+
+**Good to know:** the PC has to be on with Gimbo Air running (setup adds it to autostart). Delete a file on the phone and it goes to the PC's recycle bin, and the other way round. For updates the PC program needs access to GitHub; a firewall that blocks outgoing connections has to allow Gimbo Air.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Air"></p>
 

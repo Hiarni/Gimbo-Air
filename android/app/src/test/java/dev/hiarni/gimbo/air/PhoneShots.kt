@@ -122,13 +122,15 @@ class PhoneShots {
         paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_5)
         paparazzi.snapshot("3") {
             AirTheme {
+                // Auswahl: lang drücken, dann teilen, kopieren, verschieben, umbenennen, löschen
+                val picked = remember { entries(dir, Filter.All).filter { it.isFile }.take(3).toSet() }
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     StatusBar()
-                    Header(t("Verbinden", "Connect"))
+                    SelectionHeader(picked.size, {}, {})
                     Box(Modifier.weight(1f)) {
-                        PairScreen(PairStep.Code(FoundPc("STEFAN-PC", "192.168.178.20", TCP_PORT, ""), "482 913", null, false), {}, {}, {}, {})
+                        Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "STEFAN-PC", {}, {}, {}, {}, selected = picked)
                     }
-                    GestureBar(MaterialTheme.colorScheme.background)
+                    SelectionBar(picked.size, {}, {}, {}, {}, {})
                 }
             }
         }
