@@ -10,13 +10,13 @@
 
 Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · kostenlos, ohne Werbung und Tracking
 
-[Download](../../releases/latest) · [So funktioniert's](#so-funktionierts) · [Funktionen](#funktionen) · [Einrichten](#einrichten) · [Bauen](#bauen) · [Änderungen](CHANGELOG.md)
+[Download](../../releases/latest) · [So funktioniert's](#so-funktionierts) · [Schnell](#schnell) · [Funktionen](#funktionen) · [Einrichten](#einrichten) · [Bauen](#bauen) · [Änderungen](CHANGELOG.md)
 
 <sub>Windows 10/11 (64 Bit) · Android ab 8 · Deutsch und Englisch</sub>
 
 </div>
 
-<p align="center"><img src="docs/handy-app.png" width="760" alt="Handy-App: Dateien, Verlauf, Koppeln"></p>
+<p align="center"><img src="docs/handy-app.png" width="760" alt="Handy-App: Dateien, Verlauf, Auswahl"></p>
 <p align="center"><img src="docs/pc.png" width="760" alt="PC: Einstellungen und Infobereich"></p>
 
 ## So funktioniert's
@@ -24,6 +24,24 @@ Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · k
 1. **Am PC** Gimbo Air starten und einen Ordner wählen. Das Programm läuft still im Infobereich.
 2. **Am Handy** die App öffnen. Sie findet den PC im WLAN von selbst; an beiden Geräten erscheint dieselbe Zahl, einmal bestätigen.
 3. **Fertig.** Was du am PC in den Ordner legst, landet am Handy, und umgekehrt genauso. War ein Gerät aus, holt es alles nach, sobald beide wieder im selben WLAN sind, ohne dass du die App öffnest.
+
+## Schnell
+
+Gimbo Air schickt die Dateien direkt von Gerät zu Gerät, ohne Umweg über einen Server im Internet. Damit ist das eigene WLAN die Grenze, nicht Gimbo Air.
+
+- **Bis zu 8 Dateien gleichzeitig.** Viele kleine Dateien wie Fotos gehen dadurch um ein Vielfaches schneller als eine nach der anderen.
+- **Sofort statt alle paar Minuten.** Mit „Immer verbunden“ ist eine Änderung am PC nach einem Augenblick am Handy, und umgekehrt.
+- **Kein unnötiger Weg.** Kleine Dateien gehen ohne Rückfrage, große laufen nach einem Abbruch an der Stelle weiter, statt von vorn.
+- **Keine Bremse eingebaut.** Fotos und Videos sind schon gepackt, darum packt Gimbo Air nichts nochmals ein. Eine einzelne große Datei schafft es lokal mit 350 bis 600 MB/s, schneller als jedes WLAN.
+
+**Gemessen** mit 1500 Fotos zu je 40 KB und einer Verzögerung wie im WLAN (5 ms):
+
+| Richtung | Vorher (eine nach der anderen) | Gimbo Air | |
+|---|---:|---:|---|
+| Handy → PC | 24 s | **2,3 s** | rund 10-mal schneller |
+| PC → Handy | 9,9 s | **1,7 s** | rund 6-mal schneller |
+
+<sub>Gemessen mit dem eingebauten Messtest (`BenchTest` in der Handy-App, Vergleich mit Version 0.2.0). Wie schnell es bei dir ist, hängt vor allem vom WLAN ab.</sub>
 
 ## Funktionen
 

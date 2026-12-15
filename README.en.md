@@ -10,13 +10,13 @@
 
 One folder on the PC, one on the phone, always the same · only in your own Wi-Fi · free, no ads and no tracking
 
-[Download](../../releases/latest) · [How it works](#how-it-works) · [Features](#features) · [Setup](#setup) · [Building](#building) · [Changelog](CHANGELOG.en.md)
+[Download](../../releases/latest) · [How it works](#how-it-works) · [Fast](#fast) · [Features](#features) · [Setup](#setup) · [Building](#building) · [Changelog](CHANGELOG.en.md)
 
 <sub>Windows 10/11 (64-bit) · Android 8 and later · English and German</sub>
 
 </div>
 
-<p align="center"><img src="docs/en/handy-app.png" width="760" alt="Phone app: files, history, pairing"></p>
+<p align="center"><img src="docs/en/handy-app.png" width="760" alt="Phone app: files, history, selection"></p>
 <p align="center"><img src="docs/en/pc.png" width="760" alt="PC: settings and tray"></p>
 
 ## How it works
@@ -24,6 +24,24 @@ One folder on the PC, one on the phone, always the same · only in your own Wi-F
 1. **On the PC**, start Gimbo Air and choose a folder. It runs quietly in the tray.
 2. **On the phone**, open the app. It finds the PC in your Wi-Fi by itself; both devices show the same number, confirm it once.
 3. **Done.** Whatever you put into the folder on the PC lands on the phone, and the other way round. If a device was off, it catches up as soon as both are in the same Wi-Fi again, without opening the app.
+
+## Fast
+
+Gimbo Air sends files straight from device to device, with no detour through a server on the internet. So your own Wi-Fi sets the limit, not Gimbo Air.
+
+- **Up to 8 files at once.** Many small files such as photos go many times faster than one after the other.
+- **Right away instead of every few minutes.** With “Always connected” a change on the PC reaches the phone in a moment, and the other way round.
+- **No needless round trips.** Small files go without asking first, large ones resume where they stopped after an interruption instead of starting over.
+- **No built-in brake.** Photos and videos are already compressed, so Gimbo Air doesn't pack them again. A single large file runs at 350 to 600 MB/s locally, faster than any Wi-Fi.
+
+**Measured** with 1500 photos of 40 KB each and a Wi-Fi-like delay (5 ms):
+
+| Direction | Before (one after the other) | Gimbo Air | |
+|---|---:|---:|---|
+| Phone → PC | 24 s | **2.3 s** | about 10 times faster |
+| PC → phone | 9.9 s | **1.7 s** | about 6 times faster |
+
+<sub>Measured with the built-in benchmark (`BenchTest` in the phone app, compared with version 0.2.0). How fast it is for you depends mostly on your Wi-Fi.</sub>
 
 ## Features
 
