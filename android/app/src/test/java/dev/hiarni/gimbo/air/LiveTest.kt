@@ -29,9 +29,9 @@ class LiveTest {
         val store = FolderStore(phoneDir)
         val baseFile = File(phoneDir.parentFile, phoneDir.name + "-base.json")
 
-        val found = discover(listOf(InetAddress.getByName(host)))
-        assertEquals(1, found.size)
-        val pc = found[0]
+        // <Adresse>:<Port> geht direkt hin (Testinstanz neben einem laufenden Gimbo Air), sonst über das Finden im Netz
+        val pc = if (":" in host) host.split(":").let { (h, p) -> AirClient.connect(h, p.toInt(), null).use { c -> FoundPc("Test", h, p.toInt(), c.fingerprint) } }
+        else discover(listOf(InetAddress.getByName(host))).also { assertEquals(1, it.size) }[0]
 
         // Koppeln (der Test-PC lässt ohne Rückfrage zu); die Zahl ist auf beiden Seiten aus Fingerabdruck und Schlüssel gerechnet
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
@@ -51,9 +51,9 @@ class LiveTest {
             val base = BaseFile.load(baseFile, fid)
             Syncer(c, store, base, object : SyncListener {
                 override fun skipped(path: String, reason: String) {
-                    log += "$path: $reason"
+                    synchronized(log) { log += "$path: $reason" }
                 }
-            }) { BaseFile.save(baseFile, fid, base) }.run(force)
+            }, { AirClient.connect(pc.host, pc.port, pc.fingerprint).also { it.hello(token) } }) { BaseFile.save(baseFile, fid, base) }.run(force)
         }
 
         // 1. Erstes Treffen: beide Seiten haben Dateien, eine davon gleich

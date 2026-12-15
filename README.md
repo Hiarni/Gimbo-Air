@@ -31,7 +31,7 @@ Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · k
 |---|---|
 | **Ordner** | Am PC und am Handy frei wählbar. Beide Seiten bleiben gleich, auch bei Änderungen, Unterordnern und Löschungen |
 | **Koppeln** | Wie bei Bluetooth: Das Handy findet den PC im WLAN, an beiden Geräten steht dieselbe Zahl, einmal bestätigen. Kein Konto, kein QR-Code |
-| **Abgleich** | Sofort beim Verbinden mit dem WLAN und solange die App offen ist (Änderungen am PC sind nach wenigen Sekunden da), sonst etwa alle 15 Minuten im Hintergrund. Abgebrochene Übertragungen laufen an der Stelle weiter |
+| **Abgleich** | Sofort beim Verbinden mit dem WLAN und solange die App offen ist (Änderungen am PC sind sofort da), bis zu 8 Dateien gleichzeitig, sonst etwa alle 15 Minuten im Hintergrund. Abgebrochene Übertragungen laufen an der Stelle weiter |
 | **Handy-App** | Datei-Explorer für den Air-Ordner mit Vorschaubildern und Filtern (Fotos, Videos, Musik, Dokumente, Archive; abgeglichen wird jedes Format), Verlauf zum Leeren, „Teilen › Gimbo Air“ aus jeder App, „+“ zum Hinzufügen |
 | **Fortschritt** | Während einer Übertragung am PC ein kleines Fenster über dem Infobereich, am Handy eine Karte in der App und im Hintergrund eine Benachrichtigung. Verschwindet von selbst, auf beiden Seiten abschaltbar |
 | **PC** | Nur ein Symbol im Infobereich: Klick zeigt Handy, laufende Übertragung, Ordner und die letzten Übertragungen, Rechtsklick ein kleines Menü mit Anhalten. Dazu eine Einstellungsseite; der Windows-Explorer ist die eigentliche Oberfläche |

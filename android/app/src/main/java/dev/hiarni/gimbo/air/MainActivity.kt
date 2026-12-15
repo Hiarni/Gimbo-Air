@@ -52,6 +52,9 @@ class MainActivity : ComponentActivity() {
     @Volatile
     private var watching = false
 
+    @Volatile
+    private var watchGen = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -67,7 +70,8 @@ class MainActivity : ComponentActivity() {
             Background.setup(this)
             watching = true
             thread { Air.sync(applicationContext) } // beim Öffnen sofort, danach PC-Änderungen beobachten
-            thread { Air.watch(applicationContext) { watching } }
+            val gen = ++watchGen // nach Pause und Rückkehr nur ein Beobachter, der alte endet mit seiner nächsten Antwort
+            thread { Air.watch(applicationContext) { watching && gen == watchGen } }
         }
     }
 

@@ -145,7 +145,7 @@ public sealed class Server : IDisposable
                 }
                 lock (Settings.Lock) dev.LastSeen = DateTime.Now;
                 Activity.Seen(dev.Name);
-                await Reply(ssl, new { ok = true, name = Environment.MachineName, fid = App.Settings.FolderId, rev = Interlocked.Read(ref Activity.Rev) });
+                await Reply(ssl, new { ok = true, name = Environment.MachineName, fid = App.Settings.FolderId, rev = Interlocked.Read(ref Activity.Rev), wait = true, now = true });
                 continue;
             }
             if (dev == null) return;
@@ -154,6 +154,10 @@ public sealed class Server : IDisposable
                 case "rev":
                     Activity.Seen(dev.Name);
                     await Reply(ssl, new { rev = Interlocked.Read(ref Activity.Rev), paused = App.Settings.Paused });
+                    break;
+                case "wait":
+                    Activity.Seen(dev.Name);
+                    await Reply(ssl, new { rev = await WaitForChange((long?)req["rev"] ?? -1), paused = App.Settings.Paused });
                     break;
                 case "list":
                     await List(ssl);
@@ -176,6 +180,26 @@ public sealed class Server : IDisposable
                     return;
             }
         }
+    }
+
+    /// <summary>
+    /// Bei offener App: antwortet, sobald sich im Ordner etwas getan hat und 0,5 s Ruhe ist (eine Kopie vieler Dateien = ein Abgleich),
+    /// spätestens nach 20 s. So kommt eine Änderung am PC sofort am Handy an, ohne dass es dauernd fragt.
+    /// </summary>
+    private async Task<long> WaitForChange(long since)
+    {
+        var until = DateTime.UtcNow.AddSeconds(20);
+        long rev;
+        while ((rev = Interlocked.Read(ref Activity.Rev)) == since && DateTime.UtcNow < until) await Task.Delay(100, _cts.Token);
+        if (rev == since) return rev;
+        for (var quiet = 0; quiet < 4 && DateTime.UtcNow < until.AddSeconds(5);)
+        {
+            await Task.Delay(125, _cts.Token);
+            var now = Interlocked.Read(ref Activity.Rev);
+            quiet = now == rev ? quiet + 1 : 0;
+            rev = now;
+        }
+        return rev;
     }
 
     private async Task Pair(Stream s, JsonObject req)
@@ -251,8 +275,10 @@ public sealed class Server : IDisposable
         var full = SafePath.Resolve(Root, (string?)req["p"]);
         var size = (long?)req["s"] ?? -1;
         var m = (long?)req["m"] ?? 0;
+        var now = (bool?)req["now"] == true; // kleine Datei: Inhalt folgt sofort und ganz, ohne dass wir den Stand melden
         if (full == null || size < 0)
         {
+            if (now) await Skip(input, size); // Inhalt ist schon unterwegs: überlesen, damit die Verbindung weiter passt
             await Reply(s, new { ok = false, error = "path" });
             return;
         }
@@ -260,21 +286,25 @@ public sealed class Server : IDisposable
         Directory.CreateDirectory(dir);
         // Halbe Übertragung mit Größe und Zeit im Namen: nur dieselbe Fassung wird fortgesetzt
         var part = Path.Combine(dir, $"{SafePath.Own}-part-{size}-{m}-{Path.GetFileName(full)}");
-        var have = File.Exists(part) ? Math.Min(new FileInfo(part).Length, size) : 0;
-        await Reply(s, new { ok = true, o = have });
-        if (!File.Exists(part)) File.Create(part).Dispose();
-        File.SetAttributes(part, FileAttributes.Hidden); // im Explorer unsichtbar, bis sie fertig ist
-        await using (var fs = new FileStream(part, FileMode.Open, FileAccess.Write, FileShare.None, 1 << 16))
+        // Möglichst wenige Dateisystem-Aufrufe je Datei (jeder kostet, mit Virenscanner erst recht): bei vielen kleinen Dateien zählt das
+        var big = size >= 1 << 20;
+        DateTime stamp;
+        await using (var fs = new FileStream(part, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1 << 16))
         {
+            var have = now ? 0 : Math.Min(fs.Length, size);
+            if (!now) await Reply(s, new { ok = true, o = have });
+            if (big) File.SetAttributes(part, FileAttributes.Hidden); // dauert länger: im Explorer unsichtbar, bis sie fertig ist
             fs.SetLength(have);
             fs.Position = have;
             await Copy(input, fs, size - have, Activity.Add(Path.GetFileName(full), Direction.FromPhone, size, have));
+            await fs.FlushAsync();
+            stamp = m > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime : DateTime.UtcNow;
+            File.SetLastWriteTimeUtc(fs.SafeFileHandle, stamp);
         }
-        File.SetAttributes(part, FileAttributes.Normal);
-        if (m > 0) File.SetLastWriteTimeUtc(part, DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime);
+        if (big) File.SetAttributes(part, FileAttributes.Normal);
         if (File.Exists(full) && !Recycle.File(full)) File.Delete(full); // alte Fassung in den Papierkorb
         File.Move(part, full, true);
-        await Reply(s, new { ok = true, m = new DateTimeOffset(File.GetLastWriteTimeUtc(full)).ToUnixTimeMilliseconds() });
+        await Reply(s, new { ok = true, m = new DateTimeOffset(stamp).ToUnixTimeMilliseconds() });
     }
 
     private static async Task Del(Stream s, JsonObject req)
@@ -293,6 +323,13 @@ public sealed class Server : IDisposable
         await Reply(s, new { ok = true });
     }
 
+    private static async Task Skip(Stream from, long count)
+    {
+        if (count is < 0 or > 1 << 20) throw new IOException("put"); // so viel schickt das Handy nie ohne Rückfrage: Verbindung beenden
+        var buf = new byte[(int)count];
+        await from.ReadExactlyAsync(buf);
+    }
+
     private static async Task Copy(Stream from, Stream to, long count, Transfer t)
     {
         var buf = ArrayPool<byte>.Shared.Rent(256 * 1024);
@@ -309,6 +346,7 @@ public sealed class Server : IDisposable
         }
         finally
         {
+            if (t.Done >= t.Total) Interlocked.Increment(ref Activity.Finished);
             t.Ended = true; // auch bei Abbruch: sonst bliebe der Fortschritt ewig stehen
             ArrayPool<byte>.Shared.Return(buf);
         }

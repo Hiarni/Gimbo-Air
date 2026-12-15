@@ -31,7 +31,7 @@ One folder on the PC, one on the phone, always the same · only in your own Wi-F
 |---|---|
 | **Folder** | Free choice on the PC and on the phone. Both sides stay the same, including changes, subfolders and deletions |
 | **Pairing** | Like Bluetooth: the phone finds the PC in your Wi-Fi, both devices show the same number, confirm once. No account, no QR code |
-| **Sync** | Right away when joining the Wi-Fi and while the app is open (changes on the PC arrive within seconds), otherwise about every 15 minutes in the background. Interrupted transfers resume where they stopped |
+| **Sync** | Right away when joining the Wi-Fi and while the app is open (changes on the PC arrive right away), up to 8 files at once, otherwise about every 15 minutes in the background. Interrupted transfers resume where they stopped |
 | **Phone app** | File explorer for the Air folder with thumbnails and filters (photos, videos, music, documents, archives; every format is synced), history you can clear, “Share › Gimbo Air” from any app, “+” to add files |
 | **Progress** | While transferring, a small window above the tray on the PC, a card in the app on the phone and a notification in the background. It disappears by itself and can be turned off on both sides |
 | **PC** | Just a tray icon: a click shows the phone, the running transfer, the folder and the latest transfers, a right-click a small menu with pause. Plus a settings page; Windows Explorer is the real interface |

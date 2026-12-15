@@ -5,10 +5,17 @@ import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 
 // Abgleich, vom Handy gesteuert. Ohne Android-Klassen (Tests laufen gegen den echten PC).
 
 data class Meta(val size: Long, val mtime: Long)
+
+/** Gleichzeitige Verbindungen beim Übertragen (gemessen mit 5 ms WLAN-Laufzeit, 1500 kleine Dateien: 1 → 61 ms, 4 → 16 ms, 8 → 8,6 ms je Datei). */
+const val PARALLEL = 8
 
 /** Stand nach dem letzten gemeinsamen Abgleich: Größe und die Zeit, die die Datei am PC und am Handy hatte. */
 data class Base(val size: Long, val pc: Long, val phone: Long)
@@ -76,13 +83,13 @@ interface Store {
     fun list(): Map<String, Meta>
     fun read(path: String, offset: Long): InputStream
 
-    /** Halbe Übertragung unter [key]: bisherige Länge. */
-    fun partLength(key: String): Long
-    fun appendPart(key: String): OutputStream
+    /** Halbe Übertragung für [path] unter [key] (Fassung der Datei): bisherige Länge. */
+    fun partLength(path: String, key: String): Long
+    fun appendPart(path: String, key: String): OutputStream
 
     /** Halbe Übertragung fertig: an [path] legen (alte Fassung in den Papierkorb) und den neuen Stand liefern. */
-    fun commitPart(key: String, path: String): Meta
-    fun dropPart(key: String)
+    fun commitPart(path: String, key: String): Meta
+    fun dropPart(path: String, key: String)
     fun trash(path: String)
 }
 
@@ -98,80 +105,120 @@ interface SyncListener {
 
 data class SyncResult(val up: Int, val down: Int, val deleted: Int, val held: Int, val skipped: Int)
 
-/** Führt einen Plan aus und hält den gemeinsamen Stand nach. Netzfehler brechen ab (der Stand bis dahin bleibt), abgelehnte Dateien werden übersprungen. */
-class Syncer(private val client: AirClient, private val store: Store, private val base: MutableMap<String, Base>, private val listener: SyncListener, private val saveBase: () -> Unit) {
+/**
+ * Führt einen Plan aus und hält den gemeinsamen Stand nach. Netzfehler brechen ab (der Stand bis dahin bleibt), abgelehnte Dateien werden übersprungen.
+ * Übertragungen laufen über bis zu [PARALLEL] Verbindungen gleichzeitig ([connect] öffnet weitere, schon angemeldet): bei vielen kleinen Dateien
+ * zählt die Wartezeit je Datei mehr als die Bandbreite.
+ */
+class Syncer(
+    private val client: AirClient, private val store: Store, private val base: MutableMap<String, Base>, private val listener: SyncListener,
+    private val connect: (() -> AirClient)? = null, private val saveBase: () -> Unit,
+) {
     private var sinceSave = 0
+    private val up = AtomicInteger()
+    private val down = AtomicInteger()
+    private val del = AtomicInteger()
+    private val skipped = AtomicInteger()
 
     fun run(allowMassDelete: Boolean = false): SyncResult {
         val remote = client.list()
         val local = store.list()
         val plan = plan(remote, local, base, allowMassDelete)
-        listener.planned(plan.acts.count { it is Act.Download || it is Act.Upload || it is Act.Conflict })
-        var up = 0
-        var down = 0
-        var del = 0
-        var skipped = 0
+        val (moves, rest) = plan.acts.partition { it is Act.Download || it is Act.Upload }
+        listener.planned(moves.size + rest.count { it is Act.Conflict })
         try {
-            for (a in plan.acts) {
+            for (a in rest) step(client, a, remote, local) // Löschen, Konflikte, Merken: nacheinander, vorher (macht Platz)
+            transfer(moves, remote, local)
+        } finally {
+            synchronized(base) { saveBase() }
+        }
+        return SyncResult(up.get(), down.get(), del.get(), plan.held, skipped.get())
+    }
+
+    private fun transfer(moves: List<Act>, remote: Map<String, Meta>, local: Map<String, Meta>) {
+        val queue = ConcurrentLinkedQueue(moves)
+        val open = connect
+        val extra = if (open == null) emptyList() else (1 until minOf(PARALLEL, moves.size)).mapNotNull { runCatching { open() }.getOrNull() }
+        val failure = AtomicReference<Throwable>()
+        val workers = (listOf(client) + extra).map { c ->
+            thread(name = "air-transfer") {
                 try {
-                    when (a) {
-                        is Act.Download -> if (download(a.path, a.path, remote.getValue(a.path)) != null) down++
-                        is Act.Upload -> {
-                            upload(a.path, local.getValue(a.path))
-                            up++
-                        }
-                        is Act.DeleteLocal -> {
-                            store.trash(a.path)
-                            base.remove(a.path)
-                            listener.finished(a.path, Dir.DeleteHere)
-                            del++
-                        }
-                        is Act.DeleteRemote -> {
-                            client.delete(a.path)
-                            base.remove(a.path)
-                            listener.finished(a.path, Dir.DeletePc)
-                            del++
-                        }
-                        is Act.Conflict -> {
-                            val copy = conflictName(a.path)
-                            val got = download(a.path, copy, remote.getValue(a.path))
-                            if (got != null) {
-                                upload(copy, got)
-                                upload(a.path, local.getValue(a.path))
-                                down++
-                                up += 2
-                            }
-                        }
-                        is Act.Adopt -> base[a.path] = Base(local.getValue(a.path).size, remote.getValue(a.path).mtime, local.getValue(a.path).mtime)
-                        is Act.Forget -> base.remove(a.path)
-                    }
-                } catch (e: RemoteError) {
-                    listener.skipped(a.path, e.code) // z. B. Name, den Windows nicht kennt: diese Datei auslassen
-                    skipped++
-                }
-                if (++sinceSave >= 20) {
-                    saveBase()
-                    sinceSave = 0
+                    while (failure.get() == null) step(c, queue.poll() ?: break, remote, local)
+                } catch (e: Throwable) {
+                    failure.compareAndSet(null, e) // Netz weg o. Ä.: alle hören auf, der nächste Abgleich macht weiter
                 }
             }
-        } finally {
-            saveBase()
         }
-        return SyncResult(up, down, del, plan.held, skipped)
+        workers.forEach { it.join() }
+        extra.forEach { runCatching { it.close() } }
+        failure.get()?.let { throw it }
+    }
+
+    private fun step(c: AirClient, a: Act, remote: Map<String, Meta>, local: Map<String, Meta>) {
+        try {
+            when (a) {
+                is Act.Download -> if (download(c, a.path, a.path, remote.getValue(a.path)) != null) down.incrementAndGet()
+                is Act.Upload -> {
+                    upload(c, a.path, local.getValue(a.path))
+                    up.incrementAndGet()
+                }
+                is Act.DeleteLocal -> {
+                    store.trash(a.path)
+                    remember { base.remove(a.path) }
+                    listener.finished(a.path, Dir.DeleteHere)
+                    del.incrementAndGet()
+                }
+                is Act.DeleteRemote -> {
+                    c.delete(a.path)
+                    remember { base.remove(a.path) }
+                    listener.finished(a.path, Dir.DeletePc)
+                    del.incrementAndGet()
+                }
+                is Act.Conflict -> {
+                    val copy = conflictName(a.path)
+                    val got = download(c, a.path, copy, remote.getValue(a.path))
+                    if (got != null) {
+                        upload(c, copy, got)
+                        upload(c, a.path, local.getValue(a.path))
+                        down.incrementAndGet()
+                        up.addAndGet(2)
+                    }
+                }
+                is Act.Adopt -> remember { base[a.path] = Base(local.getValue(a.path).size, remote.getValue(a.path).mtime, local.getValue(a.path).mtime) }
+                is Act.Forget -> remember { base.remove(a.path) }
+            }
+        } catch (e: RemoteError) {
+            listener.skipped(a.path, e.code) // z. B. Name, den Windows nicht kennt: diese Datei auslassen
+            skipped.incrementAndGet()
+        }
+    }
+
+    /** Stand ändern (mehrere Verbindungen gleichzeitig) und ab und zu sichern, damit ein Abbruch wenig wiederholt. */
+    private fun remember(change: () -> Unit) = synchronized(base) {
+        change()
+        if (++sinceSave >= 20) {
+            saveBase()
+            sinceSave = 0
+        }
     }
 
     /** PC-Datei [remotePath] nach [localPath]; null, wenn sie sich seit der Liste geändert hat (kommt beim nächsten Mal). */
-    private fun download(remotePath: String, localPath: String, r: Meta): Meta? {
+    private fun download(client: AirClient, remotePath: String, localPath: String, r: Meta): Meta? {
         val key = sha256Hex("$remotePath|${r.size}|${r.mtime}".toByteArray()).take(24)
         var ok = false
-        client.get(remotePath, store.partLength(key)) { head, body ->
+        client.get(remotePath, store.partLength(localPath, key)) { head, body ->
             if (head != r) return@get // Datei am PC inzwischen anders: Rest verwerfen, nächster Abgleich holt die neue
-            store.appendPart(key).use { out ->
+            store.appendPart(localPath, key).use { out ->
                 val buf = ByteArray(256 * 1024)
-                var done = store.partLength(key)
+                var done = store.partLength(localPath, key)
                 while (true) {
-                    val n = body.read(buf)
-                    if (n < 0) break
+                    var n = 0 // Puffer ganz füllen: TLS liefert höchstens 16 KB je Lesen, so gibt es 16-mal weniger Schreib- und Fortschrittsaufrufe
+                    while (n < buf.size) {
+                        val r = body.read(buf, n, buf.size - n)
+                        if (r < 0) break
+                        n += r
+                    }
+                    if (n == 0) break
                     out.write(buf, 0, n)
                     done += n
                     listener.progress(localPath, Dir.Down, done, r.size)
@@ -180,18 +227,18 @@ class Syncer(private val client: AirClient, private val store: Store, private va
             ok = true
         }
         if (!ok) {
-            store.dropPart(key)
+            store.dropPart(localPath, key)
             return null
         }
-        val now = store.commitPart(key, localPath)
-        base[localPath] = Base(r.size, r.mtime, now.mtime)
+        val now = store.commitPart(localPath, key)
+        remember { base[localPath] = Base(r.size, r.mtime, now.mtime) }
         listener.finished(localPath, Dir.Down)
         return now
     }
 
-    private fun upload(path: String, l: Meta) {
+    private fun upload(client: AirClient, path: String, l: Meta) {
         val m = client.put(path, l, { offset -> store.read(path, offset) }) { done -> listener.progress(path, Dir.Up, done, l.size) }
-        base[path] = Base(l.size, m, l.mtime)
+        remember { base[path] = Base(l.size, m, l.mtime) }
         listener.finished(path, Dir.Up)
     }
 }

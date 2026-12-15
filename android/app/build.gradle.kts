@@ -15,8 +15,8 @@ android {
         applicationId = "dev.hiarni.gimbo.air"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     // Signatur wie in der Gimbo-Familie: Schlüssel nicht im Repo (lokal ~/.gradle/gradle.properties, bei GitHub als Secret).
@@ -84,7 +84,7 @@ tasks.withType<Test>().configureEach {
     file("src/test/snapshots").mkdirs()
     systemProperty("gimbo.docs", rootProject.layout.projectDirectory.dir("../docs").asFile.path)
     // Ende-zu-Ende gegen den PC (LiveTest): -Pgimbo.pc=<Adresse> -Pgimbo.pcdir=<Air-Ordner des PCs>
-    listOf("gimbo.pc", "gimbo.pcdir").forEach { k -> project.findProperty(k)?.let { systemProperty(k, it.toString()) } }
+    listOf("gimbo.pc", "gimbo.pcdir", "gimbo.bench", "gimbo.rtt", "gimbo.quick").forEach { k -> project.findProperty(k)?.let { systemProperty(k, it.toString()) } }
     jvmArgs("-Dfile.encoding=UTF-8")
     outputs.upToDateWhen { false }
     testLogging { events("failed", "skipped"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }

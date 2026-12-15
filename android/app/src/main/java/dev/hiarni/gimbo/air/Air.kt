@@ -180,7 +180,8 @@ object Air {
                 val baseFile = File(ctx.filesDir, "base.json")
                 val base = BaseFile.load(baseFile, fid)
                 _status.update { it.copy(phase = Phase.Syncing) }
-                val result = Syncer(c, store, base, Listener(ctx)) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete)
+                val more = { (connect(ctx, pc) ?: throw IOException("PC weg")).also { it.hello(pc.token) } }
+                val result = Syncer(c, store, base, Listener(ctx), more) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete)
                 lastRev = hello.optLong("rev", -1)
                 _status.update { Status(phase = Phase.Synced, held = result.held, lastSync = System.currentTimeMillis()) }
             }
@@ -196,17 +197,21 @@ object Air {
     @Volatile
     private var lastRev = -1L
 
-    /** Bei offener App: hat sich am PC etwas geändert? Hält die Verbindung offen und fragt alle paar Sekunden. */
+    /**
+     * Bei offener App: hat sich am PC etwas geändert? Neuere PCs halten die Anfrage offen, bis sich im Ordner etwas tut
+     * (Änderung kommt sofort), ältere werden alle drei Sekunden gefragt.
+     */
     fun watch(ctx: Context, alive: () -> Boolean) {
         val pc = pc(ctx) ?: return
         while (alive()) {
             runCatching {
                 connect(ctx, pc)?.use { c ->
-                    c.hello(pc.token)
+                    val canWait = c.hello(pc.token).optBoolean("wait")
                     while (alive()) {
-                        val rev = c.call(JSONObject().put("op", "rev")).getLong("rev")
+                        val rev = if (canWait) c.call(JSONObject().put("op", "wait").put("rev", lastRev)).getLong("rev")
+                        else c.call(JSONObject().put("op", "rev")).getLong("rev")
                         if (rev != lastRev && !running.get()) sync(ctx)
-                        Thread.sleep(3000)
+                        else if (!canWait || running.get()) Thread.sleep(if (canWait) 1000 else 3000) // läuft gerade ein Abgleich: nicht im Kreis fragen
                     }
                 }
             }
@@ -223,7 +228,8 @@ object Air {
         }
 
         override fun finished(path: String, dir: Dir) {
-            _status.update { it.copy(current = null, done = it.done + if (dir == Dir.Up || dir == Dir.Down) 1 else 0) }
+            val name = path.substringAfterLast('/') // mehrere laufen gleichzeitig: nur die eigene Anzeige räumen
+            _status.update { it.copy(current = it.current?.takeIf { c -> c.name != name }, done = it.done + if (dir == Dir.Up || dir == Dir.Down) 1 else 0) }
             _history.update { (listOf(HistoryItem(path.substringAfterLast('/'), dir, System.currentTimeMillis())) + it).take(100) }
         }
     }

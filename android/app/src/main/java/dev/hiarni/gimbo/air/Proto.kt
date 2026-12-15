@@ -84,6 +84,9 @@ private class PinTrust(private val pin: String?) : X509TrustManager {
 
 class RemoteError(val code: String) : IOException(code)
 
+/** Bis zu dieser Größe geht eine Datei ohne Rückfrage nach dem Stand einer halben Übertragung hoch. */
+const val QUICK_PUT = 1L shl 20
+
 class AirClient private constructor(private val sock: SSLSocket, val fingerprint: String) : Closeable {
     private val inp = BufferedInputStream(sock.inputStream, 64 * 1024)
     private val out = BufferedOutputStream(sock.outputStream, 64 * 1024)
@@ -118,7 +121,10 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
         return check(readLine())
     }
 
-    fun hello(token: String): JSONObject = call(JSONObject().put("op", "hello").put("token", token))
+    fun hello(token: String): JSONObject = call(JSONObject().put("op", "hello").put("token", token)).also { quickPut = it.optBoolean("now") }
+
+    /** PC nimmt kleine Dateien ohne vorherige Rückfrage an (spart je Datei einmal hin und zurück). */
+    private var quickPut = false
 
     fun list(): Map<String, Meta> {
         val files = call(JSONObject().put("op", "list")).getJSONArray("files")
@@ -141,8 +147,13 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
 
     /** Datei hochladen; gibt die Zeit zurück, die die Datei am PC jetzt hat. */
     fun put(path: String, meta: Meta, open: (Long) -> InputStream, progress: (Long) -> Unit = {}): Long {
-        val head = call(JSONObject().put("op", "put").put("p", path).put("s", meta.size).put("m", meta.mtime))
-        val have = head.getLong("o")
+        val req = JSONObject().put("op", "put").put("p", path).put("s", meta.size).put("m", meta.mtime)
+        val now = quickPut && meta.size < QUICK_PUT // klein: gleich alles senden, Fortsetzen lohnt nicht
+        val have = if (now) {
+            out.write(req.put("now", true).toString().toByteArray())
+            out.write('\n'.code)
+            0
+        } else call(req).getLong("o")
         open(have).use { src ->
             var left = meta.size - have
             val buf = ByteArray(256 * 1024)

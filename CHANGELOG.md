@@ -12,6 +12,23 @@
 
 </div>
 
+## 0.3.0
+
+- Bis zu 8 Dateien gleichzeitig: Viele kleine Dateien wie Fotos sind im WLAN um ein Vielfaches schneller abgeglichen (gemessen 5- bis 10-mal)
+- Weniger Wartezeit je Datei: Kleine Dateien gehen ohne vorherige Rückfrage zum PC, und halbe Übertragungen liegen am Handy direkt neben dem Ziel
+- Änderungen am PC kommen bei offener App sofort am Handy an, statt dass die App alle 3 Sekunden nachfragt
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Das Fortschritts-Fenster zählte höchstens 30 fertige Dateien und begann bei vielen kleinen Dateien immer wieder von vorn |
+
+</details>
+
 ## 0.2.0
 
 - Fortschritt beim Übertragen: am PC ein kleines Fenster über dem Infobereich, am Handy eine Karte in der App und im Hintergrund eine Benachrichtigung; verschwindet von selbst und lässt sich abschalten

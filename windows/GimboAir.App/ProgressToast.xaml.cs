@@ -11,7 +11,8 @@ public partial class ProgressToast : TrayPane
     private static ProgressToast? _win;
     private static Transfer? _last;
     private static DateTime? _busySince;
-    private static DateTime _batchStart, _idleSince = DateTime.MinValue;
+    private static DateTime _idleSince = DateTime.MinValue;
+    private static int _batchStart;
     private static bool _dismissed;
 
     public ProgressToast()
@@ -34,16 +35,18 @@ public partial class ProgressToast : TrayPane
         var run = Activity.Current();
         if (run != null)
         {
-            if (_busySince == null) _batchStart = DateTime.Now;
-            _busySince ??= now;
+            if (now - _idleSince > TimeSpan.FromSeconds(2)) // neuer Schwung; Lücken zwischen kleinen Dateien zählen nicht als Ende
+            {
+                _batchStart = Volatile.Read(ref Activity.Finished);
+                _busySince = now;
+            }
             _idleSince = now;
             _last = run;
         }
-        else _busySince = null;
         var idle = now - _idleSince;
-        if (run == null && idle > TimeSpan.FromSeconds(2)) _dismissed = false; // nächster Schwung zeigt sich wieder
-        var show = App.Settings.ShowProgress && !_dismissed && !IsOpen<Flyout>() && _last != null
-            && (_win != null ? idle < TimeSpan.FromSeconds(2) : _busySince is { } b && now - b > TimeSpan.FromSeconds(1));
+        if (idle > TimeSpan.FromSeconds(2)) _dismissed = false; // nächster Schwung zeigt sich wieder
+        var show = App.Settings.ShowProgress && !_dismissed && !IsOpen<Flyout>() && _last != null && idle < TimeSpan.FromSeconds(2)
+            && (_win != null || _busySince is { } b && now - b > TimeSpan.FromSeconds(1));
         if (!show)
         {
             _win?.CloseOnce();
@@ -55,14 +58,14 @@ public partial class ProgressToast : TrayPane
             _win = new ProgressToast();
             _win.Show();
         }
-        _win.Fill(run ?? _last!, run == null);
+        _win.Fill(run ?? _last!, run == null && idle > TimeSpan.FromMilliseconds(700)); // kurze Lücke zwischen Dateien ist noch nicht „fertig“
     }
 
     private void Fill(Transfer t, bool finished)
     {
         var (glyph, color, what) = Look(t.Dir);
         SetBubble(KindIcon, finished ? "" : glyph, finished ? Mint : color);
-        var n = Activity.DoneSince(_batchStart);
+        var n = Volatile.Read(ref Activity.Finished) - _batchStart;
         Head.Text = finished ? L.T("Gimbo Air · fertig", "Gimbo Air · done") : $"Gimbo Air · {what}";
         Info.Text = finished
             ? L.T($"{n} {(n == 1 ? "Datei" : "Dateien")} übertragen", $"{n} {(n == 1 ? "file" : "files")} transferred")

@@ -13,7 +13,7 @@ import java.io.OutputStream
  * [changed] meldet neue oder entfernte Dateien (am Handy: Medienscanner, damit die Galerie sie sieht).
  */
 class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : Store {
-    private val parts = File(root, ".gimbo-parts")
+    private val oldParts = File(root, ".gimbo-parts") // bis 0.2.0 lagen halbe Übertragungen alle hier: nur noch aufräumen
     val bin = File(root, ".gimbo-papierkorb")
 
     override fun list(): Map<String, Meta> = root.walkTopDown()
@@ -25,24 +25,30 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         if (offset > 0) channel.position(offset)
     }
 
-    override fun partLength(key: String) = File(parts, key).length()
+    /**
+     * Halbe Übertragung liegt neben dem Ziel (wie am PC): Fertigstellen ist ein Umbenennen im selben Ordner, und gleichzeitige
+     * Übertragungen streiten nicht um einen gemeinsamen Ordner (gemessen: der bremste vier Verbindungen auf die halbe Geschwindigkeit).
+     */
+    private fun part(path: String, key: String) = File(File(root, path).parentFile, ".gimbo-part-$key")
 
-    override fun appendPart(key: String): OutputStream {
-        parts.mkdirs()
-        return FileOutputStream(File(parts, key), true)
+    override fun partLength(path: String, key: String) = part(path, key).length()
+
+    override fun appendPart(path: String, key: String): OutputStream {
+        val p = part(path, key)
+        p.parentFile?.mkdirs()
+        return FileOutputStream(p, true)
     }
 
-    override fun commitPart(key: String, path: String): Meta {
+    override fun commitPart(path: String, key: String): Meta {
         val f = File(root, path)
         if (f.exists()) trash(path)
-        f.parentFile?.mkdirs()
-        if (!File(parts, key).renameTo(f)) throw IOException("Ablegen fehlgeschlagen: $path")
+        if (!part(path, key).renameTo(f)) throw IOException("Ablegen fehlgeschlagen: $path")
         changed(f)
         return Meta(f.length(), f.lastModified())
     }
 
-    override fun dropPart(key: String) {
-        File(parts, key).delete()
+    override fun dropPart(path: String, key: String) {
+        part(path, key).delete()
     }
 
     /** In den Papierkorb: Name mit Zeitstempel vorn, damit [purge] alte Einträge erkennt. */
@@ -71,7 +77,11 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     fun purge(days: Int = 30) {
         val old = System.currentTimeMillis() - days * 86_400_000L
         bin.listFiles()?.forEach { if ((it.name.substringBefore('-').toLongOrNull() ?: 0) < old) it.deleteRecursively() }
-        parts.listFiles()?.forEach { if (it.lastModified() < System.currentTimeMillis() - 7 * 86_400_000L) it.delete() }
+        val week = System.currentTimeMillis() - 7 * 86_400_000L
+        root.walkTopDown().onEnter { it == root || !it.name.startsWith(".gimbo") }
+            .filter { it.isFile && it.name.startsWith(".gimbo-part-") && it.lastModified() < week }.forEach { it.delete() }
+        oldParts.listFiles()?.forEach { if (it.lastModified() < week) it.delete() }
+        if (oldParts.list()?.isEmpty() == true) oldParts.delete()
     }
 
     /** Datei von außen (Teilen, „+“) in den Ordner [dir] übernehmen, ohne etwas zu überschreiben. */

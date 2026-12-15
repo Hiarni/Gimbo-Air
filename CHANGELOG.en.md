@@ -12,6 +12,23 @@
 
 </div>
 
+## 0.3.0
+
+- Up to 8 files at once: many small files such as photos sync many times faster over Wi-Fi (measured 5 to 10 times)
+- Less waiting per file: small files go to the PC without asking first, and half-done transfers on the phone sit right next to their target
+- Changes on the PC reach the phone right away while the app is open, instead of the app asking every 3 seconds
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | The progress window counted at most 30 finished files and kept starting over with many small files |
+
+</details>
+
 ## 0.2.0
 
 - Transfer progress: a small window above the tray on the PC, a card in the app on the phone and a notification in the background; it disappears by itself and can be turned off

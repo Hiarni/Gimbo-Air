@@ -55,11 +55,8 @@ public static class Activity
         lock (Items) return Items.FirstOrDefault(t => t.Running);
     }
 
-    /// <summary>Wie viele seit <paramref name="since"/> fertig wurden (für „3 fertig“ im Fortschritt).</summary>
-    public static int DoneSince(DateTime since)
-    {
-        lock (Items) return Items.Count(t => t.Ended && t.Dir != Direction.Deleted && t.Time >= since);
-    }
+    /// <summary>Fertig übertragene Dateien seit dem Start (für „3 fertig“ im Fortschritt; der Verlauf hält nur die letzten 30).</summary>
+    public static int Finished;
 
     /// <summary>„Verlauf leeren“: nur Fertiges, laufende Übertragungen bleiben sichtbar.</summary>
     public static void Clear()
