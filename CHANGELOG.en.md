@@ -12,6 +12,12 @@
 
 </div>
 
+## 0.4.8
+
+- New phone icon without a border: the Air gradient fills the whole icon, with just the arrows on top. Round, square and in the share menu it now looks right
+- Show files larger or smaller: with − and + next to the folder path or with two fingers, from 2 to 6 columns. The app remembers the size
+- “What's new” now shows only the current version, all earlier ones sit below, ready to unfold
+
 ## 0.4.7
 
 - The phone app installs over the previous version again: 0.4.6 still carried the internal version number of 0.4.5, so Android refused it. The number now comes from the version and can no longer be forgotten

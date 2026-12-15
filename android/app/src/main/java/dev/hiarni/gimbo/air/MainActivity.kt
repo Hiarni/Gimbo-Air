@@ -117,6 +117,7 @@ private fun AirApp(resumed: Int) {
     var pairClient by remember { mutableStateOf<AirClient?>(null) }
     var pairToken by remember { mutableStateOf("") }
     var progress by remember { mutableStateOf(Air.showProgress(ctx)) }
+    var columns by remember { mutableIntStateOf(Air.columns(ctx)) }
     var keepHistory by remember { mutableStateOf(Air.keepHistory(ctx)) }
     var bin by remember(resumed, status.lastSync, tab) { mutableStateOf(Air.store(ctx).binStats()) }
     var askClear by remember { mutableStateOf(false) }
@@ -305,6 +306,7 @@ private fun AirApp(resumed: Int) {
                                 onSyncAnyway = { thread { Air.sync(ctx.applicationContext, allowMassDelete = true) } },
                                 selected = selected, onSelect = { f -> selected = if (f in selected) selected - f else selected + f },
                                 top = { UpdateCard(Updater.state) { thread { Updater.install(ctx.applicationContext) } } },
+                                columns = columns, onColumns = { columns = it; Air.setColumns(ctx, it) },
                             )
                             if (selected.isEmpty()) Box(
                                 Modifier.align(Alignment.BottomEnd).padding(18.dp, 18.dp, 18.dp, if (progress && status.current != null) 94.dp else 18.dp)

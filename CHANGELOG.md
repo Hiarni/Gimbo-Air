@@ -12,6 +12,12 @@
 
 </div>
 
+## 0.4.8
+
+- Neues Handy-Icon ohne Rand: der Air-Verlauf füllt das ganze Icon, darauf nur die Pfeile. Rund, eckig und im Teilen-Menü sieht es jetzt stimmig aus
+- Dateien größer oder kleiner zeigen: mit − und + neben dem Ordnerpfad oder mit zwei Fingern, von 2 bis 6 Spalten. Die App merkt sich die Größe
+- „Was ist neu“ zeigt nur noch die aktuelle Version, alle früheren stehen aufklappbar darunter
+
 ## 0.4.7
 
 - Die Handy-App lässt sich wieder über die vorige Version installieren: 0.4.6 trug intern noch die Versionsnummer von 0.4.5, darum lehnte Android sie ab. Die Nummer ergibt sich jetzt aus der Version und kann nicht mehr vergessen werden

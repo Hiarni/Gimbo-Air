@@ -74,6 +74,11 @@ object Air {
         if (!on) Notify.cancel(ctx)
     }
 
+    /** Spalten im Datei-Raster (2 = groß bis 6 = klein), per +/− oder zwei Fingern. */
+    fun columns(ctx: Context) = prefs(ctx).getInt("columns", 3).coerceIn(MIN_COLUMNS, MAX_COLUMNS)
+
+    fun setColumns(ctx: Context, n: Int) = prefs(ctx).edit().putInt("columns", n).apply()
+
     /** Verlauf führen (Liste der Übertragungen). Aus: nichts wird mehr festgehalten, die alte Liste ist weg. */
     fun keepHistory(ctx: Context) = prefs(ctx).getBoolean("history", true)
 

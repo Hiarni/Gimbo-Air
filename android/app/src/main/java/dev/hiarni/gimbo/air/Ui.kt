@@ -8,6 +8,11 @@ import android.util.LruCache
 import android.util.Size
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -341,15 +346,32 @@ fun Explorer(
     root: File, dir: File, filter: Filter, refresh: Any, status: Status, pcName: String,
     onFilter: (Filter) -> Unit, onOpenDir: (File) -> Unit, onOpenFile: (File) -> Unit, onSyncAnyway: () -> Unit,
     selected: Set<File> = emptySet(), onSelect: (File) -> Unit = {}, top: @Composable () -> Unit = {},
+    columns: Int = 3, onColumns: (Int) -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     // Eine Ordnerebene lesen geht schnell genug für den Hauptthread (und der Screenshot-Test sieht sie so)
     val entries = remember(dir, filter, refresh) { entries(dir, filter) }
+    val cols by rememberUpdatedState(columns)
     LazyVerticalGrid(
-        GridCells.Fixed(3), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
+        GridCells.Fixed(columns), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
+        // Zwei Finger zoomen das Raster (auseinander = größer); ein Finger scrollt wie gewohnt
+        modifier = Modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                var zoom = 1f
+                do {
+                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                    if (e.changes.count { it.pressed } >= 2) {
+                        zoom *= e.calculateZoom()
+                        e.changes.forEach { it.consume() }
+                        val next = zoomColumns(cols, zoom)
+                        if (next != cols) { onColumns(next); zoom = 1f }
+                    }
+                } while (e.changes.any { it.pressed })
+            }
+        },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item(span = { GridItemSpan(3) }) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 top()
                 StatusCard(pcName, status, Modifier)
@@ -369,6 +391,7 @@ fun Explorer(
                 }
                 Row(Modifier.padding(4.dp, 14.dp, 0.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val parts = generateSequence(dir) { if (it == root) null else it.parentFile }.toList().reversed()
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     parts.forEachIndexed { i, p ->
                         if (i > 0) Icon(Ic.Chevron, null, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp))
                         Text(
@@ -378,6 +401,11 @@ fun Explorer(
                             modifier = Modifier.clickable { onOpenDir(p) }.padding(2.dp),
                         )
                     }
+                    }
+                    // Größe: − macht die Kacheln kleiner (mehr Spalten), + größer
+                    ZoomButton("−", t("Kleiner", "Smaller"), columns < MAX_COLUMNS) { onColumns(columns + 1) }
+                    Spacer(Modifier.width(6.dp))
+                    ZoomButton("+", t("Größer", "Larger"), columns > MIN_COLUMNS) { onColumns(columns - 1) }
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
                     items(Filter.entries) { f ->
@@ -400,7 +428,7 @@ fun Explorer(
             }
         }
         if (entries.isEmpty()) {
-            item(span = { GridItemSpan(3) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.fillMaxWidth().padding(24.dp, 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(t("Dein Air-Ordner", "Your Air folder"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = c.onBackground)
                     Spacer(Modifier.height(6.dp))
@@ -415,21 +443,22 @@ fun Explorer(
             val on = f in selected
             // Lang drücken wählt aus; während einer Auswahl wählt jedes Tippen dazu oder ab
             Box(
-                Modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).combinedClickable(
+                Modifier.aspectRatio(1f).clip(RoundedCornerShape(if (columns >= 5) 12.dp else 18.dp)).combinedClickable(
                     onClick = { if (selected.isNotEmpty()) onSelect(f) else if (f.isDirectory) onOpenDir(f) else onOpenFile(f) },
                     onLongClick = { onSelect(f) },
                 ),
             ) {
                 if (f.isDirectory) {
-                    Column(Modifier.fillMaxSize().background(Sky.copy(alpha = 0.10f)).padding(12.dp)) {
-                        Icon(Ic.Folder, null, tint = Sky, modifier = Modifier.size(34.dp))
+                    val small = columns >= 5
+                    Column(Modifier.fillMaxSize().background(Sky.copy(alpha = 0.10f)).padding(if (small) 7.dp else 12.dp)) {
+                        Icon(Ic.Folder, null, tint = Sky, modifier = Modifier.size(if (small) 20.dp else if (columns == 2) 44.dp else 34.dp))
                         Spacer(Modifier.weight(1f))
-                        Text(f.name, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
+                        Text(f.name, fontSize = if (small) 10.sp else 12.5.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
                     }
                 } else {
                     Thumb(f, Modifier.fillMaxSize())
                 }
-                if (on) Box(Modifier.fillMaxSize().background(Violet.copy(alpha = 0.16f)).border(3.dp, Violet, RoundedCornerShape(18.dp)))
+                if (on) Box(Modifier.fillMaxSize().background(Violet.copy(alpha = 0.16f)).border(3.dp, Violet, RoundedCornerShape(if (columns >= 5) 12.dp else 18.dp)))
                 if (selected.isNotEmpty()) {
                     Box(
                         Modifier.align(Alignment.TopEnd).padding(8.dp).size(22.dp).clip(CircleShape)
@@ -591,22 +620,19 @@ fun UpdateCard(state: UpdateState, onInstall: () -> Unit) {
 
 /** Eingebauter Changelog: alle Versionen zugeklappt, Tippen klappt auf (Muster aus Gimbo Wall). */
 @Composable
-fun ChangelogCard(entries: List<ChangelogEntry>, initiallyOpen: Set<String> = emptySet()) {
+fun ChangelogCard(entries: List<ChangelogEntry>, initiallyOpen: Set<String> = emptySet(), olderOpen: Boolean = false) {
     val c = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(initiallyOpen) }
-    var older by remember { mutableStateOf(false) }
+    var older by remember { mutableStateOf(olderOpen) }
     Card(Modifier.padding(horizontal = 16.dp)) {
         Column {
             Text(t("Was ist neu", "What's new"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
             Spacer(Modifier.height(4.dp))
-            entries.take(if (older) entries.size else CHANGELOG_SHOWN).forEachIndexed { i, e ->
-                if (i == 1) Text(
-                    t("Frühere Versionen", "Earlier versions"), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
-                    color = c.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
-                )
+            entries.take(if (older) entries.size else 1).forEachIndexed { i, e ->
                 val on = e.version in open
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = if (on) open - e.version else open + e.version }.padding(vertical = 8.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = if (on) open - e.version else open + e.version }
+                        .padding(start = if (i == 0) 0.dp else 18.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Ic.Chevron, null, tint = if (on) Violet else c.onSurfaceVariant, modifier = Modifier.size(18.dp).rotate(if (on) 90f else 0f))
@@ -617,7 +643,7 @@ fun ChangelogCard(entries: List<ChangelogEntry>, initiallyOpen: Set<String> = em
                         Text(e.points.firstOrNull() ?: e.fixes.firstOrNull() ?: "", fontSize = 12.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                if (on) Column(Modifier.padding(start = 26.dp, bottom = 8.dp)) {
+                if (on) Column(Modifier.padding(start = if (i == 0) 26.dp else 44.dp, bottom = 8.dp)) {
                     e.points.forEach { Text("✓  $it", fontSize = 12.5.sp, color = c.onSurface, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 2.dp)) }
                     if (e.fixes.isNotEmpty()) {
                         Text(
@@ -627,21 +653,21 @@ fun ChangelogCard(entries: List<ChangelogEntry>, initiallyOpen: Set<String> = em
                         e.fixes.forEach { Text("•  $it", fontSize = 12.sp, color = c.onSurfaceVariant, lineHeight = 16.sp, modifier = Modifier.padding(vertical = 1.dp)) }
                     }
                 }
+                // Unter der neuesten: alle früheren Versionen hinter einer Zeile, jede für sich aufklappbar
+                if (i == 0 && entries.size > 1) Row(
+                    Modifier.fillMaxWidth().padding(top = 2.dp).clip(RoundedCornerShape(12.dp)).clickable { older = !older }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Ic.Chevron, null, tint = if (older) Violet else c.onSurfaceVariant, modifier = Modifier.size(18.dp).rotate(if (older) 90f else 0f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(t("Frühere Versionen", "Earlier versions"), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                    Spacer(Modifier.width(8.dp))
+                    Text("${entries.size - 1}", fontSize = 12.sp, color = c.onSurfaceVariant)
+                }
             }
-            // Lange Liste: ältere Versionen erst auf Wunsch
-            val hidden = entries.size - CHANGELOG_SHOWN
-            if (hidden > 0) Text(
-                if (older) t("Weniger anzeigen", "Show less")
-                else if (hidden == 1) t("1 ältere Version anzeigen", "Show 1 older version") else t("$hidden ältere Versionen anzeigen", "Show $hidden older versions"),
-                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Violet,
-                modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).clickable { older = !older }.padding(vertical = 6.dp, horizontal = 4.dp),
-            )
         }
     }
 }
-
-/** So viele Versionen zeigt „Was ist neu“, bevor der Rest hinter „ältere Versionen“ liegt. */
-const val CHANGELOG_SHOWN = 5
 
 // ---------------------------------------------------------------- Verlauf
 
@@ -812,6 +838,27 @@ fun SettingsScreen(
             t("Leeren", "Empty"), onOk = { askEmpty = false; onEmptyBin() }, onCancel = { askEmpty = false },
         )
     }
+}
+
+/** Runder Knopf für die Rastergröße (− / +). */
+@Composable
+fun ZoomButton(sign: String, label: String, enabled: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Box(
+        Modifier.size(30.dp).clip(CircleShape).border(1.dp, c.outlineVariant, CircleShape)
+            .clickable(enabled = enabled, onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(sign, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (enabled) c.onSurface else c.onSurfaceVariant.copy(alpha = 0.4f)) }
+}
+
+const val MIN_COLUMNS = 2
+const val MAX_COLUMNS = 6
+
+/** Neue Spaltenzahl nach einer Zwei-Finger-Geste: ab 30 % auseinander eine Spalte weniger (größer), ab 23 % zusammen eine mehr. */
+fun zoomColumns(columns: Int, zoom: Float): Int = when {
+    zoom > 1.3f -> (columns - 1).coerceAtLeast(MIN_COLUMNS)
+    zoom < 0.77f -> (columns + 1).coerceAtMost(MAX_COLUMNS)
+    else -> columns
 }
 
 /** Schalter im Air-Verlauf (an) oder als Umriss (aus). */
