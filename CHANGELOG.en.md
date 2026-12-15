@@ -12,6 +12,10 @@
 
 </div>
 
+## 0.4.7
+
+- The phone app installs over the previous version again: 0.4.6 still carried the internal version number of 0.4.5, so Android refused it. The number now comes from the version and can no longer be forgotten
+
 ## 0.4.6
 
 - Share › Gimbo Air now also takes links and text: they land in the Air folder as a .txt file

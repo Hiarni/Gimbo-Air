@@ -12,6 +12,10 @@
 
 </div>
 
+## 0.4.7
+
+- Die Handy-App lässt sich wieder über die vorige Version installieren: 0.4.6 trug intern noch die Versionsnummer von 0.4.5, darum lehnte Android sie ab. Die Nummer ergibt sich jetzt aus der Version und kann nicht mehr vergessen werden
+
 ## 0.4.6
 
 - Teilen › Gimbo Air nimmt jetzt auch Links und Text an: sie landen als .txt-Datei im Air-Ordner

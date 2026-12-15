@@ -15,8 +15,9 @@ android {
         applicationId = "dev.hiarni.gimbo.air"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.4.6"
+        versionName = "0.4.7"
+        // Aus der Version berechnet (0.4.7 -> 407), damit sie nie wie bei 0.4.6 vergessen wird: Android installiert nur höhere Nummern
+        versionCode = versionName!!.split('.').map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
     }
 
     // Signatur wie in der Gimbo-Familie: Schlüssel nicht im Repo (lokal ~/.gradle/gradle.properties, bei GitHub als Secret).
