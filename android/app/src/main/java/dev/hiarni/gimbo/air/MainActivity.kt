@@ -323,7 +323,7 @@ private fun AirApp(resumed: Int) {
                             always = always, onAlways = { always = it; AlwaysService.setEnabled(ctx, it) },
                             xiaomi = AlwaysService.xiaomi, batteryOk = batteryOk,
                             onAutostart = { AlwaysService.openAutostart(ctx) }, onBattery = { AlwaysService.openBattery(ctx) },
-                            update = Updater.state,
+                            update = Updater.state, changelog = remember { Changelog.load(ctx) },
                             onUpdate = { thread { if (Updater.infoOf(Updater.state) != null) Updater.install(ctx.applicationContext) else Updater.check(ctx.applicationContext) } },
                         )
                     }

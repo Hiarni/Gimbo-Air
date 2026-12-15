@@ -32,6 +32,8 @@ public partial class SettingsWindow : Window
         SendToBox.IsChecked = App.Settings.SendTo;
         ShowDevices();
         ShowUpdate();
+        BuildChangelog();
+        MaxHeight = SystemParameters.WorkArea.Height - 40; // aufgeklappter Changelog: lieber blättern als über den Bildschirm hinaus
         App.UpdateChanged += OnUpdateChanged;
         Closed += (_, _) => App.UpdateChanged -= OnUpdateChanged;
         Activated += (_, _) => ShowDevices(); // neu gekoppelt, während das Fenster offen war
@@ -58,6 +60,73 @@ public partial class SettingsWindow : Window
         UpdateButton.IsEnabled = !App.Updating;
         NotesCard.Visibility = App.Update != null ? Visibility.Visible : Visibility.Collapsed;
         NotesText.Text = App.Update != null ? L.T($"Version {App.Update.VersionText} ist da. Die Neuerungen stehen im Changelog auf GitHub.", $"Version {App.Update.VersionText} is here. What's new is in the changelog on GitHub.") : "";
+    }
+
+    /// <summary>Alle Versionen zugeklappt; Klick (oder Leertaste) klappt auf. Version fett, erster Punkt gedämpft als Vorschau.</summary>
+    private void BuildChangelog()
+    {
+        ChangelogTitle.Text = L.T("Was ist neu", "What's new");
+        var entries = ChangelogNotes.Load();
+        const int shown = 5; // lange Liste: ältere Versionen erst auf Wunsch
+        var older = new StackPanel { Visibility = Visibility.Collapsed };
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var e = entries[i];
+            var panel = i < shown ? ChangelogPanel : older;
+            if (i == 1) panel.Children.Add(new TextBlock { Text = L.T("FRÜHERE VERSIONEN", "EARLIER VERSIONS"), Style = (Style)FindResource("Group"), Margin = new Thickness(6, 10, 0, 2) });
+
+            var body = new StackPanel { Margin = new Thickness(28, 0, 0, 8), Visibility = Visibility.Collapsed };
+            foreach (var p in e.Points) body.Children.Add(Line("✓  " + p, 12.5, false));
+            if (e.Fixes.Length > 0)
+            {
+                var head = Line(e.Fixes.Length == 1 ? L.T("1 Fehlerbehebung", "1 bug fix") : L.T($"{e.Fixes.Length} Fehlerbehebungen", $"{e.Fixes.Length} bug fixes"), 12, true);
+                head.FontWeight = FontWeights.SemiBold;
+                head.Margin = new Thickness(0, 8, 0, 2);
+                body.Children.Add(head);
+                foreach (var f in e.Fixes) body.Children.Add(Line("•  " + f, 12, true));
+            }
+
+            var chevron = new TextBlock { Text = "\uE76C", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 11, Width = 22, VerticalAlignment = VerticalAlignment.Center };
+            var preview = new TextBlock { Text = e.Points.FirstOrDefault() ?? e.Fixes.FirstOrDefault() ?? "", Style = (Style)FindResource("Sub"), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            var header = new DockPanel();
+            header.Children.Add(chevron);
+            header.Children.Add(new TextBlock { Text = e.Version, FontWeight = FontWeights.Bold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+            header.Children.Add(preview);
+            var toggle = new Button { Content = header, Style = (Style)FindResource("Link"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(0, 4, 0, 4) };
+            toggle.SetResourceReference(ForegroundProperty, "TextFillColorPrimaryBrush");
+            System.Windows.Automation.AutomationProperties.SetName(toggle, e.Version);
+            toggle.Click += (_, _) =>
+            {
+                var open = body.Visibility != Visibility.Visible;
+                body.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                preview.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+                chevron.Text = open ? "\uE70D" : "\uE76C";
+            };
+            panel.Children.Add(toggle);
+            panel.Children.Add(body);
+        }
+        var hidden = entries.Count - shown;
+        if (hidden > 0)
+        {
+            string More() => hidden == 1 ? L.T("1 ältere Version anzeigen", "Show 1 older version") : L.T($"{hidden} ältere Versionen anzeigen", $"Show {hidden} older versions");
+            var more = new Button { Content = More(), Style = (Style)FindResource("Link"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 4, 0, 0), FontWeight = FontWeights.SemiBold };
+            more.Click += (_, _) =>
+            {
+                var open = older.Visibility != Visibility.Visible;
+                older.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                more.Content = open ? L.T("Weniger anzeigen", "Show less") : More();
+            };
+            ChangelogPanel.Children.Add(older);
+            ChangelogPanel.Children.Add(more);
+        }
+        if (entries.Count == 0) ChangelogTitle.Visibility = Visibility.Collapsed;
+    }
+
+    private TextBlock Line(string text, double size, bool muted)
+    {
+        var t = new TextBlock { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) };
+        t.SetResourceReference(TextBlock.ForegroundProperty, muted ? "TextFillColorSecondaryBrush" : "TextFillColorPrimaryBrush");
+        return t;
     }
 
     private async void OnUpdate(object sender, RoutedEventArgs e)

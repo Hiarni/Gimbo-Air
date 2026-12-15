@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -586,6 +587,60 @@ fun UpdateCard(state: UpdateState, onInstall: () -> Unit) {
     }
 }
 
+/** Eingebauter Changelog: alle Versionen zugeklappt, Tippen klappt auf (Muster aus Gimbo Wall). */
+@Composable
+fun ChangelogCard(entries: List<ChangelogEntry>, initiallyOpen: Set<String> = emptySet()) {
+    val c = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(initiallyOpen) }
+    var older by remember { mutableStateOf(false) }
+    Card(Modifier.padding(horizontal = 16.dp)) {
+        Column {
+            Text(t("Was ist neu", "What's new"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+            Spacer(Modifier.height(4.dp))
+            entries.take(if (older) entries.size else CHANGELOG_SHOWN).forEachIndexed { i, e ->
+                if (i == 1) Text(
+                    t("Frühere Versionen", "Earlier versions"), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
+                    color = c.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                )
+                val on = e.version in open
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = if (on) open - e.version else open + e.version }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Ic.Chevron, null, tint = if (on) Violet else c.onSurfaceVariant, modifier = Modifier.size(18.dp).rotate(if (on) 90f else 0f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(e.version, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
+                    if (!on) {
+                        Spacer(Modifier.width(10.dp))
+                        Text(e.points.firstOrNull() ?: e.fixes.firstOrNull() ?: "", fontSize = 12.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (on) Column(Modifier.padding(start = 26.dp, bottom = 8.dp)) {
+                    e.points.forEach { Text("✓  $it", fontSize = 12.5.sp, color = c.onSurface, lineHeight = 17.sp, modifier = Modifier.padding(vertical = 2.dp)) }
+                    if (e.fixes.isNotEmpty()) {
+                        Text(
+                            if (e.fixes.size == 1) t("1 Fehlerbehebung", "1 bug fix") else t("${e.fixes.size} Fehlerbehebungen", "${e.fixes.size} bug fixes"),
+                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+                        )
+                        e.fixes.forEach { Text("•  $it", fontSize = 12.sp, color = c.onSurfaceVariant, lineHeight = 16.sp, modifier = Modifier.padding(vertical = 1.dp)) }
+                    }
+                }
+            }
+            // Lange Liste: ältere Versionen erst auf Wunsch
+            val hidden = entries.size - CHANGELOG_SHOWN
+            if (hidden > 0) Text(
+                if (older) t("Weniger anzeigen", "Show less")
+                else if (hidden == 1) t("1 ältere Version anzeigen", "Show 1 older version") else t("$hidden ältere Versionen anzeigen", "Show $hidden older versions"),
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Violet,
+                modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).clickable { older = !older }.padding(vertical = 6.dp, horizontal = 4.dp),
+            )
+        }
+    }
+}
+
+/** So viele Versionen zeigt „Was ist neu“, bevor der Rest hinter „ältere Versionen“ liegt. */
+const val CHANGELOG_SHOWN = 5
+
 // ---------------------------------------------------------------- Verlauf
 
 @Composable
@@ -632,6 +687,7 @@ fun SettingsScreen(
     bin: Pair<Int, Long>, onEmptyBin: () -> Unit, progress: Boolean, onProgress: (Boolean) -> Unit,
     always: Boolean = true, onAlways: (Boolean) -> Unit = {}, xiaomi: Boolean = false, batteryOk: Boolean = true,
     onAutostart: () -> Unit = {}, onBattery: () -> Unit = {}, update: UpdateState = UpdateState.Idle, onUpdate: () -> Unit = {},
+    changelog: List<ChangelogEntry> = emptyList(),
 ) {
     val c = MaterialTheme.colorScheme
     var askEmpty by remember { mutableStateOf(false) }
@@ -717,6 +773,7 @@ fun SettingsScreen(
                 }
             }
         }
+        if (changelog.isNotEmpty()) ChangelogCard(changelog)
         Text("Gimbo Air $version", fontSize = 12.sp, color = c.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(16.dp), textAlign = TextAlign.Center)
     }
     if (askEmpty) {

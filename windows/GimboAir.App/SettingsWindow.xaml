@@ -5,6 +5,7 @@
         Width="560" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen">
 
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="24,12,24,24">
         <TextBlock x:Name="Heading" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,8" />
         <Rectangle Height="3" Width="44" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" Margin="0,0,0,18" Fill="{StaticResource AirGradient}" />
@@ -72,6 +73,8 @@
                 <Border x:Name="NotesCard" Style="{StaticResource Card}" Margin="38,10,0,0" Visibility="Collapsed">
                     <TextBlock x:Name="NotesText" TextWrapping="Wrap" FontSize="12" />
                 </Border>
+                <TextBlock x:Name="ChangelogTitle" Style="{StaticResource Title}" Margin="38,14,0,4" />
+                <StackPanel x:Name="ChangelogPanel" Margin="32,0,0,0" />
             </StackPanel>
         </Border>
         <Border Style="{StaticResource Row}">
@@ -97,4 +100,5 @@
             </DockPanel>
         </Border>
     </StackPanel>
+    </ScrollViewer>
 </Window>

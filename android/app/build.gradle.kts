@@ -15,8 +15,8 @@ android {
         applicationId = "dev.hiarni.gimbo.air"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.4.1"
+        versionCode = 6
+        versionName = "0.4.2"
     }
 
     // Signatur wie in der Gimbo-Familie: Schlüssel nicht im Repo (lokal ~/.gradle/gradle.properties, bei GitHub als Secret).
@@ -57,7 +57,16 @@ android {
         compose = true
         buildConfig = true
     }
+    // Changelog in die App, damit jede Version offline lesbar bleibt (auf GitHub bleibt nur das neueste Release)
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/changelog"))
 }
+
+val changelog = tasks.register<Copy>("changelog") {
+    from(rootDir.resolve("../CHANGELOG.md")) { rename { "changelog.de.md" } }
+    from(rootDir.resolve("../CHANGELOG.en.md")) { rename { "changelog.en.md" } }
+    into(layout.buildDirectory.dir("generated/changelog"))
+}
+tasks.named("preBuild") { dependsOn(changelog) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")

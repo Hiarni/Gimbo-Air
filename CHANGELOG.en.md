@@ -12,6 +12,10 @@
 
 </div>
 
+## 0.4.2
+
+- Every change is built into the app: the phone (settings) and the PC (program update) list every version under “What's new” to expand (the newest five, older ones on request), offline too and after updating
+
 ## 0.4.1
 
 - “Always connected” saves battery: without Wi-Fi the phone doesn't even look for the PC, when the PC is off it asks less and less often, and on the home Wi-Fi it only wakes up about every 4 minutes instead of every 20 seconds, while changes still arrive right away

@@ -12,6 +12,10 @@
 
 </div>
 
+## 0.4.2
+
+- Alle Änderungen sind in der App eingebaut: Handy (Einstellungen) und PC (Programm-Update) zeigen unter „Was ist neu“ jede Version zum Aufklappen (die neuesten fünf, ältere auf Knopfdruck), auch offline und nach dem Update
+
 ## 0.4.1
 
 - „Immer verbunden“ schont den Akku: Ohne WLAN sucht das Handy gar nicht erst nach dem PC, ist der PC aus, fragt es immer seltener, und im Heim-WLAN wacht es nur noch etwa alle 4 Minuten statt alle 20 Sekunden auf, Änderungen kommen trotzdem sofort an

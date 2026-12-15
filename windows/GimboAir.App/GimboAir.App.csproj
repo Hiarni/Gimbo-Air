@@ -11,8 +11,8 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>GimboAir</AssemblyName>
     <RootNamespace>GimboAir.App</RootNamespace>
-    <Version>0.4.1</Version>
-    <InformationalVersion>0.4.1</InformationalVersion>
+    <Version>0.4.2</Version>
+    <InformationalVersion>0.4.2</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Gimbo Air</Product>
     <AssemblyTitle>Gimbo Air</AssemblyTitle>
@@ -34,6 +34,12 @@
     <Resource Include="Assets\GimboAir.ico" />
     <Resource Include="Assets\icon-32.png" />
     <Resource Include="Assets\icon-256.png" />
+  </ItemGroup>
+
+  <!-- Changelog eingebaut, damit jede Version offline lesbar bleibt (auf GitHub bleibt nur das neueste Release); WithCulture: sonst landet .en. in einer Satelliten-DLL -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="Changelog.de.md" />
+    <EmbeddedResource Include="..\..\CHANGELOG.en.md" LogicalName="Changelog.en.md" WithCulture="false" />
   </ItemGroup>
 
 </Project>
