@@ -12,6 +12,24 @@
 
 </div>
 
+## 0.4.6
+
+- Share › Gimbo Air now also takes links and text: they land in the Air folder as a .txt file
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-4.svg" alt="4 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Sharing-EC4899?style=flat-square" alt="Sharing"></picture> | Files from WhatsApp, the gallery, the browser and other apps arrive again. Gimbo Air closed too early, before it was allowed to read them |
+| <picture><img src="https://img.shields.io/badge/Sharing-EC4899?style=flat-square" alt="Sharing"></picture> | Apps that hand over shared files only the newer way are recognised |
+| <picture><img src="https://img.shields.io/badge/Sharing-EC4899?style=flat-square" alt="Sharing"></picture> | Shared files without a name or extension get the right extension instead of arriving as “Datei” |
+| <picture><img src="https://img.shields.io/badge/Sharing-EC4899?style=flat-square" alt="Sharing"></picture> | If a file fails, Gimbo Air says so instead of silently doing nothing |
+
+</details>
+
 ## 0.4.5
 
 - History can be turned off: a “Keep history” switch on the phone and the PC, off clears the list of transfers right away

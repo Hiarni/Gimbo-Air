@@ -12,6 +12,24 @@
 
 </div>
 
+## 0.4.6
+
+- Teilen › Gimbo Air nimmt jetzt auch Links und Text an: sie landen als .txt-Datei im Air-Ordner
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-4.svg" alt="4 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Teilen-EC4899?style=flat-square" alt="Teilen"></picture> | Dateien aus WhatsApp, Galerie, Browser und anderen Apps kommen wieder an. Gimbo Air schloss sich zu früh, bevor es sie lesen durfte |
+| <picture><img src="https://img.shields.io/badge/Teilen-EC4899?style=flat-square" alt="Teilen"></picture> | Apps, die geteilte Dateien nur auf dem neueren Weg mitgeben, werden erkannt |
+| <picture><img src="https://img.shields.io/badge/Teilen-EC4899?style=flat-square" alt="Teilen"></picture> | Geteilte Dateien ohne Namen oder Endung bekommen die passende Endung, statt als „Datei“ anzukommen |
+| <picture><img src="https://img.shields.io/badge/Teilen-EC4899?style=flat-square" alt="Teilen"></picture> | Klappt eine Datei nicht, sagt Gimbo Air es, statt still nichts zu tun |
+
+</details>
+
 ## 0.4.5
 
 - Verlauf abschaltbar: Schalter „Verlauf führen“ am Handy und am PC, aus löscht die Liste der Übertragungen gleich mit

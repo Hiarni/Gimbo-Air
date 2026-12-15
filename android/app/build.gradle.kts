@@ -16,7 +16,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 9
-        versionName = "0.4.5"
+        versionName = "0.4.6"
     }
 
     // Signatur wie in der Gimbo-Familie: Schlüssel nicht im Repo (lokal ~/.gradle/gradle.properties, bei GitHub als Secret).

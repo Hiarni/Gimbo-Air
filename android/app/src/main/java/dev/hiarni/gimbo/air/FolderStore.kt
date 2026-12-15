@@ -166,3 +166,18 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         val RESERVED = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
     }
 }
+
+/** Name für eine geteilte Datei: fehlt die Endung, kommt sie vom Dateityp ([ext]). */
+fun withExtension(name: String?, ext: String?): String {
+    val n = name?.trim().orEmpty().ifEmpty { "Datei" }
+    return if ('.' in n.drop(1) || ext.isNullOrBlank()) n else "$n.$ext"
+}
+
+/** Name für geteilten Text (Link, Notiz): Betreff, sonst erste Zeile, sonst Datum; immer .txt. */
+fun textFileName(subject: String?, text: String, now: Long): String {
+    val base = (subject?.takeIf { it.isNotBlank() } ?: text.lineSequence().firstOrNull { it.isNotBlank() })
+        ?.replace(Regex("^https?://"), "")?.replace(Regex("[\\\\/:*?\"<>|\\s]+"), " ")?.trim()?.take(60)?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?: "Text " + java.text.SimpleDateFormat("yyyy-MM-dd HHmm", java.util.Locale.ROOT).format(java.util.Date(now))
+    return "$base.txt"
+}

@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.IntentCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -398,10 +399,15 @@ private fun share(ctx: android.content.Context, items: Set<File>) {
     ctx.startActivity(Intent.createChooser(send.setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
 }
 
-private fun displayName(ctx: android.content.Context, u: Uri): String =
-    ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur ->
-        if (cur.moveToFirst()) cur.getString(0) else null
-    } ?: u.lastPathSegment?.substringAfterLast('/') ?: "Datei"
+/** Name einer fremden Datei; manche Apps liefern keinen oder einen ohne Endung, dann hilft der Dateityp. */
+private fun displayName(ctx: android.content.Context, u: Uri): String {
+    val name = runCatching {
+        ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur ->
+            if (cur.moveToFirst()) cur.getString(0) else null
+        }
+    }.getOrNull() ?: u.lastPathSegment?.substringAfterLast('/')
+    return withExtension(name, runCatching { MimeTypeMap.getSingleton().getExtensionFromMimeType(ctx.contentResolver.getType(u)) }.getOrNull())
+}
 
 private fun open(ctx: android.content.Context, f: File) {
     val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
@@ -411,35 +417,42 @@ private fun open(ctx: android.content.Context, f: File) {
     }.onFailure { Toast.makeText(ctx, t("Keine App zum Öffnen", "No app to open this"), Toast.LENGTH_SHORT).show() }
 }
 
-/** „Teilen › Gimbo Air“ aus jeder App: Dateien in den Air-Ordner legen und abgleichen. Ohne eigene Oberfläche. */
+/** „Teilen › Gimbo Air“ aus jeder App: Dateien (oder geteilten Text) in den Air-Ordner legen und abgleichen. Ohne eigene Oberfläche. */
 class ShareActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val uris = when (intent?.action) {
-            Intent.ACTION_SEND -> listOfNotNull(intent.streamUri())
-            Intent.ACTION_SEND_MULTIPLE -> intent.streamUris()
-            else -> emptyList()
-        }
         val app = applicationContext
-        if (uris.isEmpty() || !Air.hasStorage(app)) {
-            Toast.makeText(app, t("Erst Gimbo Air öffnen und einrichten", "Open and set up Gimbo Air first"), Toast.LENGTH_LONG).show()
+        val i = intent ?: Intent()
+        val uris = sharedUris(i)
+        val text = i.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { uris.isEmpty() && it.isNotBlank() }
+        if (!Air.hasStorage(app) || (uris.isEmpty() && text == null)) {
+            val msg = if (!Air.hasStorage(app)) t("Erst Gimbo Air öffnen und einrichten", "Open and set up Gimbo Air first") else t("Nichts zum Übernehmen dabei", "Nothing to take over")
+            Toast.makeText(app, msg, Toast.LENGTH_LONG).show()
             finish()
             return
         }
         Toast.makeText(app, t("Geht an den PC …", "Sending to PC …"), Toast.LENGTH_SHORT).show()
+        // Erst nach dem Kopieren schließen: das Leserecht für fremde content://-Adressen endet mit finish()
         thread {
             val store = Air.store(app)
-            uris.forEach { u -> runCatching { contentResolver.openInputStream(u)?.let { store.import(store.root, displayName(app, u), it) } } }
+            var failed = uris.count { u -> runCatching { store.import(store.root, displayName(app, u), contentResolver.openInputStream(u)!!) }.isFailure }
+            if (text != null && runCatching { store.import(store.root, textFileName(i.getStringExtra(Intent.EXTRA_SUBJECT), text, System.currentTimeMillis()), text.byteInputStream()) }.isFailure) failed++
             Air.syncSoon(app)
+            runOnUiThread {
+                if (failed > 0) Toast.makeText(app, t("$failed konnte nicht übernommen werden", "$failed could not be taken over"), Toast.LENGTH_LONG).show()
+                finish()
+            }
         }
-        finish()
     }
 
-    @Suppress("DEPRECATION")
-    private fun Intent.streamUri(): Uri? =
-        if (Build.VERSION.SDK_INT >= 33) getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else getParcelableExtra(Intent.EXTRA_STREAM)
-
-    @Suppress("DEPRECATION")
-    private fun Intent.streamUris(): List<Uri> =
-        (if (Build.VERSION.SDK_INT >= 33) getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java) else getParcelableArrayListExtra(Intent.EXTRA_STREAM)) ?: emptyList()
+    /** Geteilte Adressen: EXTRA_STREAM (einzeln oder Liste) und ClipData, das manche Apps nur befüllen. */
+    private fun sharedUris(i: Intent): List<Uri> {
+        val extra = when (i.action) {
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> emptyList()
+        }
+        val clip = i.clipData?.let { c -> (0 until c.itemCount).mapNotNull { c.getItemAt(it).uri } }.orEmpty()
+        return (extra + clip).distinct()
+    }
 }

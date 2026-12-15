@@ -54,4 +54,16 @@ class FolderStoreTest {
 
         assertEquals("Neu (2)", store.newFolder(root, "Neu").let { store.newFolder(root, "Neu") }.name)
     }
+
+    @Test fun geteilteNamen() {
+        assertEquals("Foto.jpg", withExtension("Foto.jpg", "png"))
+        assertEquals("IMG-2041.jpg", withExtension("IMG-2041", "jpg"))
+        assertEquals("Datei.pdf", withExtension(null, "pdf"))
+        assertEquals(".hidden.txt", withExtension(".hidden", "txt"))
+        assertEquals("Notiz", withExtension("Notiz", null))
+        assertEquals("Einkauf.txt", textFileName("Einkauf", "Milch", 0))
+        assertEquals("example.com watch v=1.txt", textFileName(null, "https://example.com/watch?v=1", 0))
+        assertTrue(textFileName(" ", "  ", 0).matches(Regex("Text \\d{4}-\\d{2}-\\d{2} \\d{4}\\.txt")))
+        assertEquals(64, textFileName("x".repeat(200), "", 0).length)
+    }
 }
