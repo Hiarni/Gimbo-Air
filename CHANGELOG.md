@@ -12,6 +12,10 @@
 
 </div>
 
+## 0.4.3
+
+- Info-Karte ganz unten in den Einstellungen von Handy und PC, wie in der Gimbo-Familie: Version, kurze Beschreibung und ein Knopf zur Projektseite auf GitHub
+
 ## 0.4.2
 
 - Alle Änderungen sind in der App eingebaut: Handy (Einstellungen) und PC (Programm-Update) zeigen unter „Was ist neu“ jede Version zum Aufklappen (die neuesten fünf, ältere auf Knopfdruck), auch offline und nach dem Update

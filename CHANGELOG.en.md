@@ -12,6 +12,10 @@
 
 </div>
 
+## 0.4.3
+
+- Info card at the bottom of the phone and PC settings, like the rest of the Gimbo family: version, short description and a button to the project page on GitHub
+
 ## 0.4.2
 
 - Every change is built into the app: the phone (settings) and the PC (program update) list every version under “What's new” to expand (the newest five, older ones on request), offline too and after updating

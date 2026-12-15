@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
@@ -135,6 +136,7 @@ object Ic {
     val Download = icon("M5,20h14v-2H5v2zM19,9h-4V3H9v6H5l7,7 7,-7z")
     val Power = icon("M13,3h-2v10h2V3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z")
     val Battery = icon("M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4zM11,20v-5.5H9L13,7v5.5h2L11,20z")
+    val Code = icon("M9.4,16.6L4.8,12l4.6,-4.6L8,6l-6,6 6,6 1.4,-1.4zM14.6,16.6l4.6,-4.6 -4.6,-4.6L16,6l6,6 -6,6 -1.4,-1.4z")
     val Check = icon("M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z")
     val Music = icon("M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z")
     val Archive = icon("M20.54,5.23l-1.39,-1.68C18.88,3.21 18.47,3 18,3H6c-0.47,0 -0.88,0.21 -1.16,0.55L3.46,5.23C3.17,5.57 3,6.02 3,6.5V19c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V6.5c0,-0.48 -0.17,-0.93 -0.46,-1.27zM12,17.5L6.5,12H10v-2h4v2h3.5L12,17.5zM5.12,5l0.81,-1h12l0.94,1H5.12z")
@@ -774,7 +776,28 @@ fun SettingsScreen(
             }
         }
         if (changelog.isNotEmpty()) ChangelogCard(changelog)
-        Text("Gimbo Air $version", fontSize = 12.sp, color = c.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(16.dp), textAlign = TextAlign.Center)
+        // Info-Karte wie in der Gimbo-Familie (Audioman): Icon, Version, ein Satz, GitHub
+        val uri = LocalUriHandler.current
+        Card(Modifier.padding(16.dp, 8.dp, 16.dp, 0.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Orb(Ic.Swap, 44.dp, halo = false)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Gimbo Air $version", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                    Text(t("Dateien zwischen PC und Handy im eigenen WLAN", "Files between PC and phone over your own Wi-Fi"), fontSize = 12.sp, color = c.onSurfaceVariant)
+                }
+                Spacer(Modifier.width(10.dp))
+                Row(
+                    Modifier.clip(RoundedCornerShape(99.dp)).border(1.dp, c.outlineVariant, RoundedCornerShape(99.dp))
+                        .clickable { runCatching { uri.openUri("https://github.com/Hiarni/Gimbo-Air") } }.padding(12.dp, 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Ic.Code, null, tint = c.onSurface, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("GitHub", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                }
+            }
+        }
     }
     if (askEmpty) {
         Confirm(

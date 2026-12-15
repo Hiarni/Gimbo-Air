@@ -11,8 +11,8 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>GimboAir</AssemblyName>
     <RootNamespace>GimboAir.App</RootNamespace>
-    <Version>0.4.2</Version>
-    <InformationalVersion>0.4.2</InformationalVersion>
+    <Version>0.4.3</Version>
+    <InformationalVersion>0.4.3</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Gimbo Air</Product>
     <AssemblyTitle>Gimbo Air</AssemblyTitle>

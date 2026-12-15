@@ -30,6 +30,16 @@ public partial class SettingsWindow : Window
         SendToTitle.Text = L.T("Senden an › Gimbo Air", "Send to › Gimbo Air");
         SendToSub.Text = L.T("Rechtsklick auf Dateien oder Ordner kopiert sie in den Air-Ordner", "Right-click files or folders to copy them into the Air folder");
         SendToBox.IsChecked = App.Settings.SendTo;
+        AboutText.Text = L.T("Dateien zwischen PC und Handy im eigenen WLAN", "Files between PC and phone over your own Wi-Fi");
+        GitHubButton.Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Children =
+            {
+                new TextBlock { Text = "\uE943", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), Margin = new Thickness(0, 1, 8, 0), VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = "GitHub" },
+            },
+        };
         ShowDevices();
         ShowUpdate();
         BuildChangelog();
@@ -45,7 +55,7 @@ public partial class SettingsWindow : Window
     private void ShowUpdate()
     {
         var current = Environment.ProcessPath is { } exe ? AppUpdate.ExeVersion(exe) : null;
-        VersionText.Text = "Gimbo Air " + (current?.ToString(3) ?? "");
+        VersionText.Text = AboutVersion.Text = "Gimbo Air " + (current?.ToString(3) ?? "");
         var (badge, color) = App.Updating ? (L.T("Wird installiert …", "Installing …"), "#7B6CFF")
             : App.Update is { } r ? (L.T($"v{r.VersionText} verfügbar", $"v{r.VersionText} available"), "#4F8CFF")
             : App.UpdateError != null ? (L.T("Prüfung fehlgeschlagen", "Check failed"), "#F08A8A")
@@ -128,6 +138,9 @@ public partial class SettingsWindow : Window
         t.SetResourceReference(TextBlock.ForegroundProperty, muted ? "TextFillColorSecondaryBrush" : "TextFillColorPrimaryBrush");
         return t;
     }
+
+    private void OnGitHub(object sender, RoutedEventArgs e) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Hiarni/Gimbo-Air") { UseShellExecute = true });
 
     private async void OnUpdate(object sender, RoutedEventArgs e)
     {

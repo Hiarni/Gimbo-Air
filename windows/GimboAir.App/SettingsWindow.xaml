@@ -99,6 +99,18 @@
                 </StackPanel>
             </DockPanel>
         </Border>
+
+        <!-- Info-Karte wie in der Gimbo-Familie (Audioman): Icon, Version, ein Satz, GitHub -->
+        <Border Style="{StaticResource Row}" Margin="0,18,0,0">
+            <DockPanel>
+                <Image Source="Assets/icon-256.png" Width="52" Height="52" Margin="0,0,16,0" VerticalAlignment="Top" />
+                <StackPanel>
+                    <TextBlock x:Name="AboutVersion" FontSize="17" FontWeight="SemiBold" />
+                    <TextBlock x:Name="AboutText" Style="{StaticResource Sub}" Margin="0,2,0,8" />
+                    <Button x:Name="GitHubButton" HorizontalAlignment="Left" Click="OnGitHub" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
     </StackPanel>
     </ScrollViewer>
 </Window>
