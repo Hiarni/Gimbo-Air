@@ -44,6 +44,17 @@
 
         <Border Style="{StaticResource Row}">
             <DockPanel>
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE81C;" />
+                <CheckBox x:Name="HistoryBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnHistory" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="HistoryTitle" Style="{StaticResource Title}" />
+                    <TextBlock x:Name="HistorySub" Style="{StaticResource Sub}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Row}">
+            <DockPanel>
                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE7E8;" />
                 <CheckBox x:Name="AutostartBox" DockPanel.Dock="Right" Style="{StaticResource Switch}"
                           Checked="OnAutostart" Unchecked="OnAutostart" />

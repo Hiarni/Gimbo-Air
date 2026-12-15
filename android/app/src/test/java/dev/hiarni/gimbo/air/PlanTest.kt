@@ -33,6 +33,15 @@ class PlanTest {
         assertEquals(30, plan(emptyMap(), local, base, allowMassDelete = true).acts.size)
     }
 
+    @Test fun eigeneLoeschungenGehenDurchVomPcNicht() {
+        val base = (1..30).associate { "d$it" to b }
+        val all = (1..30).associate { "d$it" to m }
+        val own = plan(all, emptyMap(), base, ownDeletes = true) // in der App 30 gelöscht: gewollt
+        assertEquals(0, own.held)
+        assertEquals(30, own.acts.count { it is Act.DeleteRemote })
+        assertEquals(30, plan(emptyMap(), all, base, ownDeletes = true).held) // gleichzeitig am PC 30 weg: trotzdem nachfragen
+    }
+
     @Test fun konfliktName() {
         assertEquals("Urlaub/Foto (PC).jpg", conflictName("Urlaub/Foto.jpg"))
         assertEquals("a.b/Notiz (PC)", conflictName("a.b/Notiz"))

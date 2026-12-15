@@ -45,6 +45,11 @@ public static class Activity
         return t;
     }
 
+    public static void Remove(Transfer t)
+    {
+        lock (Items) Items.Remove(t);
+    }
+
     public static Transfer[] Recent(int n)
     {
         lock (Items) return Items.Take(n).ToArray();

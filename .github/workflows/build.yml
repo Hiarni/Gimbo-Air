@@ -73,6 +73,9 @@ jobs:
         shell: pwsh
         run: |
           Rename-Item 'publish\GimboAir.exe' 'Gimbo Air.exe'
+          # Schutz gegen Pfad-Tricks (../ usw.) in der fertigen EXE prüfen
+          $check = Start-Process 'publish\Gimbo Air.exe' -ArgumentList '--selfcheck' -Wait -PassThru
+          if ($check.ExitCode -ne 0) { throw "Selbsttest SafePath fehlgeschlagen (Ende-Code $($check.ExitCode))" }
           Copy-Item 'LICENSE' 'publish\LICENSE.txt'
           Compress-Archive -Path 'publish\Gimbo Air.exe', 'publish\LICENSE.txt' -DestinationPath 'Gimbo-Air.zip' -CompressionLevel Optimal
           Get-Item 'publish\Gimbo Air.exe', 'Gimbo-Air.zip' | Format-Table Name, Length

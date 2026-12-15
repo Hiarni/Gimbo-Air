@@ -12,6 +12,27 @@
 
 </div>
 
+## 0.4.5
+
+- History can be turned off: a “Keep history” switch on the phone and the PC, off clears the list of transfers right away
+- On the PC all versions now open in their own scrollable window (“Show all versions …”), the settings only show the newest
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-6.svg" alt="6 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | A file that can't be saved (e.g. open in Excel on the PC or with a very long name) is just skipped and retried later; before, it stopped the whole sync |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Two phones with the same name (e.g. the same model) both stay paired instead of unpairing each other |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | On USB drives and network drives, deleted files now go to .gimbo-papierkorb (30 days) instead of Windows deleting them for good without a recycle bin |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Deleting or moving in the app no longer skips the question when very many files are missing on the PC at the same time |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | “Always connected”: new files created during a sync (e.g. a photo during a long download) go to the PC right after it instead of up to 15 minutes later |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | If the Air folder on the PC is on a USB drive (exFAT/FAT32), a file from the phone no longer comes back a second time |
+
+</details>
+
 ## 0.4.4
 
 - Updates right at the tray icon: right-click › Check for updates (with a short Windows notification) or Install update; an update found also shows in the window at the icon and in the tooltip

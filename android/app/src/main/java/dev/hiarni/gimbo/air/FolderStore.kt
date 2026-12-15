@@ -13,7 +13,6 @@ import java.io.OutputStream
  * [changed] meldet neue oder entfernte Dateien (am Handy: Medienscanner, damit die Galerie sie sieht).
  */
 class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : Store {
-    private val oldParts = File(root, ".gimbo-parts") // bis 0.2.0 lagen halbe Übertragungen alle hier: nur noch aufräumen
     val bin = File(root, ".gimbo-papierkorb")
 
     override fun list(): Map<String, Meta> = root.walkTopDown()
@@ -80,8 +79,6 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         val week = System.currentTimeMillis() - 7 * 86_400_000L
         root.walkTopDown().onEnter { it == root || !it.name.startsWith(".gimbo") }
             .filter { it.isFile && it.name.startsWith(".gimbo-part-") && it.lastModified() < week }.forEach { it.delete() }
-        oldParts.listFiles()?.forEach { if (it.lastModified() < week) it.delete() }
-        if (oldParts.list()?.isEmpty() == true) oldParts.delete()
     }
 
     /** Datei von außen (Teilen, „+“) in den Ordner [dir] übernehmen, ohne etwas zu überschreiben. */

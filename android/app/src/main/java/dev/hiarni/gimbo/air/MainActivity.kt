@@ -116,6 +116,7 @@ private fun AirApp(resumed: Int) {
     var pairClient by remember { mutableStateOf<AirClient?>(null) }
     var pairToken by remember { mutableStateOf("") }
     var progress by remember { mutableStateOf(Air.showProgress(ctx)) }
+    var keepHistory by remember { mutableStateOf(Air.keepHistory(ctx)) }
     var bin by remember(resumed, status.lastSync, tab) { mutableStateOf(Air.store(ctx).binStats()) }
     var askClear by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
@@ -133,7 +134,7 @@ private fun AirApp(resumed: Int) {
                 edits++
                 r.exceptionOrNull()?.let { Toast.makeText(ctx, t("Ging nicht: ", "Didn't work: ") + it.message, Toast.LENGTH_LONG).show() }
             }
-            Air.sync(app, allowMassDelete = deletes) // selbst gelöscht: auch viele Dateien auf einmal sind gewollt
+            Air.sync(app, ownDeletes = deletes) // selbst gelöscht: viele auf einmal am PC sind gewollt, viele vom PC nicht
         }
     }
 
@@ -312,7 +313,7 @@ private fun AirApp(resumed: Int) {
                             ) { Icon(Ic.Plus, t("Hinzufügen", "Add"), tint = Color.White, modifier = Modifier.size(28.dp)) }
                         }
 
-                        Tab.History -> HistoryScreen(pc.name, status, history)
+                        Tab.History -> HistoryScreen(pc.name, status, history, keepHistory)
                         Tab.Settings -> SettingsScreen(
                             root, pc.name, onFolder = { picking = Pick(PickFor.AirFolder, root.takeIf { it.exists() } ?: Environment.getExternalStorageDirectory()) },
                             onSync = { thread { Air.sync(ctx.applicationContext) } },
@@ -320,6 +321,7 @@ private fun AirApp(resumed: Int) {
                             version = BuildConfig.VERSION_NAME,
                             bin = bin, onEmptyBin = { thread { Air.store(ctx.applicationContext).emptyBin() }; bin = 0 to 0L },
                             progress = progress, onProgress = { progress = it; Air.setShowProgress(ctx, it) },
+                            history = keepHistory, onHistory = { on -> keepHistory = on; thread { Air.setKeepHistory(ctx.applicationContext, on) } },
                             always = always, onAlways = { always = it; AlwaysService.setEnabled(ctx, it) },
                             xiaomi = AlwaysService.xiaomi, batteryOk = batteryOk,
                             onAutostart = { AlwaysService.openAutostart(ctx) }, onBattery = { AlwaysService.openBattery(ctx) },

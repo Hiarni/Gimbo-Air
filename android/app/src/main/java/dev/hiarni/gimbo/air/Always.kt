@@ -36,7 +36,12 @@ class AlwaysService : Service() {
     private var watchers: List<FileObserver> = emptyList()
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val syncLater = Runnable { if (!Air.busy) thread { Air.sync(applicationContext) } }
+    // Läuft gerade ein Abgleich, danach noch einmal: sonst bliebe z. B. ein Foto während eines langen Downloads bis zum 15-Minuten-Job liegen
+    private val syncLater = object : Runnable {
+        override fun run() {
+            if (Air.busy) main.postDelayed(this, 2000) else thread { Air.sync(applicationContext) }
+        }
+    }
 
     override fun onBind(intent: Intent?) = null
 
@@ -76,7 +81,7 @@ class AlwaysService : Service() {
             @Suppress("DEPRECATION") // der neuere Konstruktor (File) kommt erst mit Android 10
             object : FileObserver(dir.path, CLOSE_WRITE or MOVED_TO or MOVED_FROM or DELETE or CREATE) {
                 override fun onEvent(event: Int, path: String?) {
-                    if (path == null || path.startsWith(".gimbo") || Air.busy) return // eigene Schreibvorgänge beim Abgleich zählen nicht
+                    if (path == null || path.startsWith(".gimbo")) return // halbe Übertragungen und Papierkorb zählen nicht
                     if (event and CREATE != 0 && File(dir, path).isDirectory) main.post { observe() }
                     main.removeCallbacks(syncLater)
                     main.postDelayed(syncLater, 2000)

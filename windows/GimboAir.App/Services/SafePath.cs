@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace GimboAir.App.Services;
 
 /// <summary>Pfade vom Handy (mit /) sicher auf den Air-Ordner abbilden: nie darüber hinaus, nie auf eigene Hilfsdateien.</summary>
@@ -38,21 +36,17 @@ public static class SafePath
 
     public static string Relative(string root, string full) => Path.GetRelativePath(root, full).Replace(Path.DirectorySeparatorChar, '/');
 
-    [Conditional("DEBUG")]
+    /// <summary>Wirft, wenn der Schutz nicht hält. Läuft bei jedem Debug-Start und im Bau bei GitHub („Gimbo Air.exe --selfcheck“).</summary>
     public static void SelfCheck()
     {
         const string r = @"C:\Air";
-        Debug.Assert(Resolve(r, "a/b.jpg") == @"C:\Air\a\b.jpg");
-        Debug.Assert(Resolve(r, "../x") == null);
-        Debug.Assert(Resolve(r, "a/../../x") == null);
-        Debug.Assert(Resolve(r, "/x") == null);
-        Debug.Assert(Resolve(r, @"a\..\..\x") == null);
-        Debug.Assert(Resolve(r, "C:/x") == null);
-        Debug.Assert(Resolve(r, "a/.gimbo-part-x") == null);
-        Debug.Assert(Resolve(r, "con./x") == null);
-        Debug.Assert(Resolve(r, "") == null);
-        Debug.Assert(Resolve(r, "a/con.txt") == null);
-        Debug.Assert(Resolve(r, "aux") == null);
-        Debug.Assert(Resolve(r, "console.txt") == @"C:\Air\console.txt");
+        (string? Rel, string? Expected)[] cases =
+        [
+            ("a/b.jpg", @"C:\Air\a\b.jpg"), ("console.txt", @"C:\Air\console.txt"),
+            ("../x", null), ("a/../../x", null), ("/x", null), (@"a\..\..\x", null), ("C:/x", null), ("a/.gimbo-part-x", null),
+            ("con./x", null), ("", null), (null, null), ("a/con.txt", null), ("aux", null), ("a/b.", null), ("a /b", null), ("a/b ", null),
+        ];
+        foreach (var (rel, expected) in cases)
+            if (Resolve(r, rel) != expected) throw new InvalidOperationException($"SafePath: „{rel}“ ergibt „{Resolve(r, rel)}“ statt „{expected}“");
     }
 }

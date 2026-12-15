@@ -45,7 +45,8 @@ data class Plan(val acts: List<Act>, val held: Int)
  * Drei-Wege-Vergleich PC / Handy / letzter gemeinsamer Stand. Geändert heißt: anders als im gemerkten Stand.
  * Nur eine Seite geändert → übernehmen; beide → Änderung schlägt Löschung, sonst beide Fassungen behalten.
  */
-fun plan(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, Base>, allowMassDelete: Boolean = false): Plan {
+/** [ownDeletes] = gerade selbst in der App gelöscht oder verschoben: viele Löschungen am PC sind gewollt, viele vom PC aber trotzdem nur nach Rückfrage. */
+fun plan(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, Base>, allowMassDelete: Boolean = false, ownDeletes: Boolean = false): Plan {
     val acts = ArrayList<Act>()
     for (p in (remote.keys + local.keys + base.keys).toSortedSet()) {
         val r = remote[p]
@@ -64,11 +65,12 @@ fun plan(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, 
             else -> acts += Act.Conflict(p)
         }
     }
-    val deletes = acts.count { it is Act.DeleteLocal || it is Act.DeleteRemote }
-    if (!allowMassDelete && base.size >= 20 && deletes * 2 > base.size) {
-        return Plan(acts.filterNot { it is Act.DeleteLocal || it is Act.DeleteRemote }, deletes)
-    }
-    return Plan(acts, 0)
+    val held = when {
+        allowMassDelete || base.size < 20 -> emptyList()
+        ownDeletes -> acts.filter { it is Act.DeleteLocal }
+        else -> acts.filter { it is Act.DeleteLocal || it is Act.DeleteRemote }
+    }.takeIf { it.size * 2 > base.size }.orEmpty()
+    return Plan(acts - held.toSet(), held.size)
 }
 
 /** „Urlaub/Foto.jpg“ → „Urlaub/Foto (PC).jpg“ für die PC-Fassung bei einem Konflikt. */
@@ -120,10 +122,10 @@ class Syncer(
     private val del = AtomicInteger()
     private val skipped = AtomicInteger()
 
-    fun run(allowMassDelete: Boolean = false): SyncResult {
+    fun run(allowMassDelete: Boolean = false, ownDeletes: Boolean = false): SyncResult {
         val remote = client.list()
         val local = store.list()
-        val plan = plan(remote, local, base, allowMassDelete)
+        val plan = plan(remote, local, base, allowMassDelete, ownDeletes)
         val (moves, rest) = plan.acts.partition { it is Act.Download || it is Act.Upload }
         listener.planned(moves.size + rest.count { it is Act.Conflict })
         try {
@@ -163,7 +165,7 @@ class Syncer(
                     up.incrementAndGet()
                 }
                 is Act.DeleteLocal -> {
-                    store.trash(a.path)
+                    local(a.path) { store.trash(a.path) }
                     remember { base.remove(a.path) }
                     listener.finished(a.path, Dir.DeleteHere)
                     del.incrementAndGet()
@@ -191,6 +193,15 @@ class Syncer(
             listener.skipped(a.path, e.code) // z. B. Name, den Windows nicht kennt: diese Datei auslassen
             skipped.incrementAndGet()
         }
+    }
+
+    /** Ablegen am Handy klappt nicht (z. B. Name für Android zu lang): nur diese Datei auslassen, nicht den ganzen Abgleich. */
+    private fun <T> local(path: String, block: () -> T): T = try {
+        block()
+    } catch (e: RemoteError) {
+        throw e
+    } catch (e: java.io.IOException) {
+        throw RemoteError("local: ${e.message ?: path}")
     }
 
     /** Stand ändern (mehrere Verbindungen gleichzeitig) und ab und zu sichern, damit ein Abbruch wenig wiederholt. */
@@ -230,7 +241,7 @@ class Syncer(
             store.dropPart(localPath, key)
             return null
         }
-        val now = store.commitPart(localPath, key)
+        val now = local(localPath) { store.commitPart(localPath, key) }
         remember { base[localPath] = Base(r.size, r.mtime, now.mtime) }
         listener.finished(localPath, Dir.Down)
         return now

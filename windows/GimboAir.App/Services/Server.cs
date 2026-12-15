@@ -11,7 +11,7 @@ namespace GimboAir.App.Services;
 
 /// <summary>
 /// Der PC wartet, das Handy fragt: verschlüsselte Verbindung (TLS mit eigenem Zertifikat), je Anfrage eine Zeile JSON,
-/// danach bei Bedarf die Bytes einer Datei. Befehle: pair, hello, rev, list, get, put, del, unpair.
+/// danach bei Bedarf die Bytes einer Datei. Befehle: pair, hello, rev, wait, list, get, put, del, unpair.
 /// Ohne „hello“ mit gültigem Schlüssel gibt es außer „pair“ nichts.
 /// </summary>
 public sealed class Server : IDisposable
@@ -51,7 +51,7 @@ public sealed class Server : IDisposable
 
     private static string Root => App.Settings.Folder;
 
-    /// <summary>Jede Änderung im Ordner erhöht die Revision; das Handy fragt sie bei offener App alle paar Sekunden ab.</summary>
+    /// <summary>Jede Änderung im Ordner erhöht die Revision; eine wartende Anfrage des Handys („wait“) erfährt das sofort.</summary>
     public void Watch()
     {
         _watcher?.Dispose();
@@ -218,7 +218,6 @@ public sealed class Server : IDisposable
         {
             lock (Settings.Lock)
             {
-                App.Settings.Devices.RemoveAll(d => d.Name == name); // dasselbe Handy neu gekoppelt: alten Schlüssel ersetzen
                 App.Settings.Devices.Add(new Device { Name = name, TokenHash = Settings.Hash(token), Paired = DateTime.Now });
             }
             App.Settings.Save();
@@ -289,23 +288,44 @@ public sealed class Server : IDisposable
         var part = Path.Combine(dir, $"{SafePath.Own}-part-{size}-{m}-{Path.GetFileName(full)}");
         // Möglichst wenige Dateisystem-Aufrufe je Datei (jeder kostet, mit Virenscanner erst recht): bei vielen kleinen Dateien zählt das
         var big = size >= 1 << 20;
-        DateTime stamp;
-        await using (var fs = new FileStream(part, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1 << 16))
+        FileStream fs;
+        try
+        {
+            fs = new FileStream(part, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1 << 16);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) // z. B. Name zu lang: nur diese Datei auslassen
+        {
+            if (now) await Skip(input, size);
+            await Reply(s, new { ok = false, error = "busy" });
+            return;
+        }
+        Transfer t;
+        await using (fs)
         {
             var have = now ? 0 : Math.Min(fs.Length, size);
             if (!now) await Reply(s, new { ok = true, o = have });
             if (big) File.SetAttributes(part, FileAttributes.Hidden); // dauert länger: im Explorer unsichtbar, bis sie fertig ist
             fs.SetLength(have);
             fs.Position = have;
-            await Copy(input, fs, size - have, Activity.Add(Path.GetFileName(full), Direction.FromPhone, size, have));
+            await Copy(input, fs, size - have, t = Activity.Add(Path.GetFileName(full), Direction.FromPhone, size, have));
             await fs.FlushAsync();
-            stamp = m > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime : DateTime.UtcNow;
-            File.SetLastWriteTimeUtc(fs.SafeFileHandle, stamp);
+            File.SetLastWriteTimeUtc(fs.SafeFileHandle, m > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime : DateTime.UtcNow);
         }
-        if (big) File.SetAttributes(part, FileAttributes.Normal);
-        if (File.Exists(full) && !Recycle.File(full)) File.Delete(full); // alte Fassung in den Papierkorb
-        File.Move(part, full, true);
-        await Reply(s, new { ok = true, m = new DateTimeOffset(stamp).ToUnixTimeMilliseconds() });
+        try
+        {
+            if (big) File.SetAttributes(part, FileAttributes.Normal);
+            if (File.Exists(full) && !Recycle.File(Root, full)) throw new IOException(); // alte Fassung nie endgültig löschen: lieber später noch einmal
+            File.Move(part, full, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) // z. B. in Excel offen: später noch einmal, der Rest läuft weiter
+        {
+            Activity.Remove(t); // nicht angekommen: nicht als fertig im Verlauf und im Fortschritt zählen
+            Interlocked.Decrement(ref Activity.Finished);
+            await Reply(s, new { ok = false, error = "busy" });
+            return;
+        }
+        // Zeit, wie sie wirklich gespeichert ist (exFAT/FAT runden): sonst sähe das Handy die Datei beim nächsten Mal als geändert
+        await Reply(s, new { ok = true, m = new DateTimeOffset(File.GetLastWriteTimeUtc(full)).ToUnixTimeMilliseconds() });
     }
 
     private static async Task Del(Stream s, JsonObject req)
@@ -314,7 +334,7 @@ public sealed class Server : IDisposable
         if (full != null && File.Exists(full))
         {
             Activity.Add(Path.GetFileName(full), Direction.Deleted, 0);
-            if (!Recycle.File(full))
+            if (!Recycle.File(Root, full))
             {
                 await Reply(s, new { ok = false, error = "busy" });
                 return;

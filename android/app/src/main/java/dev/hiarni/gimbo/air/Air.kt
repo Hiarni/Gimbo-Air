@@ -74,6 +74,14 @@ object Air {
         if (!on) Notify.cancel(ctx)
     }
 
+    /** Verlauf führen (Liste der Übertragungen). Aus: nichts wird mehr festgehalten, die alte Liste ist weg. */
+    fun keepHistory(ctx: Context) = prefs(ctx).getBoolean("history", true)
+
+    fun setKeepHistory(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean("history", on).apply()
+        if (!on) clearHistory(ctx)
+    }
+
     /** Ist die App gerade sichtbar? Dann zeigt sie den Fortschritt selbst, ohne Benachrichtigung. */
     @Volatile
     var visible = false
@@ -142,7 +150,6 @@ object Air {
 
     // ---------------------------------------------------------------- Abgleich
 
-    /** Erst die zuletzt bekannte Adresse, sonst im WLAN suchen (nur der PC mit dem gemerkten Fingerabdruck). */
     /** Im WLAN (oder am Kabel)? Nur dort kann der PC sein; unterwegs gar nicht erst suchen, das hält den Mobilfunk in Ruhe. */
     fun onLan(ctx: Context): Boolean {
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
@@ -155,6 +162,7 @@ object Air {
     /** Neues Netz: wartende Beobachter sofort weiterprobieren lassen. */
     fun kick() = synchronized(kick) { kick.notifyAll() }
 
+    /** Erst die zuletzt bekannte Adresse, sonst im WLAN suchen (nur der PC mit dem gemerkten Fingerabdruck). */
     fun connect(ctx: Context, pc: Pc): AirClient? {
         if (!onLan(ctx)) return null
         if (pc.host.isNotEmpty()) runCatching { return AirClient.connect(pc.host, pc.port, pc.fingerprint) }
@@ -167,7 +175,7 @@ object Air {
     fun syncSoon(ctx: Context) = Background.now(ctx)
 
     /** Ein Abgleich, blockierend (Job oder Thread der App). Läuft schon einer, passiert nichts. */
-    fun sync(ctx: Context, allowMassDelete: Boolean = false) {
+    fun sync(ctx: Context, allowMassDelete: Boolean = false, ownDeletes: Boolean = false) {
         if (!running.compareAndSet(false, true)) return
         try {
             loadHistory(ctx)
@@ -201,7 +209,7 @@ object Air {
                 val base = BaseFile.load(baseFile, fid)
                 _status.update { it.copy(phase = Phase.Syncing) }
                 val more = { (connect(ctx, pc) ?: throw IOException("PC weg")).also { it.hello(pc.token) } }
-                val result = Syncer(c, store, base, Listener(ctx), more) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete)
+                val result = Syncer(c, store, base, Listener(ctx), more) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete, ownDeletes)
                 lastRev = hello.optLong("rev", -1)
                 _status.update { Status(phase = Phase.Synced, held = result.held, lastSync = System.currentTimeMillis()) }
             }
@@ -218,11 +226,7 @@ object Air {
     private var lastRev = -1L
 
     /**
-     * Bei offener App: hat sich am PC etwas geändert? Neuere PCs halten die Anfrage offen, bis sich im Ordner etwas tut
-     * (Änderung kommt sofort), ältere werden alle drei Sekunden gefragt.
-     */
-    /**
-     * Änderungen am PC beobachten: eine offene Anfrage, die der PC beantwortet, sobald sich etwas tut (spätestens nach 4 min).
+     * Änderungen am PC beobachten: eine offene Anfrage, die der PC beantwortet, sobald sich etwas tut (spätestens nach 4 min; PCs vor 0.3 werden alle 3 s gefragt).
      * Ist der PC nicht erreichbar, werden die Pausen länger (bis [retry] × 4); ohne WLAN wartet die Schleife auf [kick].
      */
     fun watch(ctx: Context, retry: Long = 5000, alive: () -> Boolean) {
@@ -263,7 +267,7 @@ object Air {
         override fun finished(path: String, dir: Dir) {
             val name = path.substringAfterLast('/') // mehrere laufen gleichzeitig: nur die eigene Anzeige räumen
             _status.update { it.copy(current = it.current?.takeIf { c -> c.name != name }, done = it.done + if (dir == Dir.Up || dir == Dir.Down) 1 else 0) }
-            _history.update { (listOf(HistoryItem(path.substringAfterLast('/'), dir, System.currentTimeMillis())) + it).take(100) }
+            if (keepHistory(ctx)) _history.update { (listOf(HistoryItem(path.substringAfterLast('/'), dir, System.currentTimeMillis())) + it).take(100) }
         }
     }
 

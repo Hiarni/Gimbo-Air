@@ -34,6 +34,9 @@ public sealed class Settings
     /// <summary>Kleines Fenster mit dem Fortschritt beim Übertragen.</summary>
     public bool ShowProgress { get; set; } = true;
 
+    /// <summary>Liste der letzten Übertragungen im Fenster am Symbol.</summary>
+    public bool KeepHistory { get; set; } = true;
+
     /// <summary>Neue Versionen von GitHub selbst einspielen (nur wenn gerade nichts übertragen wird).</summary>
     public bool AutoUpdate { get; set; } = true;
 

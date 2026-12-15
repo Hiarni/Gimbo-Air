@@ -646,14 +646,16 @@ const val CHANGELOG_SHOWN = 5
 // ---------------------------------------------------------------- Verlauf
 
 @Composable
-fun HistoryScreen(pcName: String, status: Status, items: List<HistoryItem>) {
+fun HistoryScreen(pcName: String, status: Status, items: List<HistoryItem>, keep: Boolean = true) {
     val c = MaterialTheme.colorScheme
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { StatusCard(pcName, status) }
         if (items.isEmpty()) {
             item {
                 Text(
-                    t("Noch nichts übertragen.", "Nothing transferred yet."), color = c.onSurfaceVariant, fontSize = 14.sp,
+                    if (keep) t("Noch nichts übertragen.", "Nothing transferred yet.")
+                    else t("Verlauf ist aus. Einschalten unter Einstellungen › Verlauf führen.", "History is off. Turn it on in Settings › Keep history."),
+                    color = c.onSurfaceVariant, fontSize = 14.sp,
                     modifier = Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center,
                 )
             }
@@ -689,7 +691,7 @@ fun SettingsScreen(
     bin: Pair<Int, Long>, onEmptyBin: () -> Unit, progress: Boolean, onProgress: (Boolean) -> Unit,
     always: Boolean = true, onAlways: (Boolean) -> Unit = {}, xiaomi: Boolean = false, batteryOk: Boolean = true,
     onAutostart: () -> Unit = {}, onBattery: () -> Unit = {}, update: UpdateState = UpdateState.Idle, onUpdate: () -> Unit = {},
-    changelog: List<ChangelogEntry> = emptyList(),
+    changelog: List<ChangelogEntry> = emptyList(), history: Boolean = true, onHistory: (Boolean) -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     var askEmpty by remember { mutableStateOf(false) }
@@ -726,6 +728,9 @@ fun SettingsScreen(
         )
         row(Ic.Progress, t("Fortschritt anzeigen", "Show progress"), t("Karte in der App, im Hintergrund als Benachrichtigung", "Card in the app, notification in the background"), null, {}) {
             AirSwitch(progress, onProgress)
+        }
+        row(Ic.Swap, t("Verlauf führen", "Keep history"), t("Liste der Übertragungen; aus löscht sie gleich", "List of transfers; off clears it right away"), null, {}) {
+            AirSwitch(history, onHistory)
         }
         group(t("Im Hintergrund", "In the background"))
         row(Ic.Swap, t("Immer verbunden", "Always connected"), t("Änderungen gehen sofort hin und her, auch bei geschlossener App", "Changes go back and forth right away, even with the app closed"), null, {}) {

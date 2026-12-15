@@ -50,7 +50,24 @@ public partial class App : Application
         // README-Bilder in beiden Sprachen (vor dem ersten L.T)
         if (e.Args.Contains("--en")) System.Globalization.CultureInfo.CurrentUICulture = new("en-US");
 #endif
+        if (e.Args.FirstOrDefault() == "--selfcheck") // Bau bei GitHub: Pfad-Schutz der fertigen EXE prüfen (Ende-Code 0 = gut)
+        {
+            try
+            {
+                SafePath.SelfCheck();
+                Recycle.SelfCheck();
+                Shutdown(0);
+            }
+            catch (Exception x)
+            {
+                Console.Error.WriteLine(x.Message);
+                Shutdown(1);
+            }
+            return;
+        }
+#if DEBUG
         SafePath.SelfCheck();
+#endif
         if (e.Args.FirstOrDefault() == "--send") // Explorer › Senden an › Gimbo Air: kopieren und gleich wieder beenden
         {
             Recycle.CopyInto(e.Args.Skip(1), Settings.Load().Folder);

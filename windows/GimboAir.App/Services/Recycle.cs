@@ -2,7 +2,10 @@ using System.Runtime.InteropServices;
 
 namespace GimboAir.App.Services;
 
-/// <summary>In den Windows-Papierkorb statt endgültig löschen (still, ohne Rückfrage und ohne Fehlerfenster).</summary>
+/// <summary>
+/// In den Windows-Papierkorb statt endgültig löschen (still, ohne Rückfrage und ohne Fehlerfenster). USB-Sticks und Netzlaufwerke
+/// haben keinen: dort wie am Handy in .gimbo-papierkorb im Air-Ordner, 30 Tage lang.
+/// </summary>
 public static class Recycle
 {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -40,8 +43,11 @@ public static class Recycle
         SHFileOperation(ref op);
     }
 
-    public static bool File(string path)
+    public const string OwnBin = ".gimbo-papierkorb";
+
+    public static bool File(string root, string path)
     {
+        if (!HasRecycleBin(path)) return ToOwnBin(root, path);
         var op = new SHFILEOPSTRUCT
         {
             wFunc = FO_DELETE,
@@ -49,6 +55,58 @@ public static class Recycle
             fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI,
         };
         return SHFileOperation(ref op) == 0 && !System.IO.File.Exists(path);
+    }
+
+    /// <summary>Windows löscht ohne Papierkorb sonst still endgültig (Rückfrage ist abgeschaltet).</summary>
+    private static bool HasRecycleBin(string path)
+    {
+        try
+        {
+            var drive = Path.GetPathRoot(Path.GetFullPath(path));
+            return drive is { Length: > 0 } && !drive.StartsWith(@"\\") && new DriveInfo(drive).DriveType == DriveType.Fixed;
+        }
+        catch (Exception e) when (e is ArgumentException or IOException)
+        {
+            return false;
+        }
+    }
+
+    private static bool ToOwnBin(string root, string path)
+    {
+        try
+        {
+            var bin = Path.Combine(root, OwnBin);
+            Directory.CreateDirectory(bin);
+            var old = DateTime.UtcNow.AddDays(-30).Ticks;
+            foreach (var f in Directory.EnumerateFiles(bin)) // Name beginnt mit dem Zeitpunkt: Alte gleich mit wegräumen
+                if (long.TryParse(Path.GetFileName(f).Split('-')[0], out var t) && t < old) System.IO.File.Delete(f);
+            var rel = Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '_');
+            if (rel.Length > 200) rel = rel[^200..]; // ein Name darf höchstens 255 Zeichen haben, tiefe Pfade wären sonst zu lang
+            System.IO.File.Move(path, Path.Combine(bin, $"{DateTime.UtcNow.Ticks}-{rel}"));
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Wirft, wenn der eigene Papierkorb eine Datei aus einem tiefen Pfad nicht aufnimmt (läuft mit --selfcheck).</summary>
+    public static void SelfCheck()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "gimbo-selfcheck-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var deep = Path.Combine(root, new string('a', 120), new string('b', 120) + ".txt");
+            Directory.CreateDirectory(Path.GetDirectoryName(deep)!);
+            System.IO.File.WriteAllText(deep, "x");
+            if (!ToOwnBin(root, deep) || System.IO.File.Exists(deep) || Directory.GetFiles(Path.Combine(root, OwnBin)).Length != 1)
+                throw new InvalidOperationException("Recycle: eigener Papierkorb nimmt eine Datei aus einem tiefen Pfad nicht auf");
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     /// <summary>Leere Ordner über einer gelöschten Datei bis zum Air-Ordner entfernen.</summary>

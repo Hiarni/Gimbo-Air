@@ -61,7 +61,7 @@ public partial class Flyout : TrayPane
         }
 
         Transfers.Children.Clear();
-        var done = Activity.Recent(8).Where(x => !x.Running).Take(3).ToArray();
+        var done = s.KeepHistory ? Activity.Recent(8).Where(x => !x.Running).Take(3).ToArray() : [];
         RecentHead.Visibility = done.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         foreach (var x in done)
         {

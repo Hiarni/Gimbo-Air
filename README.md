@@ -61,7 +61,7 @@ Gimbo Air schickt die Dateien direkt von Gerät zu Gerät, ohne Umweg über eine
 | **Fortschritt** | Während einer Übertragung am PC ein kleines Fenster über dem Infobereich, am Handy eine Karte in der App und im Hintergrund eine Benachrichtigung. Verschwindet von selbst, auf beiden Seiten abschaltbar |
 | **PC** | Nur ein Symbol im Infobereich: Klick zeigt Handy, laufende Übertragung, Ordner und die letzten Übertragungen, Rechtsklick ein kleines Menü mit Anhalten und Updates. Dazu eine Einstellungsseite; der Windows-Explorer ist die eigentliche Oberfläche, mit Rechtsklick › Senden an › Gimbo Air für Dateien und ganze Ordner |
 | **Updates** | Die Handy-App meldet neue Versionen und installiert sie mit einem Tipp. Das PC-Programm prüft alle 6 Stunden und spielt Updates auf Wunsch selbst ein, nie mitten in einer Übertragung |
-| **Sicher** | Verschlüsselt (TLS), nur gekoppelte Geräte, kein Internet nötig. Gelöschtes landet am PC im Papierkorb und am Handy 30 Tage in `.gimbo-papierkorb` (in den Einstellungen von Hand leerbar). Ändern sich beide Seiten gleichzeitig, bleiben beide Fassungen erhalten. Fehlen auf einmal sehr viele Dateien, fragt die App nach, bevor sie löscht |
+| **Sicher** | Verschlüsselt (TLS), nur gekoppelte Geräte, kein Internet nötig. Gelöschtes landet am PC im Papierkorb (auf USB-Sticks und Netzlaufwerken, die keinen haben, 30 Tage in `.gimbo-papierkorb`) und am Handy 30 Tage in `.gimbo-papierkorb` (in den Einstellungen von Hand leerbar). Ändern sich beide Seiten gleichzeitig, bleiben beide Fassungen erhalten. Fehlen auf einmal sehr viele Dateien, fragt die App nach, bevor sie löscht |
 
 ## Einrichten
 

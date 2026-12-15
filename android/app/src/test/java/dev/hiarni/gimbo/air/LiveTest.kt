@@ -122,6 +122,16 @@ class LiveTest {
         }
         assertFalse(File(pcDir.parentFile, "raus.txt").exists())
 
+        // 6. Eine Datei, die der PC nicht ablegen kann (Name zu lang), hält den Rest nicht auf: klein (sofort) und groß (mit Rückfrage)
+        val lang = File(phoneDir, "L".repeat(240) + ".txt").apply { writeText("zu lang") }
+        val langGross = File(phoneDir, "G".repeat(240) + ".bin").apply { writeBytes(ByteArray(2 shl 20)) }
+        File(phoneDir, "danach.txt").writeText("kommt trotzdem an")
+        val r6 = sync()
+        assertEquals(2, r6.skipped)
+        assertEquals("kommt trotzdem an", File(pcDir, "danach.txt").readText())
+        lang.delete()
+        langGross.delete()
+
         // 7. PC-Ordner plötzlich leer: Handy löscht nicht alles, nur mit Bestätigung
         (1..25).forEach { File(phoneDir, "viele/$it.txt").apply { parentFile!!.mkdirs() }.writeText("$it") }
         sync()

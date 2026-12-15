@@ -12,6 +12,27 @@
 
 </div>
 
+## 0.4.5
+
+- Verlauf abschaltbar: Schalter „Verlauf führen“ am Handy und am PC, aus löscht die Liste der Übertragungen gleich mit
+- Am PC stehen alle Versionen jetzt in einem eigenen, scrollbaren Fenster („Alle Versionen anzeigen …“), die Einstellungen zeigen nur noch die neueste
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-6.svg" alt="6 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Eine Datei, die sich nicht ablegen lässt (z. B. am PC gerade in Excel offen oder mit sehr langem Namen), wird nur übersprungen und später neu versucht; bisher stoppte sie den ganzen Abgleich |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Zwei Handys mit gleichem Namen (z. B. gleiches Modell) bleiben beide gekoppelt, statt sich gegenseitig abzumelden |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Auf USB-Sticks und Netzlaufwerken landet Gelöschtes jetzt in .gimbo-papierkorb (30 Tage), statt dass Windows es ohne Papierkorb endgültig löscht |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Löschen oder Verschieben in der App hebelt die Rückfrage nicht mehr aus, wenn gleichzeitig am PC sehr viele Dateien fehlen |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | „Immer verbunden“: Neue Dateien, die während eines Abgleichs entstehen (z. B. ein Foto während eines langen Downloads), gehen gleich danach zum PC statt erst nach bis zu 15 Minuten |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Liegt der Air-Ordner am PC auf einem USB-Stick (exFAT/FAT32), kommt eine Datei vom Handy nicht mehr ein zweites Mal zurück |
+
+</details>
+
 ## 0.4.4
 
 - Updates direkt am Tray-Symbol: Rechtsklick › Nach Updates suchen (mit kurzer Windows-Meldung) oder Update installieren; ein gefundenes Update steht auch im Fenster am Symbol und im Tooltip
