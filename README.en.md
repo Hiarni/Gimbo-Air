@@ -16,7 +16,7 @@ One folder on the PC, one on the phone, always the same · only in your own Wi-F
 
 </div>
 
-<p align="center"><img src="docs/en/handy-app.png" width="760" alt="Phone app: files, history, selection"></p>
+<p align="center"><img src="docs/en/handy-app.png" width="900" alt="Phone app: files, history, selection, settings"></p>
 <p align="center"><img src="docs/en/pc.png" width="760" alt="PC: settings and tray"></p>
 
 ## How it works
@@ -58,9 +58,9 @@ Gimbo Air sends files straight from device to device, with no detour through a s
 | **Pairing** | Like Bluetooth: the phone finds the PC in your Wi-Fi, both devices show the same number, confirm once. No account, no QR code |
 | **Sync** | With “Always connected” right away in both directions, even with the app closed and after a restart (a quiet ongoing notification keeps Gimbo Air awake). Up to 8 files at once; interrupted transfers resume where they stopped |
 | **Phone app** | File explorer for the Air folder with thumbnails and filters (photos, videos, music, documents, archives; every format is synced). Long press selects: share, copy, move, rename, delete. “+” adds files, whole folders with subfolders or a new folder, “Share › Gimbo Air” works from any app |
-| **Progress** | While transferring, a small window above the tray on the PC, a card in the app on the phone and a notification in the background. It disappears by itself and can be turned off on both sides |
+| **Progress** | While transferring, a small window above the tray on the PC, a card in the app on the phone and a notification in the background. It disappears by itself and can be turned off on both sides. The history of recent transfers can be turned off on both devices too |
 | **PC** | Just a tray icon: a click shows the phone, the running transfer, the folder and the latest transfers, a right-click a small menu with pause and updates. Plus a settings page; Windows Explorer is the real interface, with right-click › Send to › Gimbo Air for files and whole folders |
-| **Updates** | The phone app announces new versions and installs them with one tap. The PC program checks every 6 hours and can install updates by itself, never in the middle of a transfer |
+| **Updates** | The phone app announces new versions and installs them with one tap. The PC program checks every 6 hours and can install updates by itself, never in the middle of a transfer; also right-click the tray icon › Check for updates. Every change is listed in both apps under “What's new” (on the PC in its own window) |
 | **Safe** | Encrypted (TLS), paired devices only, no internet needed. Deleted files go to the recycle bin on the PC (on USB and network drives, which have none, 30 days in `.gimbo-papierkorb`) and stay 30 days in `.gimbo-papierkorb` on the phone (can be emptied by hand in the settings). If both sides change at once, both versions are kept. If very many files vanish at once, the app asks before deleting |
 
 ## Setup

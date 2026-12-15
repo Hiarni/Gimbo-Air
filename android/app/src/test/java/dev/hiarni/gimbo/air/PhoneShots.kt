@@ -134,6 +134,16 @@ class PhoneShots {
                 }
             }
         }
+        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_5.copy(nightMode = NightMode.NIGHT))
+        paparazzi.snapshot("4") {
+            Screen(Tab.Settings, t("Einstellungen", "Settings")) {
+                SettingsScreen(
+                    File("\u2215storage\u2215emulated\u22150\u2215Gimbo Air") /* Divisionsstrich: java.io.File macht am PC aus / sonst \ */, "STEFAN-PC", {}, {}, {}, "0.4.5",
+                    3 to 18_400_000L, {}, true, {}, update = UpdateState.UpToDate,
+                )
+            }
+        }
+        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_5)
         dir.parentFile!!.deleteRecursively()
         if (!System.getProperty("paparazzi.test.record").toBoolean()) return
         val docs = File(System.getProperty("gimbo.docs") ?: return)
@@ -179,7 +189,7 @@ class PhoneShots {
         }
     }
 
-    // Drei Handys nebeneinander auf dunklem Grund, mit runden Ecken. Paparazzi liefert höchstens 1000 px hoch: ungeschmälert übernehmen,
+    // Vier Handys nebeneinander auf dunklem Grund, mit runden Ecken. Paparazzi liefert höchstens 1000 px hoch: ungeschmälert übernehmen,
     // das ergibt gut das Doppelte der README-Breite (760) und bleibt auf hochauflösenden Bildschirmen scharf
     private fun combine(images: List<BufferedImage>): BufferedImage {
         val scale = 1.0
