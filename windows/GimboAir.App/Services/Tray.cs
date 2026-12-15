@@ -31,9 +31,12 @@ public sealed class Tray : IDisposable
     private void SetTip()
     {
         var t = "Gimbo Air" + (App.Settings.Paused ? L.T(" · angehalten", " · paused")
-            : Activity.LastDevice is { } d && Activity.LastSeen is { } seen ? $" · {d} · {seen:t}" : "");
+            : Activity.LastDevice is { } d && Activity.LastSeen is { } seen ? $" · {d} · {seen:t}" : "")
+            + (App.Update is { } u ? L.T($" · Update {u.VersionText} da", $" · update {u.VersionText} available") : "");
         _icon.Text = t.Length > 127 ? t[..127] : t;
     }
+
+    public void Tell(string text) => _icon.ShowBalloonTip(5000, "Gimbo Air", text, Forms.ToolTipIcon.None);
 
     public static void OpenFolder()
     {

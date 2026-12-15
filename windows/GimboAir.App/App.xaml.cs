@@ -185,6 +185,9 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Kurze Windows-Meldung am Tray-Symbol.</summary>
+    public void Tell(string text) => _tray?.Tell(text);
+
     public void SetSendTo(bool on)
     {
         lock (Settings.Lock) Settings.SendTo = on;

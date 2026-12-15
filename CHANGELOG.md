@@ -12,6 +12,10 @@
 
 </div>
 
+## 0.4.4
+
+- Updates direkt am Tray-Symbol: Rechtsklick › Nach Updates suchen (mit kurzer Windows-Meldung) oder Update installieren; ein gefundenes Update steht auch im Fenster am Symbol und im Tooltip
+
 ## 0.4.3
 
 - Info-Karte ganz unten in den Einstellungen von Handy und PC, wie in der Gimbo-Familie: Version, kurze Beschreibung und ein Knopf zur Projektseite auf GitHub

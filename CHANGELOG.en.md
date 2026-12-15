@@ -12,6 +12,10 @@
 
 </div>
 
+## 0.4.4
+
+- Updates right at the tray icon: right-click › Check for updates (with a short Windows notification) or Install update; an update found also shows in the window at the icon and in the tooltip
+
 ## 0.4.3
 
 - Info card at the bottom of the phone and PC settings, like the rest of the Gimbo family: version, short description and a button to the project page on GitHub

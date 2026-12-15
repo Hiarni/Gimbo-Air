@@ -23,6 +23,15 @@ public partial class TrayMenu : TrayPane
             App.Settings.Save();
         });
         Add("", L.T("Einstellungen", "Settings"), App.Me.ShowSettings);
+        if (App.Updating) Add("\uE896", L.T("Update wird installiert …", "Installing update …"), () => { });
+        else if (App.Update is { } u) Add("\uE896", L.T($"Update {u.VersionText} installieren", $"Install update {u.VersionText}"), () => _ = App.Me.InstallUpdate(), Mint);
+        else Add("\uE72C", L.T("Nach Updates suchen", "Check for updates"), async () =>
+        {
+            await App.Me.CheckUpdate();
+            App.Me.Tell(App.UpdateError ?? (App.Update is { } n
+                ? L.T($"Update {n.VersionText} ist da: Rechtsklick › installieren", $"Update {n.VersionText} available: right-click › install")
+                : L.T("Gimbo Air ist aktuell", "Gimbo Air is up to date")));
+        });
         Separator();
         Add("", L.T("Beenden", "Quit"), App.Me.Quit, Red);
         Loaded += (_, _) =>

@@ -44,9 +44,10 @@ public partial class Flyout : TrayPane
         DeviceState.Text = state;
         Dot.Fill = new SolidColorBrush(dot);
         FolderPath.Text = s.Folder;
-        // Spielt sich das Update nicht selbst ein, hier darauf hinweisen
-        UpdateHint.Visibility = App.Update != null && !s.AutoUpdate && !App.Updating ? Visibility.Visible : Visibility.Collapsed;
-        if (App.Update is { } u) UpdateHint.Content = L.T($"Update {u.VersionText} installieren", $"Install update {u.VersionText}");
+        // Update da: hier zeigen, auch wenn es sich gleich selbst einspielt (wartet z. B. auf das Ende einer Übertragung)
+        UpdateHint.Visibility = App.Update != null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateHint.IsEnabled = !App.Updating;
+        if (App.Update is { } u) UpdateHint.Content = App.Updating ? L.T("Update wird installiert …", "Installing update …") : L.T($"Update {u.VersionText} installieren", $"Install update {u.VersionText}");
 
         var now = Activity.Current();
         NowCard.Visibility = now != null ? Visibility.Visible : Visibility.Collapsed;
