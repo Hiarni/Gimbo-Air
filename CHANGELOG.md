@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.2.0
+
+- Updates sind mit dem Gimbo-Schlüssel signiert: PC-Programm und Handy-App installieren nur Updates mit gültiger Signatur
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Das Update in der App prüfte die geladene Datei nur auf ihre Größe, jetzt auf ihre Prüfsumme |
+
+</details>
+
 ## 1.1.2
 
 - Klick aufs Symbol am PC klappt auch nach Tagen im Hintergrund, am Handy steht der Fortschritt nur noch einmal in der App

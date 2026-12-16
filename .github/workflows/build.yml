@@ -215,6 +215,10 @@ jobs:
             Write-Output "::error::$ver fehlt in CHANGELOG.md/CHANGELOG.en.md oder die Punkte passen nicht zusammen."
             exit 1
           }
+          $files = @("Gimbo-Air-Setup-$env:VERSION.exe", "Gimbo-Air-$env:VERSION.zip", "Gimbo-Air-$env:VERSION.apk")
+          Copy-Item 'setup-out/Gimbo-Air-Setup.exe' $files[0]
+          Copy-Item 'Gimbo-Air.zip' $files[1]
+          Copy-Item 'Gimbo-Air.apk' $files[2]
           $url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/blob/main"
           $notes = @(
             '### <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> Deutsch', ''
@@ -227,6 +231,9 @@ jobs:
             ''
             Get-Fixes $enfix
             "**PC**: run ``Gimbo-Air-Setup-$env:VERSION.exe`` (for the signed-in user, no administrator rights) or unzip ``Gimbo-Air-$env:VERSION.zip``. **Phone**: open ``Gimbo-Air-$env:VERSION.apk`` on your Android phone and install it.", ''
+            '**SHA-256**', ''
+            foreach ($f in $files) { "- ``$f`` ``$((Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant())``" }
+            '', 'Signiert mit dem Gimbo-Schlüssel · Signed with the Gimbo key', ''
             '---', ''
             "<img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg' width='18' alt='DE'> [Einrichtung]($url/README.md) · [Alle Änderungen]($url/CHANGELOG.md) &nbsp;·&nbsp; <img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg' width='18' alt='GB'> [Setup]($url/README.en.md) · [Changelog]($url/CHANGELOG.en.md)"
             # Für das Update in der Handy-App: Hauptpunkte als „- Deutsch · English“, unsichtbar
@@ -235,18 +242,17 @@ jobs:
             '-->'
           ) -join "`n"
           [IO.File]::WriteAllText((Join-Path $PWD 'notes.md'), $notes, [Text.UTF8Encoding]::new($false))
-          $files = @("Gimbo-Air-Setup-$env:VERSION.exe", "Gimbo-Air-$env:VERSION.zip", "Gimbo-Air-$env:VERSION.apk")
-          Copy-Item 'setup-out/Gimbo-Air-Setup.exe' $files[0]
-          Copy-Item 'Gimbo-Air.zip' $files[1]
-          Copy-Item 'Gimbo-Air.apk' $files[2]
-          # Gibt es das Release schon (z. B. erneuter Lauf), nur die Dateien ersetzen; Text und Tag bleiben unverändert.
+          # Erst als Entwurf: veröffentlicht wird nach dem Signieren am PC (GitHub-Tools\release-signing\sign-release.py).
+          # Ohne Signatur nehmen PC-Programm und Handy-App das Update nicht an.
+          # Gibt es das Release schon (z. B. erneuter Lauf), Dateien ersetzen, Notizen erneuern und zurück auf Entwurf; der Tag bleibt.
           $PSNativeCommandUseErrorActionPreference = $false
           gh release view "$env:VERSION" --json tagName 2>&1 | Out-Null
           if ($LASTEXITCODE -eq 0) {
             gh release upload "$env:VERSION" @files --clobber
+            if ($LASTEXITCODE -eq 0) { gh release edit "$env:VERSION" --notes-file notes.md --draft=true }
           } else {
             $extra = @()
             if ($env:PRERELEASE -eq 'true') { $extra += '--prerelease' }
-            gh release create "$env:VERSION" @files --target "${{ github.sha }}" --title "Gimbo Air $env:VERSION" --notes-file notes.md @extra
+            gh release create "$env:VERSION" @files --draft --target "${{ github.sha }}" --title "Gimbo Air $env:VERSION" --notes-file notes.md @extra
           }
           if ($LASTEXITCODE -ne 0) { throw "gh release scheiterte (Exit-Code $LASTEXITCODE)" }

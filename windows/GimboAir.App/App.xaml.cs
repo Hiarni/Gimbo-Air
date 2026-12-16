@@ -62,6 +62,7 @@ public partial class App : Application
                 SafePath.SelfCheck();
                 Recycle.SelfCheck();
                 Server.SelfCheck();
+                AppUpdate.SelfCheck();
                 Shutdown(0);
             }
             catch (Exception x)

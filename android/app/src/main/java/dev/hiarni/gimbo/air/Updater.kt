@@ -12,12 +12,19 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.pm.PackageInfoCompat
 import org.json.JSONObject
 import java.io.File
+import java.security.DigestInputStream
+import java.security.KeyFactory
+import java.security.MessageDigest
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
 import java.net.HttpURLConnection
 import java.net.URL
 
 // App-Update von GitHub wie bei Gimbo Launcher (dort Updater.kt/ApkInstall.kt), gekürzt auf das eigene Update
 
-data class UpdateInfo(val version: String, val url: String, val size: Long, val notes: List<String>)
+/** [signed]: Die Prüfsumme [sha256] trägt eine gültige Gimbo-Signatur (gemeinsamer Schlüssel aller Gimbo-Apps). */
+data class UpdateInfo(val version: String, val url: String, val size: Long, val notes: List<String>, val sha256: String? = null, val signed: Boolean = false)
 
 sealed interface UpdateState {
     data object Idle : UpdateState
@@ -33,6 +40,9 @@ object Updater {
     private const val API = "https://api.github.com/repos/Hiarni/Gimbo-Air/releases/latest"
     private const val EVERY = 3 * 60 * 60 * 1000L
     private const val ACTION = "dev.hiarni.gimbo.air.UPDATE"
+
+    /** Öffentlicher Gimbo-Release-Schlüssel (ECDSA P-256), derselbe wie am PC und in Gimbo Wall. Nie austauschen: sonst nimmt die App kein Update mehr an. */
+    const val KEY = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY17IkfehibhVpfmGC4h0kt1b6QXaCzVynZzdr0Ibz7iSvvnkT+8VSGMuR5zUBccxXTsyIMCxtP+lw90BXVDVWg=="
 
     var state by mutableStateOf<UpdateState>(UpdateState.Idle)
         private set
@@ -73,6 +83,10 @@ object Updater {
     fun install(ctx: Context) {
         val info = infoOf(state) ?: return
         if (state is UpdateState.Downloading || state is UpdateState.Installing) return
+        if (!info.signed) {
+            state = UpdateState.Failed(t("Keine gültige Gimbo-Signatur: wird nicht installiert", "No valid Gimbo signature: won't be installed"), info)
+            return
+        }
         val app = ctx.applicationContext
         val file = File(File(app.cacheDir, "update").apply { mkdirs(); listFiles()?.forEach { it.delete() } }, "Gimbo-Air.apk")
         state = UpdateState.Downloading(info, 0f)
@@ -113,7 +127,11 @@ object Updater {
             val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") } ?: return null
             val url = apk.getString("browser_download_url")
             kotlin.check(url.startsWith("https://")) { "url" }
-            return UpdateInfo(root.getString("tag_name").removePrefix("v"), url, apk.optLong("size"), notes(root.optString("body")))
+            val tag = root.getString("tag_name")
+            val body = root.optString("body")
+            val name = apk.getString("name")
+            val sha = apk.optString("digest").removePrefix("sha256:").lowercase().takeIf { it.length == 64 }
+            return UpdateInfo(tag.removePrefix("v"), url, apk.optLong("size"), notes(body), sha, trusted(tag, name, sha, body))
         } finally {
             c.disconnect()
         }
@@ -124,6 +142,36 @@ object Updater {
         val text = it.removePrefix("- ")
         val cut = text.lastIndexOf(" · ")
         t(text.substring(0, cut), text.substring(cut + 3))
+    }
+
+    /** Nur ein Paket genau dieser Version mit gültiger Signatur über seine Prüfsumme: eine alte Signatur trägt kein anderes Paket. */
+    fun trusted(tag: String, name: String, sha: String?, body: String?, key: String = KEY) =
+        sha != null && tag.isNotEmpty() && name.contains("-$tag", ignoreCase = true) && isSigned(body, name, sha, key)
+
+    /**
+     * Am Ende der Release-Notizen steht ein versteckter Block, eine Zeile je Paket: „<Name> <Signatur base64>“, signiert über
+     * „<Name>\n<sha256 klein>“ (wie am PC). Die Signatur kommt aus .NET als r||s (64 Bytes), Java erwartet DER.
+     */
+    fun isSigned(notes: String?, name: String, sha: String, key: String = KEY): Boolean {
+        val m = Regex("^${Regex.escape(name)} ([A-Za-z0-9+/]+={0,2})\\s*$", RegexOption.MULTILINE).find(notes ?: return false) ?: return false
+        return runCatching {
+            val raw = Base64.getDecoder().decode(m.groupValues[1])
+            if (raw.size != 64) return false
+            fun int(b: ByteArray): ByteArray {
+                var i = 0
+                while (i < b.size - 1 && b[i] == 0.toByte()) i++
+                val v = b.copyOfRange(i, b.size)
+                return if (v[0] < 0) byteArrayOf(0) + v else v
+            }
+            val r = int(raw.copyOfRange(0, 32))
+            val s = int(raw.copyOfRange(32, 64))
+            val seq = byteArrayOf(2, r.size.toByte()) + r + byteArrayOf(2, s.size.toByte()) + s
+            Signature.getInstance("SHA256withECDSA").run {
+                initVerify(KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(key))))
+                update("$name\n${sha.lowercase()}".toByteArray())
+                verify(byteArrayOf(0x30, seq.size.toByte()) + seq)
+            }
+        }.getOrDefault(false)
     }
 
     /** „0.4.0“ < „0.10.0“: Teile als Zahlen vergleichen. */
@@ -161,6 +209,11 @@ object Updater {
                 }
             }
             kotlin.check(info.size <= 0 || file.length() == info.size) { "size" }
+            // Die signierte Prüfsumme muss zur geladenen Datei passen, sonst nützt die Signatur nichts
+            val md = MessageDigest.getInstance("SHA-256")
+            DigestInputStream(file.inputStream(), md).use { val buf = ByteArray(64 * 1024); while (it.read(buf) >= 0) Unit }
+            val sha = md.digest()
+            kotlin.check(sha.joinToString("") { "%02x".format(it) } == info.sha256) { "sha256" }
         } catch (e: Exception) {
             file.delete()
             throw e

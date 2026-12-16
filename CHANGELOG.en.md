@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.2.0
+
+- Updates are signed with the Gimbo key: the PC program and the phone app only install updates with a valid signature
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | The in-app update only checked the size of the downloaded file, now it checks its checksum |
+
+</details>
+
 ## 1.1.2
 
 - Clicking the tray icon on the PC works even after days in the background, and the phone app shows progress only once
