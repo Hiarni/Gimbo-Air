@@ -92,7 +92,10 @@ object Air {
     /** Kamera-Upload: dieser Ordner am Handy geht nur zum PC (null = aus). */
     fun cameraFolder(ctx: Context) = prefs(ctx).getString("camera", null)?.let(::File)
 
-    fun setCameraFolder(ctx: Context, f: File?) = prefs(ctx).edit().putString("camera", f?.path).apply()
+    fun setCameraFolder(ctx: Context, f: File?) {
+        prefs(ctx).edit().putString("camera", f?.path).apply()
+        AlwaysService.update(ctx) // neuen Ordner beobachten
+    }
 
     /** Verlauf führen (Liste der Übertragungen). Aus: nichts wird mehr festgehalten, die alte Liste ist weg. */
     fun keepHistory(ctx: Context) = prefs(ctx).getBoolean("history", true)
@@ -110,6 +113,7 @@ object Air {
 
     fun setFolder(ctx: Context, f: File) {
         prefs(ctx).edit().putString("folder", f.path).apply()
+        AlwaysService.update(ctx) // neuen Ordner beobachten
         syncSoon(ctx)
     }
 

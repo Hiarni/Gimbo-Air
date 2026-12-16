@@ -142,7 +142,7 @@ class PhoneShots {
         paparazzi.snapshot("4") {
             Screen(Tab.Settings, t("Einstellungen", "Settings")) {
                 SettingsScreen(
-                    File("\u2215storage\u2215emulated\u22150\u2215Gimbo Air") /* Divisionsstrich: java.io.File macht am PC aus / sonst \ */, "STEFAN-PC", {}, {}, {}, "1.1.0",
+                    File("\u2215storage\u2215emulated\u22150\u2215Gimbo Air") /* Divisionsstrich: java.io.File macht am PC aus / sonst \ */, "STEFAN-PC", {}, {}, {}, "1.1.1",
                     3 to 18_400_000L, {}, true, {}, update = UpdateState.UpToDate,
                 )
             }

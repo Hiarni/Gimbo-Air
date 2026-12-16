@@ -12,6 +12,26 @@
 
 </div>
 
+## 1.1.1
+
+- Gimbo Air stays smooth with large folders and cleans up interrupted transfers on the PC by itself after a week
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-6.svg" alt="6 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | After turning on camera upload or choosing a new Air folder, new files with “Always connected” only went after up to 15 minutes instead of right away |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Interrupted transfers of large files stayed hidden on the PC and took up space |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | With folders of thousands of files the app briefly stuttered after every sync |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Files deep in subfolders could not be deleted on the phone, and new versions from the PC never arrived |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | With very many subfolders, opening the app briefly stuttered |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Files with very long names never arrived on the PC |
+
+</details>
+
 ## 1.1.0
 
 - PC notification: when files arrive from the phone, Windows briefly shows what came in at the bottom right; a click shows the file in Explorer. A whole batch of photos becomes one notification, can be turned off in the settings

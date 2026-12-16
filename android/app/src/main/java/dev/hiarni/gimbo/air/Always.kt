@@ -48,8 +48,7 @@ class AlwaysService : Service() {
     override fun onCreate() {
         super.onCreate()
         ServiceCompat.startForeground(this, ID, note(Air.status.value), if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
-        thread { Air.watch(applicationContext, retry = 30_000) { alive } }
-        observe()
+        thread { Air.watch(applicationContext, retry = 30_000) { alive } } // beobachtet wird ab onStartCommand
         var last = ""
         scope.launch {
             Air.status.collect { s ->
@@ -63,7 +62,15 @@ class AlwaysService : Service() {
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
+    // Bei jedem Start (auch App geöffnet), aber nur neu beobachten, wenn sich Air- oder Kamera-Ordner geändert haben: das Durchgehen kostet bei großen Ordnern
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (roots() != watched) observe()
+        return START_STICKY
+    }
+
+    private var watched: List<Pair<File, String>>? = null
+
+    private fun roots() = listOfNotNull(Air.folder(this) to ".gimbo", Air.cameraFolder(this)?.let { it to "." })
 
     override fun onDestroy() {
         alive = false
@@ -77,7 +84,7 @@ class AlwaysService : Service() {
     private fun observe() {
         watchers.forEach { it.stopWatching() }
         // Air-Ordner ohne eigene Hilfsdateien, Kamera-Ordner ohne versteckte (.pending-… entsteht, bevor das Foto fertig ist)
-        val roots = listOfNotNull(Air.folder(this) to ".gimbo", Air.cameraFolder(this)?.let { it to "." })
+        val roots = roots().also { watched = it }
         watchers = roots.flatMap { (root, skip) -> root.walkTopDown().onEnter { it == root || !it.name.startsWith(skip) }.filter { it.isDirectory }.map { dir ->
             @Suppress("DEPRECATION") // der neuere Konstruktor (File) kommt erst mit Android 10
             object : FileObserver(dir.path, CLOSE_WRITE or MOVED_TO or MOVED_FROM or DELETE or CREATE) {

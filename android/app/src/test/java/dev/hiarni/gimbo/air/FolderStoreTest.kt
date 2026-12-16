@@ -63,6 +63,16 @@ class FolderStoreTest {
         assertEquals(listOf("strand-2.png"), search(File(root, "Urlaub/2026"), "strand", Filter.All).map { it.name }) // nur unterhalb
     }
 
+    @Test fun tieferPfadInDenPapierkorb() {
+        val deep = (1..4).joinToString("/") { "Ordner $it mit einem recht langen Namen für den Urlaub im Sommer 2026 ä" } + "/IMG_20260714_153012_HDR.jpg"
+        file(deep, "x")
+        store.trash(deep) // ganzer Pfad als Name wäre über 255 Zeichen
+        assertFalse(File(root, deep).exists())
+        val binned = File(root, ".gimbo-papierkorb").listFiles()!!.single()
+        assertTrue(binned.name.endsWith("IMG_20260714_153012_HDR.jpg"))
+        assertTrue(binned.name.toByteArray().size <= 255)
+    }
+
     @Test fun sortieren() {
         file("b.txt", "1234567890").setLastModified(1_000_000)
         file("a.txt", "1").setLastModified(3_000_000)

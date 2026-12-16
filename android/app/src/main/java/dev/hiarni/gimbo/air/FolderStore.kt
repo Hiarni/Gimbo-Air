@@ -56,7 +56,10 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     override fun trash(path: String) {
         val f = File(root, path)
         bin.mkdirs()
-        val t = File(bin, "${System.currentTimeMillis()}-${path.replace('/', '_')}")
+        var name = path.replace('/', '_')
+        // Android erlaubt 255 Bytes je Name: tiefe Pfade von vorn kürzen, der Dateiname am Ende bleibt (wie am PC)
+        while (name.toByteArray().size > 200) name = name.drop(Character.charCount(name.codePointAt(0)))
+        val t = File(bin, "${System.currentTimeMillis()}-$name")
         if (!f.renameTo(t)) throw IOException("Papierkorb fehlgeschlagen: $path")
         changed(f)
         var dir = f.parentFile

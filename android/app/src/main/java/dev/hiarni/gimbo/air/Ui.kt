@@ -424,8 +424,10 @@ fun Explorer(
     sort: Sort = Sort.Name, onSort: (Sort) -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
-    // Eine Ordnerebene lesen geht schnell genug für den Hauptthread (und der Screenshot-Test sieht sie so); die Suche geht durch alle Unterordner
-    val level = remember(dir, filter, refresh, sort) { entries(dir, filter, sort) }
+    // Ordner öffnen: sofort (und der Screenshot-Test sieht ihn so); Neuladen nach jedem Abgleich im Hintergrund, große Ordner ruckeln sonst
+    val first = remember(dir, filter, sort) { entries(dir, filter, sort) }
+    var level by remember(first) { mutableStateOf(first) }
+    LaunchedEffect(first, refresh) { level = withContext(Dispatchers.IO) { entries(dir, filter, sort) } }
     val found by produceState<List<File>?>(null, dir, filter, refresh, query, sort) {
         value = if (query.isNullOrBlank()) null else {
             delay(250) // erst suchen, wenn kurz nicht getippt wird

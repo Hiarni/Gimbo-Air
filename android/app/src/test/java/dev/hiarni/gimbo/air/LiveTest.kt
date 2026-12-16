@@ -122,15 +122,21 @@ class LiveTest {
         }
         assertFalse(File(pcDir.parentFile, "raus.txt").exists())
 
-        // 6. Eine Datei, die der PC nicht ablegen kann (Name zu lang), hält den Rest nicht auf: klein (sofort) und groß (mit Rückfrage)
-        val lang = File(phoneDir, "L".repeat(240) + ".txt").apply { writeText("zu lang") }
+        // 6. Sehr lange Namen kommen an (die halbe Datei am PC heißt nach einem kurzen Hash), klein und groß.
+        // Eine Datei, die der PC nicht ablegen kann (dort liegt ein Ordner gleichen Namens), hält den Rest nicht auf
+        val lang = File(phoneDir, "L".repeat(240) + ".txt").apply { writeText("lang") }
         val langGross = File(phoneDir, "G".repeat(240) + ".bin").apply { writeBytes(ByteArray(2 shl 20)) }
+        val sperren = listOf("blockiert.txt", "blockiert.bin").map { File(pcDir, it).apply { mkdirs() } }
+        val klein = File(phoneDir, "blockiert.txt").apply { writeText("x") }
+        val gross = File(phoneDir, "blockiert.bin").apply { writeBytes(ByteArray(2 shl 20)) }
         File(phoneDir, "danach.txt").writeText("kommt trotzdem an")
         val r6 = sync()
         assertEquals(2, r6.skipped)
+        assertEquals("lang", File(pcDir, lang.name).readText())
+        assertEquals(2L shl 20, File(pcDir, langGross.name).length())
         assertEquals("kommt trotzdem an", File(pcDir, "danach.txt").readText())
-        lang.delete()
-        langGross.delete()
+        listOf(lang, langGross, klein, gross).forEach { it.delete() }
+        sperren.forEach { it.delete() }
 
         // 7. PC-Ordner plötzlich leer: Handy löscht nicht alles, nur mit Bestätigung
         (1..25).forEach { File(phoneDir, "viele/$it.txt").apply { parentFile!!.mkdirs() }.writeText("$it") }

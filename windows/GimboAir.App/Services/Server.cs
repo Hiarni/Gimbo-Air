@@ -270,6 +270,53 @@ public sealed class Server : IDisposable
         }
     }
 
+    /// <summary>Halbe Übertragungen, die nie fortgesetzt wurden (Datei am Handy inzwischen geändert oder gelöscht), nach 7 Tagen weg; wie am Handy.</summary>
+    public static void CleanParts(params string[] roots)
+    {
+        var old = DateTime.UtcNow.AddDays(-7);
+        // AttributesToSkip = 0: große halbe Dateien sind versteckt
+        var opt = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+        foreach (var root in roots)
+            try
+            {
+                if (!Directory.Exists(root)) continue;
+                foreach (var f in Directory.EnumerateFiles(root, $"{SafePath.Own}-part-*", opt))
+                    try
+                    {
+                        if (File.GetLastWriteTimeUtc(f) < old) File.Delete(f);
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // gerade in Arbeit: nächstes Mal
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // Laufwerk weg: nächstes Mal
+    }
+
+    /// <summary>Wirft, wenn das Aufräumen Falsches löscht oder versteckte alte Reste übersieht (läuft mit --selfcheck).</summary>
+    public static void SelfCheck()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "gimbo-selfcheck-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var sub = Directory.CreateDirectory(Path.Combine(root, "a")).FullName;
+            string Make(string name, int days, bool hidden = false)
+            {
+                var f = Path.Combine(sub, name);
+                File.WriteAllText(f, "x");
+                File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddDays(-days));
+                if (hidden) File.SetAttributes(f, FileAttributes.Hidden);
+                return f;
+            }
+            var stale = Make($"{SafePath.Own}-part-5-0-alt.mp4", 8, hidden: true);
+            var fresh = Make($"{SafePath.Own}-part-5-0-neu.mp4", 1);
+            var normal = Make("alt.mp4", 30);
+            CleanParts(root);
+            if (File.Exists(stale) || !File.Exists(fresh) || !File.Exists(normal)) throw new InvalidOperationException("CleanParts: löscht das Falsche");
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
     private static async Task Put(Stream s, Stream input, JsonObject req)
     {
         // „to: cam“ = Kamera-Upload: eigener Ordner außerhalb des Air-Ordners, das Handy listet ihn nie
@@ -288,8 +335,10 @@ public sealed class Server : IDisposable
         }
         var dir = Path.GetDirectoryName(full)!;
         Directory.CreateDirectory(dir);
-        // Halbe Übertragung mit Größe und Zeit im Namen: nur dieselbe Fassung wird fortgesetzt
-        var part = Path.Combine(dir, $"{SafePath.Own}-part-{size}-{m}-{Path.GetFileName(full)}");
+        // Halbe Übertragung: Größe, Zeit und Name stecken im Namen (als kurzer Hash wie am Handy, lange Namen kämen sonst über 255 Zeichen),
+        // so wird nur dieselbe Fassung fortgesetzt
+        var key = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{size}|{m}|{Path.GetFileName(full)}"));
+        var part = Path.Combine(dir, $"{SafePath.Own}-part-{Convert.ToHexString(key)[..24]}");
         // Möglichst wenige Dateisystem-Aufrufe je Datei (jeder kostet, mit Virenscanner erst recht): bei vielen kleinen Dateien zählt das
         var big = size >= 1 << 20;
         FileStream fs;

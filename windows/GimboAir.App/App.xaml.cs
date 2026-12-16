@@ -56,6 +56,7 @@ public partial class App : Application
             {
                 SafePath.SelfCheck();
                 Recycle.SelfCheck();
+                Server.SelfCheck();
                 Shutdown(0);
             }
             catch (Exception x)
@@ -98,6 +99,7 @@ public partial class App : Application
         _progress.Tick += (_, _) => ProgressToast.Tick();
         _progress.Start();
         if (Environment.ProcessPath is { } exe) AppUpdate.CleanupOld(exe);
+        Task.Run(() => Server.CleanParts(Settings.Folder, Settings.CameraFolder));
         if (!Dev) SendTo.Apply(Settings.SendTo);
 #if DEBUG
         var demo = e.Args.Contains("--demo"); // README-Bilder: kein Netz, Abzeichen „Aktuell“

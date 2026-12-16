@@ -12,6 +12,26 @@
 
 </div>
 
+## 1.1.1
+
+- Gimbo Air bleibt auch bei großen Ordnern flüssig und räumt am PC abgebrochene Übertragungen nach einer Woche selbst weg
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-6.svg" alt="6 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Nach dem Einschalten des Kamera-Uploads oder einem neuen Air-Ordner kamen neue Dateien bei „Immer verbunden“ erst nach bis zu 15 Minuten statt sofort |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Abgebrochene Übertragungen großer Dateien blieben am PC unsichtbar liegen und belegten Platz |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Bei Ordnern mit Tausenden Dateien stockte die App nach jedem Abgleich kurz |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Lag eine Datei sehr tief in Unterordnern, ließ sie sich am Handy nicht löschen, und neue Fassungen vom PC kamen nie an |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Bei sehr vielen Unterordnern stockte das Öffnen der App kurz |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Dateien mit sehr langem Namen kamen nie am PC an |
+
+</details>
+
 ## 1.1.0
 
 - Meldung am PC: Kommen Dateien vom Handy an, zeigt Windows kurz unten rechts, was da ist; ein Klick zeigt die Datei im Explorer. Ein ganzer Schwung Fotos wird eine Meldung, abschaltbar in den Einstellungen
