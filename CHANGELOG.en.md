@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.2.1
+
+- On the phone, a slim line under the title shows the connection to the PC, leaving more room for your files
+
 ## 1.2.0
 
 - Updates are signed with the Gimbo key: the PC program and the phone app only install updates with a valid signature

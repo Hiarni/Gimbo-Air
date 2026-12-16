@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.2.1
+
+- Am Handy zeigt eine schlanke Zeile unter dem Titel die Verbindung zum PC, die Dateien bekommen mehr Platz
+
 ## 1.2.0
 
 - Updates sind mit dem Gimbo-Schlüssel signiert: PC-Programm und Handy-App installieren nur Updates mit gültiger Signatur

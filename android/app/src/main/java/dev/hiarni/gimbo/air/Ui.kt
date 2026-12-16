@@ -245,7 +245,7 @@ fun fmtTime(ms: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).for
 
 // ---------------------------------------------------------------- Statuskarte
 
-/** [modifier]: Seitenrand; im Raster des Explorers kommt der vom Raster. */
+/** Verbindung zum PC unter dem Titel. [modifier]: Seitenrand; im Raster des Explorers kommt der vom Raster. */
 @Composable
 fun StatusCard(pcName: String, s: Status, modifier: Modifier = Modifier.padding(horizontal = 16.dp)) {
     val c = MaterialTheme.colorScheme
@@ -258,24 +258,17 @@ fun StatusCard(pcName: String, s: Status, modifier: Modifier = Modifier.padding(
         Phase.Offline -> Triple(pcName, t("Nicht erreichbar", "Not reachable") + if (s.lastSync > 0) t(" · zuletzt ${fmtTime(s.lastSync)}", " · last ${fmtTime(s.lastSync)}") else "", c.onSurfaceVariant)
         else -> Triple(pcName, t("Gleicht ab, sobald beide im selben WLAN sind", "Syncs once both are in the same Wi-Fi"), c.onSurfaceVariant)
     }
-    Card(modifier, tint = Brush.linearGradient(listOf(Sky.copy(alpha = 0.10f), Violet.copy(alpha = 0.06f), Mint.copy(alpha = 0.10f)))) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Orb(if (s.phase == Phase.Syncing) Ic.Swap else Ic.Desktop)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
-                        Spacer(Modifier.width(6.dp))
-                        Text(sub, fontSize = 12.5.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            s.current?.let {
-                Spacer(Modifier.height(10.dp))
-                ProgressBar(it.done.toFloat() / maxOf(1, it.total))
-            }
+    // Schlanke Zeile unter dem Titel: der Punkt zeigt den Zustand auf einen Blick, die Dateien bekommen den Platz
+    Column(modifier.fillMaxWidth().padding(4.dp, 0.dp, 4.dp, 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+            Spacer(Modifier.width(8.dp))
+            Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface, maxLines = 1)
+            Text("  ·  $sub", fontSize = 13.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        }
+        s.current?.let {
+            Spacer(Modifier.height(6.dp))
+            ProgressBar(it.done.toFloat() / maxOf(1, it.total))
         }
     }
 }
