@@ -81,6 +81,14 @@ object Air {
 
     fun setColumns(ctx: Context, n: Int) = prefs(ctx).edit().putInt("columns", n).apply()
 
+    /** Reihenfolge im Explorer. */
+    fun sort(ctx: Context) = runCatching { Sort.valueOf(prefs(ctx).getString("sort", null)!!) }.getOrDefault(Sort.Name)
+
+    fun setSort(ctx: Context, s: Sort) = prefs(ctx).edit().putString("sort", s.name).apply()
+
+    /** Wie viele Kamera-Dateien schon am PC sind (laut dem gemerkten Stand). */
+    fun cameraSent(ctx: Context) = cameraFolder(ctx)?.let { BaseFile.load(File(ctx.filesDir, "kamera.json"), it.path).size } ?: 0
+
     /** Kamera-Upload: dieser Ordner am Handy geht nur zum PC (null = aus). */
     fun cameraFolder(ctx: Context) = prefs(ctx).getString("camera", null)?.let(::File)
 

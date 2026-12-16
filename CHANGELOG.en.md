@@ -12,6 +12,16 @@
 
 </div>
 
+## 1.1.0
+
+- PC notification: when files arrive from the phone, Windows briefly shows what came in at the bottom right; a click shows the file in Explorer. A whole batch of photos becomes one notification, can be turned off in the settings
+- Icon with status: a coloured dot on the tray icon shows at a glance connected (green), transferring (blue) or paused (orange)
+- Sorting on the phone by name, date or size, newest or largest first; the app remembers the choice
+- List view: zoomed all the way in (− / + or two fingers), the explorer shows a list with name, size and date
+- Videos stand out: ▶ with the length on every video tile
+- Quick toggle: Gimbo Air as a tile in Quick Settings, one tap syncs, the status shows below
+- Phone settings grouped more clearly, the camera upload shows how many files are already on the PC
+
 ## 1.0.0
 
 - Camera upload: photos and videos from the phone (e.g. DCIM/Camera) go to the PC by themselves, into a folder of their own (Pictures › Gimbo Air Kamera). One way only, nothing comes back to the phone, and what you delete on the phone stays on the PC. Turn it on and off in the settings

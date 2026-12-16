@@ -55,6 +55,17 @@
 
         <Border Style="{StaticResource Row}">
             <DockPanel>
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xEA8F;" />
+                <CheckBox x:Name="ArrivalBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnArrival" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="ArrivalTitle" Style="{StaticResource Title}" />
+                    <TextBlock x:Name="ArrivalSub" Style="{StaticResource Sub}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Row}">
+            <DockPanel>
                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE81C;" />
                 <CheckBox x:Name="HistoryBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnHistory" />
                 <StackPanel VerticalAlignment="Center">

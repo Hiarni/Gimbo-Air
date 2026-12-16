@@ -315,12 +315,13 @@ public sealed class Server : IDisposable
             await fs.FlushAsync();
             File.SetLastWriteTimeUtc(fs.SafeFileHandle, m > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime : DateTime.UtcNow);
         }
+        var known = false;
         try
         {
             if (big) File.SetAttributes(part, FileAttributes.Normal);
             // Kamera-Foto noch einmal geschickt (Handy neu eingerichtet): gleiche Datei nicht in den Papierkorb, nur verwerfen
-            if (cam && File.Exists(full) && new FileInfo(full).Length == size && Math.Abs((File.GetLastWriteTimeUtc(full) - File.GetLastWriteTimeUtc(part)).TotalSeconds) < 2)
-                File.Delete(part);
+            known = cam && File.Exists(full) && new FileInfo(full).Length == size && Math.Abs((File.GetLastWriteTimeUtc(full) - File.GetLastWriteTimeUtc(part)).TotalSeconds) < 2;
+            if (known) File.Delete(part);
             else
             {
                 if (File.Exists(full) && !Recycle.File(root, full)) throw new IOException(); // alte Fassung nie endgültig löschen: lieber später noch einmal
@@ -334,6 +335,7 @@ public sealed class Server : IDisposable
             await Reply(s, new { ok = false, error = "busy" });
             return;
         }
+        if (!known) App.Me.Arrived(full); // schon da gewesen: keine Meldung
         // Zeit, wie sie wirklich gespeichert ist (exFAT/FAT runden): sonst sähe das Handy die Datei beim nächsten Mal als geändert
         await Reply(s, new { ok = true, m = new DateTimeOffset(File.GetLastWriteTimeUtc(full)).ToUnixTimeMilliseconds() });
     }

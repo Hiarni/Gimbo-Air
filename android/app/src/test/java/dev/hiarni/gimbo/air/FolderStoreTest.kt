@@ -63,6 +63,18 @@ class FolderStoreTest {
         assertEquals(listOf("strand-2.png"), search(File(root, "Urlaub/2026"), "strand", Filter.All).map { it.name }) // nur unterhalb
     }
 
+    @Test fun sortieren() {
+        file("b.txt", "1234567890").setLastModified(1_000_000)
+        file("a.txt", "1").setLastModified(3_000_000)
+        file("c.txt", "12345").setLastModified(2_000_000)
+        File(root, "Ordner").mkdirs()
+        assertEquals(listOf("Ordner", "a.txt", "b.txt", "c.txt"), entries(root, Filter.All, Sort.Name).map { it.name })
+        assertEquals(listOf("Ordner", "a.txt", "c.txt", "b.txt"), entries(root, Filter.All, Sort.Date).map { it.name }) // neueste oben
+        assertEquals(listOf("Ordner", "b.txt", "c.txt", "a.txt"), entries(root, Filter.All, Sort.Size).map { it.name }) // größte oben
+        assertEquals("1:15", fmtLength(75_000))
+        assertEquals("1:02:03", fmtLength(3_723_000))
+    }
+
     @Test fun geteilteNamen() {
         assertEquals("Foto.jpg", withExtension("Foto.jpg", "png"))
         assertEquals("IMG-2041.jpg", withExtension("IMG-2041", "jpg"))

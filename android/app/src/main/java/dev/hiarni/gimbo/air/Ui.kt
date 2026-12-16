@@ -2,6 +2,7 @@ package dev.hiarni.gimbo.air
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.media.ThumbnailUtils
 import android.os.Build
 import android.util.LruCache
@@ -316,15 +317,56 @@ private fun loadThumb(f: File): Bitmap? = runCatching {
     }
 }.getOrNull()?.also { thumbs.put(f.path + f.lastModified(), it) }
 
+/** Videolänge nach Pfad + Änderungszeit, für das ▶-Abzeichen. */
+internal val durations = LruCache<String, Long>(200)
+
+private fun videoLength(f: File): Long? = runCatching {
+    MediaMetadataRetriever().run {
+        try {
+            setDataSource(f.path)
+            extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+        } finally {
+            release()
+        }
+    }
+}.getOrNull()?.also { durations.put(f.path + f.lastModified(), it) }
+
+/** 75 s → „1:15“, über eine Stunde „1:02:03“. */
+fun fmtLength(ms: Long): String {
+    val s = ms / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}
+
+/** [small] = in der Liste: ohne Abzeichen, statt Namenskarte nur das Symbol. */
 @Composable
-fun Thumb(f: File, modifier: Modifier) {
+fun Thumb(f: File, modifier: Modifier, small: Boolean = false) {
     val bmp by produceState(thumbs.get(f.path + f.lastModified()), f.path, f.lastModified()) {
         if (value == null) value = withContext(Dispatchers.IO) { loadThumb(f) }
     }
     val c = MaterialTheme.colorScheme
     val b = bmp
+    val corner = if (small) 12.dp else 18.dp
     if (b != null) {
-        Image(b.asImageBitmap(), f.name, contentScale = ContentScale.Crop, modifier = modifier.clip(RoundedCornerShape(18.dp)))
+        Box(modifier.clip(RoundedCornerShape(corner))) {
+            Image(b.asImageBitmap(), f.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (!small && kind(f) == Filter.Videos) {
+                val length by produceState(durations.get(f.path + f.lastModified()), f.path, f.lastModified()) {
+                    if (value == null) value = withContext(Dispatchers.IO) { videoLength(f) }
+                }
+                Text(
+                    "▶ " + (length?.let(::fmtLength) ?: ""), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).clip(RoundedCornerShape(99.dp))
+                        .background(Color.Black.copy(alpha = 0.55f)).padding(7.dp, 2.dp),
+                )
+            }
+        }
+        return
+    }
+    if (small) {
+        val (ic, tint) = kind(f).look()
+        Box(modifier.clip(RoundedCornerShape(corner)).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(ic, null, tint = tint, modifier = Modifier.size(22.dp))
+        }
         return
     }
     Column(
@@ -340,19 +382,37 @@ fun Thumb(f: File, modifier: Modifier) {
     }
 }
 
-/** Inhalt einer Ordnerebene, wie der Explorer ihn zeigt (Ordner zuerst). */
+/** Reihenfolge im Explorer; Ordner stehen immer zuerst. Datum und Größe: Neuestes bzw. Größtes oben. */
+enum class Sort(val de: String, val en: String) { Name("Name", "Name"), Date("Datum", "Date"), Size("Größe", "Size") }
+
+/** Werte einmal lesen, dann sortieren: ändert der Abgleich eine Datei mitten im Sortieren, bliebe sonst die Reihenfolge widersprüchlich (Absturz). */
+private class Key(val f: File, val dir: Boolean, val name: String, val time: Long, val size: Long)
+
+fun sorted(files: Iterable<File>, sort: Sort): List<File> = files
+    .map { Key(it, it.isDirectory, it.name.lowercase(), it.lastModified(), if (it.isDirectory) 0 else it.length()) }
+    .sortedWith(
+        compareBy<Key> { !it.dir }.then(
+            when (sort) {
+                Sort.Name -> compareBy { it.name }
+                Sort.Date -> compareByDescending<Key> { it.time }.thenBy { it.name }
+                Sort.Size -> compareByDescending<Key> { it.size }.thenBy { it.name }
+            },
+        ),
+    ).map { it.f }
+
 /** Suche im Ordner samt Unterordnern: Name enthält den Text. Höchstens 300 Treffer, damit es auch bei riesigen Ordnern schnell bleibt. */
-fun search(dir: File, query: String, filter: Filter, check: () -> Unit = {}): List<File> = dir.walkTopDown()
+fun search(dir: File, query: String, filter: Filter, sort: Sort = Sort.Name, check: () -> Unit = {}): List<File> = dir.walkTopDown()
     .onEnter { it == dir || !(it.name.startsWith(".gimbo") || it.isHidden) }
     .onEach { check() } // [check] bricht ab, sobald weitergetippt wurde
     .filter { it != dir && !it.name.startsWith(".gimbo") && !it.isHidden && it.name.contains(query.trim(), ignoreCase = true) }
     .filter { it.isDirectory || filter == Filter.All || kind(it) == filter }
-    .take(300).sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() })).toList()
+    .take(300).let { sorted(it.asIterable(), sort) }
 
-fun entries(dir: File, filter: Filter): List<File> =
+/** Inhalt einer Ordnerebene, wie der Explorer ihn zeigt (Ordner zuerst). */
+fun entries(dir: File, filter: Filter, sort: Sort = Sort.Name): List<File> =
     (dir.listFiles() ?: emptyArray()).filter { !it.name.startsWith(".gimbo") && !it.isHidden }
         .filter { it.isDirectory || filter == Filter.All || kind(it) == filter }
-        .sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
+        .let { sorted(it, sort) }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -361,14 +421,15 @@ fun Explorer(
     onFilter: (Filter) -> Unit, onOpenDir: (File) -> Unit, onOpenFile: (File) -> Unit, onSyncAnyway: () -> Unit,
     selected: Set<File> = emptySet(), onSelect: (File) -> Unit = {}, top: @Composable () -> Unit = {},
     columns: Int = 3, onColumns: (Int) -> Unit = {}, query: String? = null, onQuery: (String?) -> Unit = {},
+    sort: Sort = Sort.Name, onSort: (Sort) -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     // Eine Ordnerebene lesen geht schnell genug für den Hauptthread (und der Screenshot-Test sieht sie so); die Suche geht durch alle Unterordner
-    val level = remember(dir, filter, refresh) { entries(dir, filter) }
-    val found by produceState<List<File>?>(null, dir, filter, refresh, query) {
+    val level = remember(dir, filter, refresh, sort) { entries(dir, filter, sort) }
+    val found by produceState<List<File>?>(null, dir, filter, refresh, query, sort) {
         value = if (query.isNullOrBlank()) null else {
             delay(250) // erst suchen, wenn kurz nicht getippt wird
-            withContext(Dispatchers.IO) { search(dir, query, filter) { ensureActive() } }
+            withContext(Dispatchers.IO) { search(dir, query, filter, sort) { ensureActive() } }
         }
     }
     val entries = found ?: level
@@ -423,7 +484,15 @@ fun Explorer(
                         )
                     }
                     }
-                    // Größe: − macht die Kacheln kleiner (mehr Spalten), + größer
+                    // Tippen wechselt Name → Datum → Größe
+                    Text(
+                        "⇅ " + t(sort.de, sort.en), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.onSurface,
+                        modifier = Modifier.clip(RoundedCornerShape(99.dp)).border(1.dp, c.outlineVariant, RoundedCornerShape(99.dp))
+                            .clickable(onClickLabel = t("Sortierung wechseln", "Change sorting")) { onSort(Sort.entries[(sort.ordinal + 1) % Sort.entries.size]) }
+                            .padding(10.dp, 6.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    // Größe: − macht die Kacheln kleiner (mehr Spalten), + größer; ganz groß ist eine Liste mit Namen
                     ZoomButton("−", t("Kleiner", "Smaller"), columns < MAX_COLUMNS) { onColumns(columns + 1) }
                     Spacer(Modifier.width(6.dp))
                     ZoomButton("+", t("Größer", "Larger"), columns > MIN_COLUMNS) { onColumns(columns - 1) }
@@ -481,10 +550,15 @@ fun Explorer(
         }
         items(entries, key = { it.path }) { f ->
             val on = f in selected
+            val click = { if (selected.isNotEmpty()) onSelect(f) else if (f.isDirectory) onOpenDir(f) else onOpenFile(f) }
+            if (columns == 1) {
+                ListRow(f, on, selected.isNotEmpty(), click) { onSelect(f) }
+                return@items
+            }
             // Lang drücken wählt aus; während einer Auswahl wählt jedes Tippen dazu oder ab
             Box(
                 Modifier.aspectRatio(1f).clip(RoundedCornerShape(if (columns >= 5) 12.dp else 18.dp)).combinedClickable(
-                    onClick = { if (selected.isNotEmpty()) onSelect(f) else if (f.isDirectory) onOpenDir(f) else onOpenFile(f) },
+                    onClick = click,
                     onLongClick = { onSelect(f) },
                 ),
             ) {
@@ -507,6 +581,38 @@ fun Explorer(
                     ) { if (on) Icon(Ic.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
                 }
             }
+        }
+    }
+}
+
+/** Zeile der Listenansicht (größte Zoomstufe): Vorschau, Name, Größe und Datum. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ListRow(f: File, on: Boolean, selecting: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (on) Violet.copy(alpha = 0.14f) else c.surface)
+            .border(1.dp, if (on) Violet else c.outlineVariant, RoundedCornerShape(16.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (f.isDirectory) {
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Sky.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                Icon(Ic.Folder, null, tint = Sky, modifier = Modifier.size(24.dp))
+            }
+        } else Thumb(f, Modifier.size(48.dp), small = true)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(f.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val day = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(f.lastModified()))
+            Text(if (f.isDirectory) day else "${fmtSize(f.length())} · $day", fontSize = 12.sp, color = c.onSurfaceVariant, maxLines = 1)
+        }
+        if (selecting) {
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.size(22.dp).clip(CircleShape).then(if (on) Modifier.background(AirGradient) else Modifier.border(2.dp, c.outlineVariant, CircleShape)),
+                contentAlignment = Alignment.Center,
+            ) { if (on) Icon(Ic.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
         }
     }
 }
@@ -759,7 +865,7 @@ fun SettingsScreen(
     always: Boolean = true, onAlways: (Boolean) -> Unit = {}, xiaomi: Boolean = false, batteryOk: Boolean = true,
     onAutostart: () -> Unit = {}, onBattery: () -> Unit = {}, update: UpdateState = UpdateState.Idle, onUpdate: () -> Unit = {},
     changelog: List<ChangelogEntry> = emptyList(), history: Boolean = true, onHistory: (Boolean) -> Unit = {},
-    camera: File? = null, onCamera: () -> Unit = {}, onCameraOff: () -> Unit = {},
+    camera: File? = null, onCamera: () -> Unit = {}, onCameraOff: () -> Unit = {}, cameraSent: Int = 0,
 ) {
     val c = MaterialTheme.colorScheme
     var askEmpty by remember { mutableStateOf(false) }
@@ -785,11 +891,12 @@ fun SettingsScreen(
     @Composable
     fun group(text: String) = Text(text.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(24.dp, 8.dp, 24.dp, 0.dp))
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        group(t("Abgleich", "Sync"))
         row(Ic.Folder, t("Ordner", "Folder"), folder.path, t("Ändern", "Change"), onFolder)
         row(Ic.Desktop, "PC", pcName, t("Entkoppeln", "Unpair"), onUnpair)
         row(
             Ic.Image, t("Kamera-Upload", "Camera upload"),
-            camera?.let { t("${it.path} · nur zum PC, in dessen Kamera-Ordner", "${it.path} · to the PC only, into its camera folder") }
+            camera?.let { t("${it.path} · nur zum PC · $cameraSent schon dort", "${it.path} · to the PC only · $cameraSent already there") }
                 ?: t("Aus · Fotos und Videos gehen nur zum PC, nichts kommt zurück", "Off · photos and videos go to the PC only, nothing comes back"),
             camera?.let { t("Ändern", "Change") }, onCamera,
         ) { AirSwitch(camera != null) { if (it) onCamera() else onCameraOff() } }
@@ -899,7 +1006,8 @@ fun ZoomButton(sign: String, label: String, enabled: Boolean, onClick: () -> Uni
     ) { Text(sign, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (enabled) c.onSurface else c.onSurfaceVariant.copy(alpha = 0.4f)) }
 }
 
-const val MIN_COLUMNS = 2
+/** 1 = Liste mit Namen, 2–6 = Raster. */
+const val MIN_COLUMNS = 1
 const val MAX_COLUMNS = 6
 
 /** Neue Spaltenzahl nach einer Zwei-Finger-Geste: ab 30 % auseinander eine Spalte weniger (größer), ab 23 % zusammen eine mehr. */

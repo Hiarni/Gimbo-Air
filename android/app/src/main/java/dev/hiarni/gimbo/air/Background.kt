@@ -84,3 +84,34 @@ object Background {
         override fun onStopJob(params: JobParameters) = true // abgebrochen (WLAN weg): später erneut
     }
 }
+
+/** Kachel in den Schnelleinstellungen: Tippen gleicht ab, darunter steht der Zustand. */
+class AirTile : android.service.quicksettings.TileService() {
+    override fun onStartListening() = show()
+
+    // Kein eigener Thread: nach dem Schließen der Schnelleinstellungen würde Android ihn einfrieren. „Immer verbunden“ weckt der Kick, sonst ein Job.
+    override fun onClick() {
+        show(t("Gleicht ab …", "Syncing …"))
+        Air.kick()
+        Background.now(applicationContext)
+    }
+
+    private fun show(text: String? = null) {
+        val tile = qsTile ?: return
+        val paired = Air.pc(this) != null
+        val ready = paired && Air.hasStorage(this)
+        val s = Air.status.value
+        tile.state = if (!ready) android.service.quicksettings.Tile.STATE_UNAVAILABLE else android.service.quicksettings.Tile.STATE_ACTIVE
+        if (android.os.Build.VERSION.SDK_INT >= 29) tile.subtitle = text ?: when {
+            !paired -> t("Nicht gekoppelt", "Not paired")
+            !ready -> t("Erst in der App einrichten", "Set up in the app first")
+            s.phase == Phase.Syncing -> t("Gleicht ab …", "Syncing …")
+            s.phase == Phase.Synced && s.noSpace > 0 -> t("Speicher voll", "Storage full")
+            s.phase == Phase.Synced -> t("Alles aktuell", "Up to date")
+            s.phase == Phase.Offline -> t("Nicht erreichbar", "Not reachable")
+            s.phase == Phase.Paused -> t("Am PC angehalten", "Paused on the PC")
+            else -> t("Tippen zum Abgleichen", "Tap to sync")
+        }
+        tile.updateTile()
+    }
+}

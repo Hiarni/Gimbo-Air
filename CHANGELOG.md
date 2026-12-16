@@ -12,6 +12,16 @@
 
 </div>
 
+## 1.1.0
+
+- Meldung am PC: Kommen Dateien vom Handy an, zeigt Windows kurz unten rechts, was da ist; ein Klick zeigt die Datei im Explorer. Ein ganzer Schwung Fotos wird eine Meldung, abschaltbar in den Einstellungen
+- Symbol mit Zustand: Ein farbiger Punkt am Symbol im Infobereich zeigt auf einen Blick verbunden (grün), überträgt (blau) oder angehalten (orange)
+- Sortieren am Handy nach Name, Datum oder Größe, das Neueste oder Größte oben; die App merkt sich die Wahl
+- Listenansicht: Ganz groß gezoomt (− / + oder zwei Finger) zeigt der Explorer eine Liste mit Name, Größe und Datum
+- Videos erkennbar: ▶ mit der Länge auf jeder Video-Kachel
+- Schnellschalter: Gimbo Air als Kachel in den Schnelleinstellungen, ein Tippen gleicht ab, darunter steht der Zustand
+- Einstellungen am Handy übersichtlicher gegliedert, der Kamera-Upload zeigt, wie viele Dateien schon am PC sind
+
 ## 1.0.0
 
 - Kamera-Upload: Fotos und Videos vom Handy (z. B. DCIM/Camera) gehen von selbst zum PC, in einen eigenen Ordner (Bilder › Gimbo Air Kamera). Nur in diese Richtung, nichts kommt zurück aufs Handy, und am Handy Gelöschtes bleibt am PC. An- und abschalten in den Einstellungen

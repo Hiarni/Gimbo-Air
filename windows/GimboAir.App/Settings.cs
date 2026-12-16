@@ -37,6 +37,9 @@ public sealed class Settings
     /// <summary>Kleines Fenster mit dem Fortschritt beim Übertragen.</summary>
     public bool ShowProgress { get; set; } = true;
 
+    /// <summary>Kurze Windows-Meldung, wenn Dateien vom Handy angekommen sind (Klick zeigt sie im Explorer).</summary>
+    public bool NotifyArrival { get; set; } = true;
+
     /// <summary>Liste der letzten Übertragungen im Fenster am Symbol.</summary>
     public bool KeepHistory { get; set; } = true;
 

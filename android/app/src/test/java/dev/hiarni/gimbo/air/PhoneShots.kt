@@ -70,7 +70,11 @@ class PhoneShots {
         File(dir, "Strand").mkdirs()
         val colors = listOf(0xF7B267 to 0xF25F5C, 0x70C1B3 to 0x247BA0, 0xB8B8FF to 0x6A4C93, 0xFFD6A5 to 0xF08A5D, 0x9BF6FF to 0x4F8CFF, 0xCAFFBF to 0x3DDCB4)  // 6 Fotos: die letzte Reihe bleibt rechts frei für den +-Knopf
         colors.forEachIndexed { i, (a, b) ->
-            val f = File(dir, "IMG_20${41 + i}.jpg").apply { writeText("x") }
+            // Eins davon ist ein Video (▶-Abzeichen); Größen und Tage für die Listenansicht, ohne echte Daten zu schreiben
+            val f = File(dir, if (i == 1) "VID_2042.mp4" else "IMG_20${41 + i}.jpg")
+            java.io.RandomAccessFile(f, "rw").use { it.setLength(if (i == 1) 48_300_000L else 2_100_000L + i * 310_000L) }
+            f.setLastModified(1_734_200_000_000L - i * 86_400_000L)
+            if (i == 1) durations.put(f.path + f.lastModified(), 83_000L)
             // Vorschaubild direkt in den Zwischenspeicher der App (ThumbnailUtils gibt es im Test nicht)
             val bmp = android.graphics.Bitmap.createBitmap(240, 240, android.graphics.Bitmap.Config.ARGB_8888)
             android.graphics.Canvas(bmp).drawPaint(android.graphics.Paint().apply {
@@ -78,7 +82,7 @@ class PhoneShots {
             })
             thumbs.put(f.path + f.lastModified(), bmp)
         }
-        File(dir, "Reiseplan.pdf").writeText("x")
+        File(dir, "Reiseplan.pdf").apply { java.io.RandomAccessFile(this, "rw").use { it.setLength(420_000L) } }.setLastModified(1_733_800_000_000L)
         return dir
     }
 
@@ -122,13 +126,13 @@ class PhoneShots {
         paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_5)
         paparazzi.snapshot("3") {
             AirTheme {
-                // Auswahl: lang drücken, dann teilen, kopieren, verschieben, umbenennen, löschen
+                // Listenansicht (ganz groß gezoomt) mit Auswahl: lang drücken, dann teilen, kopieren, verschieben, umbenennen, löschen
                 val picked = remember { entries(dir, Filter.All).filter { it.isFile }.take(3).toSet() }
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     StatusBar()
                     SelectionHeader(picked.size, {}, {})
                     Box(Modifier.weight(1f)) {
-                        Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "STEFAN-PC", {}, {}, {}, {}, selected = picked)
+                        Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "STEFAN-PC", {}, {}, {}, {}, selected = picked, columns = 1)
                     }
                     SelectionBar(picked.size, {}, {}, {}, {}, {})
                 }
@@ -138,7 +142,7 @@ class PhoneShots {
         paparazzi.snapshot("4") {
             Screen(Tab.Settings, t("Einstellungen", "Settings")) {
                 SettingsScreen(
-                    File("\u2215storage\u2215emulated\u22150\u2215Gimbo Air") /* Divisionsstrich: java.io.File macht am PC aus / sonst \ */, "STEFAN-PC", {}, {}, {}, "1.0.0",
+                    File("\u2215storage\u2215emulated\u22150\u2215Gimbo Air") /* Divisionsstrich: java.io.File macht am PC aus / sonst \ */, "STEFAN-PC", {}, {}, {}, "1.1.0",
                     3 to 18_400_000L, {}, true, {}, update = UpdateState.UpToDate,
                 )
             }

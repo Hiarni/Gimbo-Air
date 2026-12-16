@@ -25,6 +25,9 @@ public partial class SettingsWindow : Window
         ProgressTitle.Text = L.T("Fortschritt anzeigen", "Show progress");
         ProgressSub.Text = L.T("kleines Fenster beim Übertragen", "small window while transferring");
         ProgressBox.IsChecked = App.Settings.ShowProgress;
+        ArrivalTitle.Text = L.T("Meldung bei neuen Dateien", "Notify on new files");
+        ArrivalSub.Text = L.T("kurz unten rechts, wenn etwas vom Handy da ist; Klick zeigt es", "briefly when something arrives from the phone; click shows it");
+        ArrivalBox.IsChecked = App.Settings.NotifyArrival;
         HistoryTitle.Text = L.T("Verlauf führen", "Keep history");
         HistorySub.Text = L.T("letzte Übertragungen am Symbol; aus löscht die Liste", "latest transfers at the icon; off clears the list");
         HistoryBox.IsChecked = App.Settings.KeepHistory;
@@ -196,6 +199,12 @@ public partial class SettingsWindow : Window
     private void OnProgress(object sender, RoutedEventArgs e)
     {
         lock (Settings.Lock) App.Settings.ShowProgress = ProgressBox.IsChecked == true;
+        App.Settings.Save();
+    }
+
+    private void OnArrival(object sender, RoutedEventArgs e)
+    {
+        lock (Settings.Lock) App.Settings.NotifyArrival = ArrivalBox.IsChecked == true;
         App.Settings.Save();
     }
 

@@ -121,6 +121,9 @@ private fun AirApp(resumed: Int) {
     var columns by remember { mutableIntStateOf(Air.columns(ctx)) }
     var keepHistory by remember { mutableStateOf(Air.keepHistory(ctx)) }
     var camera by remember { mutableStateOf(Air.cameraFolder(ctx)) }
+    var cameraSent by remember { mutableIntStateOf(0) }
+    LaunchedEffect(camera, status.lastSync, tab) { thread { cameraSent = Air.cameraSent(ctx) } } // kamera.json kann groß sein
+    var sort by remember { mutableStateOf(Air.sort(ctx)) }
     var query by remember { mutableStateOf<String?>(null) }
     var bin by remember(resumed, status.lastSync, tab) { mutableStateOf(Air.store(ctx).binStats()) }
     var askClear by remember { mutableStateOf(false) }
@@ -299,7 +302,11 @@ private fun AirApp(resumed: Int) {
             }
 
             else -> Column {
-                if (tab == Tab.Files && selected.isNotEmpty()) SelectionHeader(selected.size, onClose = { selected = emptySet() }, onAll = { selected = entries(dir, filter).toSet() })
+                if (tab == Tab.Files && selected.isNotEmpty()) SelectionHeader(selected.size, onClose = { selected = emptySet() }, onAll = {
+                    val q = query?.takeIf { it.isNotBlank() }
+                    if (q == null) selected = entries(dir, filter, sort).toSet()
+                    else thread { selected = search(dir, q, filter, sort).toSet() } // Suche geht durch alle Unterordner
+                })
                 else Header(
                     when (tab) {
                         Tab.Files -> t("Dateien", "Files")
@@ -325,6 +332,7 @@ private fun AirApp(resumed: Int) {
                                 top = { UpdateCard(Updater.state) { thread { Updater.install(ctx.applicationContext) } } },
                                 columns = columns, onColumns = { columns = it; Air.setColumns(ctx, it) },
                                 query = query, onQuery = { query = it },
+                                sort = sort, onSort = { sort = it; Air.setSort(ctx, it) },
                             )
                             if (selected.isEmpty()) Box(
                                 Modifier.align(Alignment.BottomEnd).padding(18.dp, 18.dp, 18.dp, if (progress && status.current != null) 94.dp else 18.dp)
@@ -343,7 +351,7 @@ private fun AirApp(resumed: Int) {
                             bin = bin, onEmptyBin = { thread { Air.store(ctx.applicationContext).emptyBin() }; bin = 0 to 0L },
                             progress = progress, onProgress = { progress = it; Air.setShowProgress(ctx, it) },
                             history = keepHistory, onHistory = { on -> keepHistory = on; thread { Air.setKeepHistory(ctx.applicationContext, on) } },
-                            camera = camera,
+                            camera = camera, cameraSent = cameraSent,
                             onCamera = {
                                 // Beim ersten Einschalten gleich die Kamera des Handys, sonst wählen
                                 val dcim = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
