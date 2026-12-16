@@ -46,6 +46,11 @@ public partial class App : Application
             x.Handled = true;
         };
         AppDomain.CurrentDomain.UnhandledException += (_, x) => Log(x.ExceptionObject);
+        System.Windows.Forms.Application.ThreadException += (_, x) => Log(x.Exception); // Klick aufs Symbol: statt Fehlerfenster nur festhalten
+        // Die WPF-DLLs entpackt .NET nach %TEMP%\.net. Das Programm wartet oft tagelang ohne Fenster; räumt Windows den Temp-Ordner auf,
+        // fehlen sie beim ersten Klick aufs Symbol (DllNotFoundException). Geladen sind sie gesperrt und bleiben liegen.
+        foreach (var dll in new[] { "vcruntime140_cor3", "wpfgfx_cor3", "PresentationNative_cor3", "D3DCompiler_47_cor3", "PenImc_cor3" })
+            System.Runtime.InteropServices.NativeLibrary.TryLoad(dll, typeof(App).Assembly, null, out _);
 #if DEBUG
         // README-Bilder in beiden Sprachen (vor dem ersten L.T)
         if (e.Args.Contains("--en")) System.Globalization.CultureInfo.CurrentUICulture = new("en-US");

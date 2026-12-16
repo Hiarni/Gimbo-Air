@@ -12,6 +12,22 @@
 
 </div>
 
+## 1.1.2
+
+- Clicking the tray icon on the PC works even after days in the background, and the phone app shows progress only once
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | After a few days without a window, clicking the tray icon could fail with an error message until the program was restarted |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | With the app open, progress showed twice: in the card at the top and again in a floating card at the bottom |
+
+</details>
+
 ## 1.1.1
 
 - Gimbo Air stays smooth with large folders and cleans up interrupted transfers on the PC by itself after a week

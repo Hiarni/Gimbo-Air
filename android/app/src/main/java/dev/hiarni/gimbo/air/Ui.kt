@@ -909,7 +909,7 @@ fun SettingsScreen(
             else t("${bin.first} ${if (bin.first == 1) "Datei" else "Dateien"} · ${fmtSize(bin.second)} · leert sich nach 30 Tagen selbst", "${bin.first} ${if (bin.first == 1) "file" else "files"} · ${fmtSize(bin.second)} · empties itself after 30 days"),
             if (bin.first > 0) t("Leeren", "Empty") else null, { askEmpty = true },
         )
-        row(Ic.Progress, t("Fortschritt anzeigen", "Show progress"), t("Karte in der App, im Hintergrund als Benachrichtigung", "Card in the app, notification in the background"), null, {}) {
+        row(Ic.Progress, t("Fortschritt anzeigen", "Show progress"), t("Als Benachrichtigung, solange die App im Hintergrund ist", "As a notification while the app is in the background"), null, {}) {
             AirSwitch(progress, onProgress)
         }
         row(Ic.Swap, t("Verlauf führen", "Keep history"), t("Liste der Übertragungen; aus löscht sie gleich", "List of transfers; off clears it right away"), null, {}) {
@@ -1044,28 +1044,6 @@ fun Confirm(title: String, text: String, ok: String, onOk: () -> Unit, onCancel:
         confirmButton = { TextButton(onOk) { Text(ok, color = Coral, fontWeight = FontWeight.SemiBold) } },
         dismissButton = { TextButton(onCancel) { Text(t("Abbrechen", "Cancel"), color = c.onSurface) } },
     )
-}
-
-/** Schwebende Karte mit dem Fortschritt, solange die App offen ist und übertragen wird. */
-@Composable
-fun ProgressCard(s: Status, modifier: Modifier = Modifier) {
-    val p = s.current ?: return
-    val c = MaterialTheme.colorScheme
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.onBackground).padding(14.dp, 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(c.background.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-            Icon(if (p.dir == Dir.Up) Ic.Up else Ic.Down, null, tint = c.background, modifier = Modifier.size(19.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(p.name, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.background, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${progressTitle(s)} · ${p.done * 100 / maxOf(1, p.total)} %", fontSize = 11.5.sp, color = c.background.copy(alpha = 0.7f))
-            Spacer(Modifier.height(6.dp))
-            ProgressBar(p.done.toFloat() / maxOf(1, p.total), track = c.background.copy(alpha = 0.18f))
-        }
-    }
 }
 
 // ---------------------------------------------------------------- Ordner wählen (eigener kleiner Browser)

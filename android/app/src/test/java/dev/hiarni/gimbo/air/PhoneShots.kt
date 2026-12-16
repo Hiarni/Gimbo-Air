@@ -120,7 +120,6 @@ class PhoneShots {
                         HistoryItem("alt_entwurf.docx", Dir.DeleteHere, now - 7_200_000),
                     ),
                 )
-                Box(Modifier.fillMaxSize().padding(14.dp), contentAlignment = Alignment.BottomCenter) { ProgressCard(busy) }
             }
         }
         paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_5)
@@ -142,7 +141,7 @@ class PhoneShots {
         paparazzi.snapshot("4") {
             Screen(Tab.Settings, t("Einstellungen", "Settings")) {
                 SettingsScreen(
-                    File("\u2215storage\u2215emulated\u22150\u2215Gimbo Air") /* Divisionsstrich: java.io.File macht am PC aus / sonst \ */, "STEFAN-PC", {}, {}, {}, "1.1.1",
+                    File("\u2215storage\u2215emulated\u22150\u2215Gimbo Air") /* Divisionsstrich: java.io.File macht am PC aus / sonst \ */, "STEFAN-PC", {}, {}, {}, "1.1.2",
                     3 to 18_400_000L, {}, true, {}, update = UpdateState.UpToDate,
                 )
             }

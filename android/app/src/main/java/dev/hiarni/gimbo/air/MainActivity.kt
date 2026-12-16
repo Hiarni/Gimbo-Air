@@ -335,7 +335,7 @@ private fun AirApp(resumed: Int) {
                                 sort = sort, onSort = { sort = it; Air.setSort(ctx, it) },
                             )
                             if (selected.isEmpty()) Box(
-                                Modifier.align(Alignment.BottomEnd).padding(18.dp, 18.dp, 18.dp, if (progress && status.current != null) 94.dp else 18.dp)
+                                Modifier.align(Alignment.BottomEnd).padding(18.dp)
                                     .size(58.dp).clip(RoundedCornerShape(20.dp))
                                     .background(AirGradient).clickable { adding = true },
                                 contentAlignment = Alignment.Center,
@@ -370,7 +370,6 @@ private fun AirApp(resumed: Int) {
                             onUpdate = { thread { if (Updater.infoOf(Updater.state) != null) Updater.install(ctx.applicationContext) else Updater.check(ctx.applicationContext) } },
                         )
                     }
-                    if (progress) ProgressCard(status, Modifier.align(Alignment.BottomCenter).padding(14.dp))
                 }
                 if (askClear) {
                     Confirm(

@@ -12,6 +12,22 @@
 
 </div>
 
+## 1.1.2
+
+- Klick aufs Symbol am PC klappt auch nach Tagen im Hintergrund, am Handy steht der Fortschritt nur noch einmal in der App
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Lief Gimbo Air einige Tage ohne Fenster, konnte ein Klick aufs Symbol mit einer Fehlermeldung scheitern, bis zum Neustart des Programms |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Bei offener App stand der Fortschritt doppelt: oben in der Karte und zusätzlich in einer schwebenden Karte unten |
+
+</details>
+
 ## 1.1.1
 
 - Gimbo Air bleibt auch bei großen Ordnern flüssig und räumt am PC abgebrochene Übertragungen nach einer Woche selbst weg
