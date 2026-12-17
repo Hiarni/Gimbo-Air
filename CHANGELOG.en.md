@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.2.2
+
+- New icon without the small G, matching the Gimbo family on the website; Windows shows it right after the update
+
 ## 1.2.1
 
 - On the phone, a slim line under the title shows the connection to the PC, leaving more room for your files

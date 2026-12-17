@@ -140,7 +140,13 @@ public partial class App : Application
         }
 #endif
         if (!e.Args.Contains("--tray")) ShowSettings();
+        // Das Update tauscht nur die EXE: ohne Bitte um Neuladen zeigen Startmenü und Taskleiste weiter das alte Symbol
+        if (e.Args.Contains("--nach-update"))
+            System.Threading.Tasks.Task.Run(() => SHChangeNotify(0x08000000 /* SHCNE_ASSOCCHANGED */, 0, IntPtr.Zero, IntPtr.Zero));
     }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")]
+    private static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
 
     /// <summary>Nach einem Ordnerwechsel: neue Ordner-Kennung (das Handy führt zusammen statt zu löschen) und neu beobachten.</summary>
     public void FolderChanged(string folder)

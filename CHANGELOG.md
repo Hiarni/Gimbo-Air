@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.2.2
+
+- Neues Icon ohne das kleine G, passend zur Gimbo-Familie auf der Website; Windows zeigt es nach dem Update sofort
+
 ## 1.2.1
 
 - Am Handy zeigt eine schlanke Zeile unter dem Titel die Verbindung zum PC, die Dateien bekommen mehr Platz
