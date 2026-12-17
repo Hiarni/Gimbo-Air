@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.2.3
+
+- Das Handy verbindet sich nach dem Tiefschlaf wieder von selbst mit dem PC
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Nach dem Tiefschlaf verbindet sich das Handy wieder von selbst, sobald das Netz frei ist oder der Bildschirm angeht, statt erst nach Minuten oder gar nicht |
+
+</details>
+
 ## 1.2.2
 
 - Neues Icon ohne das kleine G, passend zur Gimbo-Familie auf der Website; Windows zeigt es nach dem Update sofort

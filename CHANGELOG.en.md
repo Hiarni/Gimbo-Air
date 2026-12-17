@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.2.3
+
+- The phone reconnects to the PC on its own after deep sleep
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | After deep sleep, the phone reconnects on its own as soon as the network is free or the screen turns on, instead of minutes later or not at all |
+
+</details>
+
 ## 1.2.2
 
 - New icon without the small G, matching the Gimbo family on the website; Windows shows it right after the update

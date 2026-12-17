@@ -5,9 +5,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
@@ -17,6 +21,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,12 +48,26 @@ class AlwaysService : Service() {
         }
     }
 
+    // Nach dem Tiefschlaf: Die Pausen des Beobachters laufen nur, solange das Handy wach ist. Ohne Weckruf
+    // klopft er sonst erst Minuten nach dem Aufwachen wieder beim PC an.
+    private val wake = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context, intent: Intent) = Air.kick()
+    }
+    private val net = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = Air.kick()
+        override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+            if (!blocked) Air.kick() // Netz nach dem Tiefschlaf wieder frei
+        }
+    }
+
     override fun onBind(intent: Intent?) = null
 
     override fun onCreate() {
         super.onCreate()
         ServiceCompat.startForeground(this, ID, note(Air.status.value), if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
         thread { Air.watch(applicationContext, retry = 30_000) { alive } } // beobachtet wird ab onStartCommand
+        ContextCompat.registerReceiver(this, wake, IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED)
+        runCatching { getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(net) }
         var last = ""
         scope.launch {
             Air.status.collect { s ->
@@ -74,6 +93,9 @@ class AlwaysService : Service() {
 
     override fun onDestroy() {
         alive = false
+        Air.kick() // der Beobachter wartet vielleicht gerade: beenden statt bis zu 10 min weiterwarten
+        runCatching { unregisterReceiver(wake) }
+        runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(net) }
         scope.cancel()
         main.removeCallbacks(syncLater)
         watchers.forEach { it.stopWatching() }
