@@ -12,6 +12,11 @@
 
 </div>
 
+## 1.2.4
+
+- Einmalige Einrichtung am Handy: Dateizugriff, Benachrichtigungen, Akku, Updates und bei Xiaomi der Autostart an einer Stelle, jede Erlaubnis nur einmal; später unter Einstellungen › Berechtigungen
+- Updates der Handy-App ab Android 12 ohne erneutes Bestätigen
+
 ## 1.2.3
 
 - Das Handy verbindet sich nach dem Tiefschlaf wieder von selbst mit dem PC

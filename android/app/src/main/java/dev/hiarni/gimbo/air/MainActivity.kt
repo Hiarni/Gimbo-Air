@@ -16,6 +16,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.IntentCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -147,17 +148,40 @@ private fun AirApp(resumed: Int) {
         }
     }
 
-    // Benachrichtigung für den Fortschritt im Hintergrund: ab Android 13 einmal um Erlaubnis bitten
     val notifyPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    LaunchedEffect(pc != null) {
-        val prefs = ctx.getSharedPreferences("air", android.content.Context.MODE_PRIVATE)
-        if (pc != null && progress && Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("askedNotify", false)) {
-            prefs.edit().putBoolean("askedNotify", true).apply()
-            notifyPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
-
     val legacyPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { (ctx as MainActivity).recreate() }
+    val prefs = remember { ctx.getSharedPreferences("air", android.content.Context.MODE_PRIVATE) }
+    var setupDone by remember { mutableStateOf(prefs.getBoolean("setupDone", false)) }
+    var showSetup by remember { mutableStateOf(false) }
+    // Bei jedem Zurückkommen neu prüfen: die Erlaubnisse erteilt man auf Seiten des Systems
+    val grants = remember(resumed) {
+        listOfNotNull(
+            Grant(Ic.Folder, t("Dateizugriff", "File access"), t("Für den Air-Ordner, frei wählbar", "For the Air folder, any location"), storage, needed = true) {
+                if (Build.VERSION.SDK_INT >= 30) ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + ctx.packageName)))
+                else legacyPerm.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
+            },
+            Grant(Ic.Progress, t("Benachrichtigungen", "Notifications"), t("Fortschritt im Hintergrund und neue Versionen", "Progress in the background and new versions"),
+                NotificationManagerCompat.from(ctx).areNotificationsEnabled()) {
+                // Androids eigene Abfrage nur einmal; wer sie abgelehnt hat, landet direkt beim Schalter
+                if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("askedNotify", false)) {
+                    prefs.edit().putBoolean("askedNotify", true).apply()
+                    notifyPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+            },
+            Grant(Ic.Battery, t("Akku: keine Einschränkungen", "Battery: no restrictions"), t("Sonst beendet Android Gimbo Air im Hintergrund", "Otherwise Android stops Gimbo Air in the background"),
+                batteryOk) { AlwaysService.openBattery(ctx) },
+            // shortcut: Autostart lässt sich bei Xiaomi nicht abfragen, gilt nach dem ersten Öffnen als erledigt
+            if (AlwaysService.xiaomi) Grant(Ic.Power, "Autostart", t("Xiaomi: nach einem Neustart von selbst starten", "Xiaomi: start by itself after a restart"),
+                prefs.getBoolean("autostartOpened", false)) {
+                prefs.edit().putBoolean("autostartOpened", true).apply()
+                AlwaysService.openAutostart(ctx)
+            } else null,
+            Grant(Ic.Download, t("Updates installieren", "Install updates"), t("Neue Versionen mit einem Tipp", "New versions with one tap"),
+                ctx.packageManager.canRequestPackageInstalls()) {
+                ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName)))
+            },
+        )
+    }
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris: List<Uri> ->
         val target = dir
         thread {
@@ -231,13 +255,13 @@ private fun AirApp(resumed: Int) {
     // Oben unter die Statusleiste; unten reicht die Leiste der Hauptansicht bis unter die Gestenleiste (BottomBar)
     Box(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         when {
-            !storage -> Box(Modifier.navigationBarsPadding()) { PermissionScreen {
-                if (Build.VERSION.SDK_INT >= 30) {
-                    ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + ctx.packageName)))
-                } else {
-                    legacyPerm.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
+            !storage || showSetup || (!setupDone && grants.any { !it.done }) -> Box(Modifier.navigationBarsPadding()) {
+                SetupScreen(grants) {
+                    prefs.edit().putBoolean("setupDone", true).apply()
+                    setupDone = true
+                    showSetup = false
                 }
-            } }
+            }
 
             picking != null -> Column(Modifier.navigationBarsPadding()) {
                 val p = picking!!
@@ -364,8 +388,7 @@ private fun AirApp(resumed: Int) {
                             },
                             onCameraOff = { Air.setCameraFolder(ctx, null); camera = null },
                             always = always, onAlways = { always = it; AlwaysService.setEnabled(ctx, it) },
-                            xiaomi = AlwaysService.xiaomi, batteryOk = batteryOk,
-                            onAutostart = { AlwaysService.openAutostart(ctx) }, onBattery = { AlwaysService.openBattery(ctx) },
+                            permsMissing = grants.count { !it.done }, onPermissions = { showSetup = true },
                             update = Updater.state, changelog = remember { Changelog.load(ctx) },
                             onUpdate = { thread { if (Updater.infoOf(Updater.state) != null) Updater.install(ctx.applicationContext) else Updater.check(ctx.applicationContext) } },
                         )

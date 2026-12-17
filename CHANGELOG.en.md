@@ -12,6 +12,11 @@
 
 </div>
 
+## 1.2.4
+
+- One-time setup on the phone: file access, notifications, battery, updates and, on Xiaomi, Autostart in one place, each permission only once; later under Settings › Permissions
+- Phone app updates without confirming again from Android 12 on
+
 ## 1.2.3
 
 - The phone reconnects to the PC on its own after deep sleep

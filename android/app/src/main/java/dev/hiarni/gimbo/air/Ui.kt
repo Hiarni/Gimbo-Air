@@ -857,8 +857,8 @@ fun HistoryScreen(pcName: String, status: Status, items: List<HistoryItem>, keep
 fun SettingsScreen(
     folder: File, pcName: String, onFolder: () -> Unit, onSync: () -> Unit, onUnpair: () -> Unit, version: String,
     bin: Pair<Int, Long>, onEmptyBin: () -> Unit, progress: Boolean, onProgress: (Boolean) -> Unit,
-    always: Boolean = true, onAlways: (Boolean) -> Unit = {}, xiaomi: Boolean = false, batteryOk: Boolean = true,
-    onAutostart: () -> Unit = {}, onBattery: () -> Unit = {}, update: UpdateState = UpdateState.Idle, onUpdate: () -> Unit = {},
+    always: Boolean = true, onAlways: (Boolean) -> Unit = {}, permsMissing: Int = 0, onPermissions: () -> Unit = {},
+    update: UpdateState = UpdateState.Idle, onUpdate: () -> Unit = {},
     changelog: List<ChangelogEntry> = emptyList(), history: Boolean = true, onHistory: (Boolean) -> Unit = {},
     camera: File? = null, onCamera: () -> Unit = {}, onCameraOff: () -> Unit = {}, cameraSent: Int = 0,
 ) {
@@ -912,21 +912,11 @@ fun SettingsScreen(
         row(Ic.Swap, t("Immer verbunden", "Always connected"), t("Änderungen gehen sofort hin und her, auch bei geschlossener App", "Changes go back and forth right away, even with the app closed"), null, {}) {
             AirSwitch(always, onAlways)
         }
-        if (xiaomi) {
-            Card(Modifier.padding(horizontal = 16.dp), tint = Brush.linearGradient(listOf(Sky.copy(alpha = 0.10f), Mint.copy(alpha = 0.10f)))) {
-                Text(
-                    t("Xiaomi / HyperOS: Damit Gimbo Air nicht schlafen gelegt wird, einmal Autostart erlauben und beim Akku „Keine Einschränkungen“ wählen.",
-                        "Xiaomi / HyperOS: so Gimbo Air isn't put to sleep, allow Autostart once and choose “No restrictions” for the battery."),
-                    fontSize = 12.5.sp, color = c.onSurface, lineHeight = 17.sp,
-                )
-            }
-            row(Ic.Power, "Autostart", t("Nach einem Neustart von selbst starten", "Start by itself after a restart"), t("Öffnen", "Open"), onAutostart)
-        }
         row(
-            Ic.Battery, t("Akku: Keine Einschränkungen", "Battery: no restrictions"),
-            if (batteryOk) t("Erledigt · Android beendet Gimbo Air nicht im Hintergrund", "Done · Android won't stop Gimbo Air in the background")
-            else t("Sonst kann Android Gimbo Air im Hintergrund beenden", "Otherwise Android may stop Gimbo Air in the background"),
-            if (batteryOk) null else t("Öffnen", "Open"), onBattery,
+            Ic.Check, t("Berechtigungen", "Permissions"),
+            if (permsMissing == 0) t("Alles erlaubt · Dateien, Benachrichtigungen, Akku, Updates", "All allowed · files, notifications, battery, updates")
+            else t("$permsMissing fehlen noch · sonst kann Android Gimbo Air ausbremsen", "$permsMissing still missing · otherwise Android may slow Gimbo Air down"),
+            t("Öffnen", "Open"), onPermissions,
         )
         group("App")
         row(
@@ -1103,15 +1093,47 @@ fun BigText(title: String, sub: String) {
     Text(sub, fontSize = 14.sp, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
 }
 
+/** Eine Erlaubnis für die Einrichtung. [needed]: ohne sie geht gar nichts (Dateizugriff). */
+class Grant(val icon: ImageVector, val title: String, val sub: String, val done: Boolean, val needed: Boolean = false, val open: () -> Unit)
+
+/** Einmalige Einrichtung: alle Erlaubnisse an einer Stelle, jede fragt Android nur dieses eine Mal. */
 @Composable
-fun PermissionScreen(onGrant: () -> Unit) = Centered({
-    Orb(Ic.Folder, 84.dp)
-    BigText(
-        t("Zugriff auf deine Dateien", "Access to your files"),
-        t("Gimbo Air legt Dateien in deinen Air-Ordner und liest sie von dort. Dafür braucht es den Dateizugriff. Nichts verlässt dein WLAN.",
-            "Gimbo Air puts files into your Air folder and reads them from there, so it needs file access. Nothing leaves your Wi-Fi."),
-    )
-}) { AirButton(t("Zugriff erlauben", "Allow access"), onClick = onGrant) }
+fun SetupScreen(grants: List<Grant>, onDone: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val missing = grants.firstOrNull { it.needed && !it.done }
+    Column(Modifier.fillMaxSize()) {
+        Header(t("Einrichten", "Setup"))
+        Text(
+            t("Einmal erlauben, dann läuft Gimbo Air von selbst. Android fragt jede Erlaubnis nur dieses eine Mal, nichts verlässt dein WLAN.",
+                "Allow once and Gimbo Air runs by itself. Android asks for each permission only this one time, nothing leaves your Wi-Fi."),
+            fontSize = 14.sp, color = c.onSurfaceVariant, lineHeight = 19.sp, modifier = Modifier.padding(24.dp, 0.dp, 24.dp, 14.dp),
+        )
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            grants.forEach { g ->
+                Card(Modifier.padding(horizontal = 16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(g.icon, null, tint = Sky, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(g.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                            Text(g.sub, fontSize = 12.sp, color = c.onSurfaceVariant, lineHeight = 16.sp)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        if (g.done) {
+                            Box(Modifier.size(30.dp).clip(CircleShape).background(Mint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                                Icon(Ic.Check, t("Erledigt", "Done"), tint = Mint, modifier = Modifier.size(18.dp))
+                            }
+                        } else Pill(t("Erlauben", "Allow"), g.open)
+                    }
+                }
+            }
+        }
+        Column(Modifier.padding(20.dp, 12.dp, 20.dp, 26.dp)) {
+            if (missing != null) AirButton(t("${missing.title} erlauben", "Allow ${missing.title.lowercase()}"), onClick = missing.open)
+            else AirButton(if (grants.all { it.done }) t("Fertig", "Done") else t("Weiter", "Continue"), onClick = onDone)
+        }
+    }
+}
 
 sealed interface PairStep {
     data object Start : PairStep
