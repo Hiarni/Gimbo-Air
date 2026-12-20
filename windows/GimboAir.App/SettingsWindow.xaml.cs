@@ -70,7 +70,6 @@ public partial class SettingsWindow : Window
 
     private void OnUpdateChanged() => Dispatcher.BeginInvoke(ShowUpdate);
 
-    /// <summary>Wie in der Gimbo-Familie: Version mit Abzeichen, zuletzt geprüft, ein Knopf, Neuerungen in einer Karte.</summary>
     private void ShowUpdate()
     {
         var current = Environment.ProcessPath is { } exe ? AppUpdate.ExeVersion(exe) : null;

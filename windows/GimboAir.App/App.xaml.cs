@@ -48,8 +48,7 @@ public partial class App : Application
         };
         AppDomain.CurrentDomain.UnhandledException += (_, x) => Log(x.ExceptionObject);
         System.Windows.Forms.Application.ThreadException += (_, x) => Log(x.Exception); // Klick aufs Symbol: statt Fehlerfenster nur festhalten
-        // Die WPF-DLLs entpackt .NET nach %TEMP%\.net. Das Programm wartet oft tagelang ohne Fenster; räumt Windows den Temp-Ordner auf,
-        // fehlen sie beim ersten Klick aufs Symbol (DllNotFoundException). Geladen sind sie gesperrt und bleiben liegen.
+        // .NET entpackt die WPF-DLLs nach %TEMP%\.net; räumt Windows dort auf, fehlen sie beim ersten Klick (DllNotFoundException). Geladen sind sie gesperrt
         foreach (var dll in new[] { "vcruntime140_cor3", "wpfgfx_cor3", "PresentationNative_cor3", "D3DCompiler_47_cor3", "PenImc_cor3" })
             System.Runtime.InteropServices.NativeLibrary.TryLoad(dll, typeof(App).Assembly, null, out _);
 #if DEBUG
@@ -128,7 +127,7 @@ public partial class App : Application
             _ = CheckUpdate(automatic: true);
         }
 #if DEBUG
-        if (e.Args.Contains("--demo")) // Beispiel-Übertragungen für Bilder und zum Ansehen
+        if (e.Args.Contains("--demo"))
         {
             Activity.Seen("Pixel 8");
             Activity.Add("alt.zip", Direction.Deleted, 0);
@@ -143,7 +142,7 @@ public partial class App : Application
         }
         if (e.Args.Contains("--flyout"))
         {
-            TrayPane.Pinned = true; // nur zum Ansehen beim Entwickeln
+            TrayPane.Pinned = true;
             TrayPane.Toggle<Flyout>();
         }
 #endif
@@ -224,7 +223,6 @@ public partial class App : Application
         }
     }
 
-    /// <summary>Kurze Windows-Meldung am Tray-Symbol.</summary>
     public void Tell(string text) => _tray?.Tell(text);
 
     /// <summary>Datei vom Handy ist da (aus dem Server-Thread): als Meldung, mehrere kurz nacheinander zusammen.</summary>

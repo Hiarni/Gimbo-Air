@@ -4,8 +4,7 @@
              ThemeMode="System"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
-        <!-- Eigenes Design „Air“: Fluent von Windows. Der Verlauf Himmelblau -> Violett -> Minze nur fürs Markenzeichen (Linie oben, Symbol);
-             Schalter und Balken einfarbig gedämpft (AirAccent), wie am Handy -->
+        <!-- Verlauf nur fürs Markenzeichen (Linie oben, Symbol); Schalter und Balken einfarbig gedämpft (AirAccent) wie am Handy -->
         <LinearGradientBrush x:Key="AirGradient" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#4F8CFF" Offset="0" />
             <GradientStop Color="#7B6CFF" Offset="0.55" />
@@ -37,7 +36,6 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         </Style>
-        <!-- Karte im Flyout -->
         <Style x:Key="Group" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -52,7 +50,7 @@
             <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
         </Style>
-        <!-- Runder Hintergrund für ein Symbol (Farbe je Richtung kommt aus dem Code) -->
+        <!-- Farbe je Richtung setzt der Code -->
         <Style x:Key="Bubble" TargetType="Border">
             <Setter Property="Width" Value="32" />
             <Setter Property="Height" Value="32" />
@@ -60,7 +58,6 @@
             <Setter Property="Margin" Value="0,0,12,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <!-- Zeile im Rechtsklick-Menü -->
         <Style x:Key="MenuRow" TargetType="Button">
             <Setter Property="Margin" Value="6,0" />
             <Setter Property="Padding" Value="10,8" />
@@ -88,7 +85,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- Schlichter Text-Knopf („Verlauf leeren“, ✕) -->
         <Style x:Key="Link" TargetType="Button">
             <Setter Property="Foreground" Value="#5B8CFF" />
             <Setter Property="Cursor" Value="Hand" />
@@ -108,7 +104,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- Schalter im Air-Verlauf statt Häkchen -->
         <Style x:Key="Switch" TargetType="CheckBox">
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Cursor" Value="Hand" />

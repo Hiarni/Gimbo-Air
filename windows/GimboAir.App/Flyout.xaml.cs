@@ -6,7 +6,7 @@ using GimboAir.App.Services;
 
 namespace GimboAir.App;
 
-/// <summary>Klick aufs Tray-Symbol: Gerät, was gerade läuft, die letzten Übertragungen, Ordner. Schließt sich, sobald woanders hingeklickt wird.</summary>
+/// <summary>Klick aufs Tray-Symbol; schließt sich, sobald woanders hingeklickt wird.</summary>
 public partial class Flyout : TrayPane
 {
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(500) };

@@ -1,10 +1,5 @@
-; Gimbo Air - Setup (Inno Setup 6), abgeleitet vom Setup von Gimbo Audioman
-; Gebaut im GitHub-Workflow nach "dotnet publish":
-;   iscc /DAppVersion=0.1.0 /DSourceDir=..\..\publish windows\installer\GimboAir.iss
-; Ergebnis: setup-out\Gimbo-Air-Setup.exe (der Workflow benennt sie mit Version um). Die AppId ist fest (Updates).
-;
-; Installiert für den angemeldeten Benutzer nach "%LOCALAPPDATA%\Programs\Gimbo Air", ohne Administratorrechte.
-; Darum keine Firewall-Regel: Windows fragt beim ersten Start selbst, ob Gimbo Air ins private Netzwerk darf.
+; Gimbo Air Setup (Inno Setup 6): iscc /DAppVersion=<Version> /DSourceDir=..\..\publish windows\installer\GimboAir.iss
+; Je Benutzer ohne Adminrechte, darum keine Firewall-Regel (Windows fragt beim ersten Start). AppId nie ändern, sonst kein Update.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -55,7 +50,6 @@ OutputDir=..\..\setup-out
 OutputBaseFilename=Gimbo-Air-Setup
 Compression=lzma2/max
 SolidCompression=yes
-; Läuft Gimbo Air noch, schließt Setup es über den Restart Manager
 CloseApplications=force
 RestartApplications=no
 ShowLanguageDialog=auto
@@ -70,7 +64,7 @@ de.Autostart=Mit Windows starten (still im Infobereich)
 en.Autostart=Start with Windows (quietly in the tray)
 
 [Tasks]
-; Ohne Autostart gleicht nichts ab, solange das Programm nicht läuft: darum vorausgewählt
+; Vorausgewählt: ohne laufendes Programm gleicht nichts ab
 Name: "autostart"; Description: "{cm:Autostart}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
@@ -86,6 +80,6 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [Registry]
-; Gleicher Eintrag wie „Mit Windows starten“ im Programm (Autostart.cs); beim Deinstallieren wird er entfernt
+; Derselbe Eintrag wie „Mit Windows starten“ im Programm
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Gimbo Air"; ValueData: """{app}\{#AppExe}"" --tray"; Tasks: autostart
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Gimbo Air"; Flags: uninsdeletevalue

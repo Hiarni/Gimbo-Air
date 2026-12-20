@@ -4,10 +4,7 @@ using Microsoft.Win32;
 
 namespace GimboAir.App.Services;
 
-/// <summary>
-/// In den Windows-Papierkorb statt endgültig löschen (still, ohne Rückfrage und ohne Fehlerfenster). USB-Sticks und Netzlaufwerke
-/// haben keinen: dort wie am Handy in .gimbo-papierkorb im Air-Ordner, so lange wie eingestellt (<see cref="Days"/>, Standard 30 Tage).
-/// </summary>
+/// <summary>In den Windows-Papierkorb statt endgültig löschen; USB-Sticks und Netzlaufwerke haben keinen: dort wie am Handy in .gimbo-papierkorb für <see cref="Days"/> Tage.</summary>
 public static class Recycle
 {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -76,10 +73,7 @@ public static class Recycle
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern bool GetVolumeNameForVolumeMountPoint(string mountPoint, StringBuilder name, int size);
 
-    /// <summary>
-    /// Nimmt der Windows-Papierkorb die Datei wirklich? Ist er abgeschaltet oder die Datei größer als er fassen darf, löscht Windows
-    /// still endgültig. Die Grenzen stehen je Laufwerk in der Registry; fehlen sie, gilt der Standard (5 % des Laufwerks).
-    /// </summary>
+    /// <summary>Abgeschaltet oder zu klein löscht der Windows-Papierkorb still endgültig; Grenzen je Laufwerk in der Registry, sonst 5 % des Laufwerks.</summary>
     private static bool Fits(string path)
     {
         try
@@ -162,7 +156,6 @@ public static class Recycle
         return (files.Count, files.Sum(f => f.Length));
     }
 
-    /// <summary>Eigenen Papierkorb von Hand leeren.</summary>
     public static void Empty(params string[] roots)
     {
         foreach (var root in roots)

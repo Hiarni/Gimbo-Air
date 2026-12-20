@@ -49,10 +49,9 @@ data class Pc(val name: String, val fingerprint: String, val host: String, val p
 object Air {
     private val running = AtomicBoolean(false)
 
-    /** Läuft gerade ein Abgleich? */
     val busy get() = running.get()
 
-    /** Was der letzte Abgleich geändert hat (Übertragungen, Löschungen, Kamera-Fotos): für die Meldung nach „Jetzt abgleichen“. */
+    /** Was der letzte Abgleich geändert hat, für die Meldung nach „Jetzt abgleichen“. */
     @Volatile
     var lastChanges = 0
         private set
@@ -89,7 +88,6 @@ object Air {
 
     fun setColumns(ctx: Context, n: Int) = prefs(ctx).edit().putInt("columns", n).apply()
 
-    /** Reihenfolge im Explorer. */
     fun sort(ctx: Context) = runCatching { Sort.valueOf(prefs(ctx).getString("sort", null)!!) }.getOrDefault(Sort.Name)
 
     fun setSort(ctx: Context, s: Sort) = prefs(ctx).edit().putString("sort", s.name).apply()
@@ -156,8 +154,6 @@ object Air {
         return out
     }
 
-    // ---------------------------------------------------------------- Koppeln
-
     fun newToken(): String = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
 
     /** Am PC nachfragen (blockiert, bis der PC antwortet); true = der PC hat zugelassen. Gespeichert wird erst mit [confirmPair]. */
@@ -188,8 +184,6 @@ object Air {
         _status.update { Status(phase = Phase.Unpaired) }
     }
 
-    // ---------------------------------------------------------------- Abgleich
-
     /** Im WLAN (oder am Kabel)? Nur dort kann der PC sein; unterwegs gar nicht erst suchen, das hält den Mobilfunk in Ruhe. */
     fun onLan(ctx: Context): Boolean {
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
@@ -214,8 +208,7 @@ object Air {
     /** Im Hintergrund abgleichen lassen (Job, braucht WLAN). */
     fun syncSoon(ctx: Context) = Background.now(ctx)
 
-    /** Ein Abgleich, blockierend (Job oder Thread der App). Läuft schon einer, passiert nichts. */
-    /** false, wenn schon ein Abgleich lief (dann nichts getan). */
+    /** Ein Abgleich, blockierend; false, wenn schon einer lief (dann nichts getan). */
     fun sync(ctx: Context, allowMassDelete: Boolean = false, ownDeletes: Boolean = false): Boolean {
         if (!running.compareAndSet(false, true)) return false
         syncNow(ctx, allowMassDelete, ownDeletes)
@@ -261,9 +254,9 @@ object Air {
                 }
                 var camSent = 0
                 val result = Syncer(c, store, base, Listener(ctx), more) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete, ownDeletes)
-                // Überschneidet sich der Kamera-Ordner mit dem Air-Ordner (später umgestellt), nicht: sonst ginge alles doppelt
+                // Überschneidet sich der Kamera-Ordner mit dem Air-Ordner, nicht: sonst ginge alles doppelt
                 cameraFolder(ctx)?.takeIf { hello.optBoolean("cam") && it.isDirectory && !it.startsWith(store.root) && !store.root.startsWith(it) }?.let { cam ->
-                    val f = File(ctx.filesDir, "kamera.json") // Stand je Kamera-Ordner, wie der Abgleich-Stand gespeichert
+                    val f = File(ctx.filesDir, "kamera.json") // Stand je Kamera-Ordner
                     val sent = BaseFile.load(f, cam.path).mapValuesTo(HashMap()) { Meta(it.value.size, it.value.pc) }
                     camSent = uploadCamera(c, cam, sent, Listener(ctx)) { BaseFile.save(f, cam.path, sent.mapValues { Base(it.value.size, it.value.mtime, 0) }) }
                 }
@@ -284,10 +277,7 @@ object Air {
     @Volatile
     private var lastRev = -1L
 
-    /**
-     * Änderungen am PC beobachten: eine offene Anfrage, die der PC beantwortet, sobald sich etwas tut (spätestens nach 4 min; PCs vor 0.3 werden alle 3 s gefragt).
-     * Ist der PC nicht erreichbar, werden die Pausen länger (bis [retry] × 4); ohne WLAN wartet die Schleife auf [kick].
-     */
+    /** Änderungen am PC beobachten (offene Warte-Anfrage, sonst alle 3 s fragen); PC weg: Pausen bis [retry] × 4, ohne WLAN auf [kick] warten. */
     fun watch(ctx: Context, retry: Long = 5000, alive: () -> Boolean) {
         val pc = pc(ctx) ?: return
         var pause = retry
@@ -339,8 +329,6 @@ object Air {
             if (keepHistory(ctx)) _history.update { (listOf(HistoryItem(path.substringAfterLast('/'), dir, System.currentTimeMillis())) + it).take(100) }
         }
     }
-
-    // ---------------------------------------------------------------- Verlauf (klein, als JSON)
 
     private var historyLoaded = false
 

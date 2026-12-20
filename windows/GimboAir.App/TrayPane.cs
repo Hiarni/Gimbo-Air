@@ -57,7 +57,6 @@ public class TrayPane : Window
 
     public static bool IsOpen<T>() where T : TrayPane => Open.ContainsKey(typeof(T));
 
-    /// <summary>Klick aufs Symbol: öffnen oder, wenn offen, schließen.</summary>
     public static void Toggle<T>() where T : TrayPane, new()
     {
         if (Open.TryGetValue(typeof(T), out var open))
@@ -90,11 +89,8 @@ public class TrayPane : Window
         Top = Math.Max(area.Top + 8, Math.Min(p.Y / dpi.DpiScaleY - ActualHeight, area.Bottom - ActualHeight - 8));
     }
 
-    // ---------------------------------------------------------------- gemeinsame Bausteine
-
     public static readonly Color Sky = Color.FromRgb(0x4F, 0x8C, 0xFF), Mint = Color.FromRgb(0x2F, 0xC9, 0xA0), Red = Color.FromRgb(0xE8, 0x6B, 0x6B);
 
-    /// <summary>Zustand für den Kopf von Menü und Flyout.</summary>
     public static (string Text, Color Dot) State()
     {
         var s = App.Settings;
@@ -132,14 +128,12 @@ public class TrayPane : Window
         VerticalAlignment = VerticalAlignment.Center,
     };
 
-    /// <summary>Runder getönter Hintergrund mit Symbol.</summary>
     public static void SetBubble(Border b, string glyph, Color c)
     {
         b.Background = new SolidColorBrush(Color.FromArgb(0x30, c.R, c.G, c.B));
         b.Child = Glyph(glyph, 14, new SolidColorBrush(c));
     }
 
-    /// <summary>Knopf-Inhalt mit Symbol davor.</summary>
     public static StackPanel IconText(string glyph, string text)
     {
         var p = new StackPanel { Orientation = Orientation.Horizontal };
@@ -151,7 +145,7 @@ public class TrayPane : Window
         return p;
     }
 
-    /// <summary>Fortschrittsbalken im Air-Verlauf: zwei Spalten im Verhältnis der Prozente.</summary>
+    /// <summary>Fortschrittsbalken: zwei Spalten im Verhältnis der Prozente.</summary>
     public static void SetBar(Grid bar, double percent)
     {
         if (bar.Children.Count == 0)

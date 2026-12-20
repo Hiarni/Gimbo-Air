@@ -3,7 +3,7 @@ using System.Windows.Threading;
 
 namespace GimboAir.App;
 
-/// <summary>„Pixel 8 möchte koppeln“ mit der Zahl zum Vergleichen. Ohne Antwort nach zwei Minuten: abgelehnt.</summary>
+/// <summary>Koppeln mit Zahl zum Vergleichen; ohne Antwort nach zwei Minuten abgelehnt.</summary>
 public partial class PairWindow : Window
 {
     private readonly TaskCompletionSource<bool> _result = new();

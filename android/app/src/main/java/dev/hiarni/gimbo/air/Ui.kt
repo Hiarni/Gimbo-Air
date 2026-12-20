@@ -97,8 +97,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
-// Eigenes Design „Air“ (nicht Gimbo-Stil): ruhige Flächen. Der Verlauf Himmelblau -> Violett -> Minze nur fürs Markenzeichen (Schriftzug, Symbol);
-// Knöpfe, Schalter und Auswahl einfarbig gedämpft in primary, wie bei Gimbo Auth.
+// Ruhige Flächen; der Verlauf Himmelblau -> Violett -> Minze nur fürs Markenzeichen, Bedienelemente einfarbig gedämpft in primary.
 
 val Sky = Color(0xFF4F8CFF)
 val Violet = Color(0xFF7B6CFF)
@@ -120,10 +119,7 @@ private val Dark = darkColorScheme(
 fun AirTheme(content: @Composable () -> Unit) =
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
 
-/** Deutsch bei deutscher Systemsprache, sonst Englisch (wie am PC). */
 fun t(de: String, en: String) = if (Locale.getDefault().language == "de") de else en
-
-// ---------------------------------------------------------------- Symbole (Material-Pfade, 24 × 24)
 
 private fun icon(path: String) = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
     .addPath(PathParser().parsePathString(path).toNodes(), fill = androidx.compose.ui.graphics.SolidColor(Color.Black)).build()
@@ -162,8 +158,6 @@ object Ic {
 
 val Coral = Color(0xFFF08A8A)
 val Amber = Color(0xFFE0A030)
-
-// ---------------------------------------------------------------- Bausteine
 
 @Composable
 fun Orb(icon: ImageVector, size: Dp = 52.dp, halo: Boolean = true) {
@@ -227,7 +221,6 @@ fun Header(title: String, action: (@Composable () -> Unit)? = null) {
 @Composable
 fun RoundAction(icon: ImageVector, label: String, busy: Boolean = false, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    // Läuft die Aktion, dreht sich das Symbol im Akzent, bis sie fertig ist
     val angle = if (busy) rememberInfiniteTransition(label = "dreh").animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "dreh").value else 0f
     Box(
         Modifier.size(44.dp).clip(CircleShape).background(if (busy) c.primary.copy(alpha = 0.14f) else c.surface)
@@ -251,8 +244,6 @@ fun fmtSize(b: Long): String = when {
 }
 
 fun fmtTime(ms: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(ms))
-
-// ---------------------------------------------------------------- Statuskarte
 
 /** Verbindung zum PC unter dem Titel. [modifier]: Seitenrand; im Raster des Explorers kommt der vom Raster. */
 @Composable
@@ -281,8 +272,6 @@ fun StatusCard(pcName: String, s: Status, modifier: Modifier = Modifier.padding(
         }
     }
 }
-
-// ---------------------------------------------------------------- Explorer
 
 /** Nur zum Filtern und für das Symbol: abgeglichen wird jedes Format, „Alle“ zeigt auch Unbekanntes. */
 enum class Filter(val de: String, val en: String, val ext: Set<String>) {
@@ -419,7 +408,6 @@ fun search(dir: File, query: String, filter: Filter, sort: Sort = Sort.Name, che
 /** Zuletzt gezeigte Ordner: zurück in einen großen Ordner ist so sofort da. */
 private val listings = LruCache<String, List<File>>(12)
 
-/** Inhalt einer Ordnerebene, wie der Explorer ihn zeigt (Ordner zuerst). */
 fun entries(dir: File, filter: Filter, sort: Sort = Sort.Name): List<File> =
     (dir.listFiles() ?: emptyArray()).filter { !it.name.startsWith(".gimbo") && !it.isHidden }
         .filter { it.isDirectory || filter == Filter.All || kind(it) == filter }
@@ -435,8 +423,7 @@ fun Explorer(
     sort: Sort = Sort.Name, onSort: (Sort) -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
-    // Ordner öffnen: kleine sofort (und der Screenshot-Test sieht sie so), schon besuchte aus dem Zwischenspeicher, große im Hintergrund;
-    // Neuladen nach jedem Abgleich ebenfalls im Hintergrund
+    // Kleine Ordner sofort laden (auch für den Screenshot-Test), besuchte aus dem Zwischenspeicher, große und Neuladen im Hintergrund
     val key = "${dir.path}|$filter|$sort"
     val first = remember(key) { listings.get(key) ?: if ((dir.list()?.size ?: 0) <= 400) entries(dir, filter, sort) else null } // null: lädt noch
     var level by remember(key) { mutableStateOf(first) } // je Ordner neu: sonst bliebe beim Wechsel zwischen zwei großen der alte Inhalt stehen
@@ -451,8 +438,7 @@ fun Explorer(
     val cols by rememberUpdatedState(columns)
     LazyVerticalGrid(
         GridCells.Fixed(columns), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
-        // Zwei Finger zoomen das Raster (auseinander = größer); ein Finger scrollt wie gewohnt
-        // Ganze Fläche, auch unter wenigen Dateien: sonst greift der Fingerzoom nur auf den Kacheln
+        // Zwei Finger zoomen das Raster; ganze Fläche, sonst greift der Fingerzoom nur auf den Kacheln
         modifier = Modifier.fillMaxSize().pointerInput(Unit) {
             awaitEachGesture {
                 var zoom = 1f
@@ -633,9 +619,6 @@ fun ListRow(f: File, on: Boolean, selecting: Boolean, onClick: () -> Unit, onLon
     }
 }
 
-// ---------------------------------------------------------------- Auswahl und Dateiaktionen
-
-/** Kopf während einer Auswahl: schließen, Anzahl, alle auswählen. */
 @Composable
 fun SelectionHeader(count: Int, onClose: () -> Unit, onAll: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -747,7 +730,6 @@ fun AddSheet(onFiles: () -> Unit, onFolder: () -> Unit, onNewFolder: () -> Unit,
 
 private data class Opt(val ic: ImageVector, val tint: Color, val title: String, val sub: String, val action: () -> Unit)
 
-/** Karte über den Dateien, wenn es eine neue Version gibt. */
 @Composable
 fun UpdateCard(state: UpdateState, onInstall: () -> Unit) {
     val info = Updater.infoOf(state) ?: return
@@ -780,7 +762,7 @@ fun UpdateCard(state: UpdateState, onInstall: () -> Unit) {
     }
 }
 
-/** Eingebauter Changelog: alle Versionen zugeklappt, Tippen klappt auf (Muster aus Gimbo Wall). */
+/** Eingebauter Changelog: alle Versionen zugeklappt, Tippen klappt auf. */
 @Composable
 fun ChangelogCard(entries: List<ChangelogEntry>, initiallyOpen: Set<String> = emptySet(), olderOpen: Boolean = false) {
     val c = MaterialTheme.colorScheme
@@ -831,8 +813,6 @@ fun ChangelogCard(entries: List<ChangelogEntry>, initiallyOpen: Set<String> = em
     }
 }
 
-// ---------------------------------------------------------------- Verlauf
-
 @Composable
 fun HistoryScreen(pcName: String, status: Status, items: List<HistoryItem>, keep: Boolean = true) {
     val c = MaterialTheme.colorScheme
@@ -871,8 +851,6 @@ fun HistoryScreen(pcName: String, status: Status, items: List<HistoryItem>, keep
         }
     }
 }
-
-// ---------------------------------------------------------------- Einstellungen
 
 @Composable
 fun SettingsScreen(
@@ -983,7 +961,6 @@ fun SettingsScreen(
             }
         }
         if (changelog.isNotEmpty()) ChangelogCard(changelog)
-        // Info-Karte wie in der Gimbo-Familie (Audioman): Icon, Version, ein Satz, GitHub
         val uri = LocalUriHandler.current
         Card(Modifier.padding(16.dp, 8.dp, 16.dp, 0.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1016,7 +993,6 @@ fun SettingsScreen(
     }
 }
 
-/** Runder Knopf für die Rastergröße (− / +). */
 @Composable
 fun ZoomButton(sign: String, label: String, enabled: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -1074,8 +1050,6 @@ fun Confirm(title: String, text: String, ok: String, onOk: () -> Unit, onCancel:
     )
 }
 
-// ---------------------------------------------------------------- Ordner wählen (eigener kleiner Browser)
-
 @Composable
 fun FolderPicker(
     dir: File, top: File, onOpen: (File) -> Unit, onPick: (File) -> Unit, onCancel: () -> Unit,
@@ -1115,8 +1089,6 @@ fun FolderPicker(
         }
     }
 }
-
-// ---------------------------------------------------------------- Einstieg: Zugriff, PC suchen, koppeln
 
 @Composable
 fun Centered(content: @Composable () -> Unit, buttons: @Composable () -> Unit) {
@@ -1252,8 +1224,6 @@ fun PairScreen(step: PairStep, onSearch: () -> Unit, onChoose: (FoundPc) -> Unit
         }) { AirButton(t("Nochmal suchen", "Search again"), onClick = onSearch) }
     }
 }
-
-// ---------------------------------------------------------------- Untere Leiste
 
 enum class Tab { Files, History, Settings }
 

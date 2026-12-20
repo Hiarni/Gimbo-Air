@@ -21,9 +21,7 @@ import java.util.Base64
 import java.net.HttpURLConnection
 import java.net.URL
 
-// App-Update von GitHub wie bei Gimbo Launcher (dort Updater.kt/ApkInstall.kt), gekürzt auf das eigene Update
-
-/** [signed]: Die Prüfsumme [sha256] trägt eine gültige Gimbo-Signatur (gemeinsamer Schlüssel aller Gimbo-Apps). */
+/** [signed]: Die Prüfsumme [sha256] trägt eine gültige Gimbo-Signatur. */
 data class UpdateInfo(val version: String, val url: String, val size: Long, val notes: List<String>, val sha256: String? = null, val signed: Boolean = false)
 
 sealed interface UpdateState {
@@ -41,7 +39,7 @@ object Updater {
     private const val EVERY = 3 * 60 * 60 * 1000L
     private const val ACTION = "dev.hiarni.gimbo.air.UPDATE"
 
-    /** Öffentlicher Gimbo-Release-Schlüssel (ECDSA P-256), derselbe wie am PC und in Gimbo Wall. Nie austauschen: sonst nimmt die App kein Update mehr an. */
+    /** Öffentlicher Gimbo-Release-Schlüssel (ECDSA P-256). Nie austauschen: sonst nimmt die App kein Update mehr an. */
     const val KEY = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY17IkfehibhVpfmGC4h0kt1b6QXaCzVynZzdr0Ibz7iSvvnkT+8VSGMuR5zUBccxXTsyIMCxtP+lw90BXVDVWg=="
 
     var state by mutableStateOf<UpdateState>(UpdateState.Idle)
@@ -57,11 +55,11 @@ object Updater {
 
     private val busy get() = state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing
 
-    /** Beim Öffnen der App: höchstens alle 3 Stunden bei GitHub fragen (blockiert, im Thread aufrufen). */
+    /** Höchstens alle 3 Stunden bei GitHub fragen; blockiert, im Thread aufrufen. */
     fun checkIfDue(ctx: Context) {
         val p = ctx.getSharedPreferences("air", Context.MODE_PRIVATE)
         val age = System.currentTimeMillis() - p.getLong("updateChecked", 0)
-        if (age in 0 until EVERY && state != UpdateState.Idle) return // nach einem Neustart der App einmal fragen, sonst alle 3 Stunden
+        if (age in 0 until EVERY && state != UpdateState.Idle) return // nach einem Neustart der App immer einmal fragen
         check(ctx)
     }
 
@@ -79,7 +77,7 @@ object Updater {
         }
     }
 
-    /** Laden, prüfen, an Androids Installer geben (blockiert; im Thread aufrufen). */
+    /** Laden, prüfen, an Androids Installer geben; blockiert, im Thread aufrufen. */
     fun install(ctx: Context) {
         val info = infoOf(state) ?: return
         if (state is UpdateState.Downloading || state is UpdateState.Installing) return
@@ -148,10 +146,7 @@ object Updater {
     fun trusted(tag: String, name: String, sha: String?, body: String?, key: String = KEY) =
         sha != null && tag.isNotEmpty() && name.contains("-$tag", ignoreCase = true) && isSigned(body, name, sha, key)
 
-    /**
-     * Am Ende der Release-Notizen steht ein versteckter Block, eine Zeile je Paket: „<Name> <Signatur base64>“, signiert über
-     * „<Name>\n<sha256 klein>“ (wie am PC). Die Signatur kommt aus .NET als r||s (64 Bytes), Java erwartet DER.
-     */
+    /** Versteckte Zeile je Paket „<Name> <Signatur base64>“ über „<Name>\n<sha256 klein>“; .NET liefert r||s (64 Bytes), Java erwartet DER. */
     fun isSigned(notes: String?, name: String, sha: String, key: String = KEY): Boolean {
         val m = Regex("^${Regex.escape(name)} ([A-Za-z0-9+/]+={0,2})\\s*$", RegexOption.MULTILINE).find(notes ?: return false) ?: return false
         return runCatching {

@@ -4,10 +4,7 @@ using System.Text;
 
 namespace GimboAir.App.Services;
 
-/// <summary>
-/// Eigenes Zertifikat des PCs für die Verschlüsselung. Liegt im Zertifikatsspeicher des Benutzers (Schlüssel von Windows geschützt).
-/// Das Handy merkt sich beim Koppeln den Fingerabdruck und spricht danach nur mit genau diesem PC.
-/// </summary>
+/// <summary>Eigenes Zertifikat im Speicher des Benutzers (Schlüssel von Windows geschützt); das Handy merkt sich beim Koppeln den Fingerabdruck und spricht nur mit genau diesem PC.</summary>
 public static class Cert
 {
     private const string Subject = "CN=Gimbo Air";
@@ -32,8 +29,7 @@ public static class Cert
 
     public static string Fingerprint(X509Certificate2 cert) => Convert.ToHexStringLower(SHA256.HashData(cert.RawData));
 
-    /// <summary>Die Zahl zum Vergleichen beim Koppeln. Das Handy rechnet sie aus dem Fingerabdruck, den es selbst sieht:
-    /// sitzt jemand dazwischen, sieht es einen anderen und die Zahlen passen nicht.</summary>
+    /// <summary>Zahl zum Vergleichen beim Koppeln; das Handy rechnet sie gleich aus dem Fingerabdruck, den es sieht: sitzt jemand dazwischen, passen die Zahlen nicht.</summary>
     public static string PairCode(string fingerprint, string token)
     {
         var h = SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint + ":" + token));

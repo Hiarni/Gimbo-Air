@@ -1,9 +1,8 @@
-// Gimbo Air: Handy-App (Android). Gleicht den Air-Ordner mit dem PC im selben WLAN ab und zeigt ihn als Datei-Explorer.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
-    // Screenshots für die README (nur Unit-Tests, nicht in der APK)
+    // README-Screenshots, nur in Unit-Tests
     id("app.cash.paparazzi")
 }
 
@@ -16,12 +15,11 @@ android {
         minSdk = 26
         targetSdk = 35
         versionName = "1.3.3"
-        // Aus der Version berechnet (0.4.7 -> 407), damit sie nie wie bei 0.4.6 vergessen wird: Android installiert nur höhere Nummern
+        // Aus der Version berechnet (0.4.7 -> 407): Android installiert nur höhere Nummern
         versionCode = versionName!!.split('.').map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
     }
 
-    // Signatur wie in der Gimbo-Familie: Schlüssel nicht im Repo (lokal ~/.gradle/gradle.properties, bei GitHub als Secret).
-    // Ohne Schlüssel baut Gradle mit dem Debug-Schlüssel.
+    // Schlüssel nicht im Repo (lokal ~/.gradle/gradle.properties, bei GitHub als Secret); ohne ihn baut Gradle mit dem Debug-Schlüssel
     val gimboKey = providers.gradleProperty("gimboStoreFile").orNull
     signingConfigs {
         if (gimboKey != null) create("gimbo") {
@@ -82,7 +80,6 @@ dependencies {
     testImplementation("org.json:json:20240303") // org.json gibt es auf dem Handy, in Unit-Tests nur als Attrappe
 }
 
-// Unit-Tests nur für Debug
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
 }

@@ -5,7 +5,7 @@ using GimboAir.App.Services;
 
 namespace GimboAir.App;
 
-/// <summary>Kleines Fenster über dem Infobereich, solange übertragen wird. Nimmt nie den Fokus, abschaltbar in den Einstellungen.</summary>
+/// <summary>Fortschritt über dem Infobereich, solange übertragen wird; nimmt nie den Fokus.</summary>
 public partial class ProgressToast : TrayPane
 {
     private static ProgressToast? _win;

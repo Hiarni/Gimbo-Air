@@ -11,11 +11,11 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
-// Abgleich, vom Handy gesteuert. Ohne Android-Klassen (Tests laufen gegen den echten PC).
+// Abgleich, vom Handy gesteuert; ohne Android-Klassen, damit Tests gegen den echten PC laufen.
 
 data class Meta(val size: Long, val mtime: Long)
 
-/** Gleichzeitige Verbindungen beim Übertragen (gemessen mit 5 ms WLAN-Laufzeit, 1500 kleine Dateien: 1 → 61 ms, 4 → 16 ms, 8 → 8,6 ms je Datei). */
+/** Gleichzeitige Verbindungen beim Übertragen: bei vielen kleinen Dateien zählt die Wartezeit je Datei, 8 statt 1 ist etwa 7-mal so schnell. */
 const val PARALLEL = 8
 
 /** Stand nach dem letzten gemeinsamen Abgleich: Größe und die Zeit, die die Datei am PC und am Handy hatte. */
@@ -42,11 +42,8 @@ sealed interface Act {
 /** [held] = Löschungen, die wegen ihrer Menge zurückgehalten wurden (z. B. PC-Ordner plötzlich leer). */
 data class Plan(val acts: List<Act>, val held: Int)
 
-/**
- * Drei-Wege-Vergleich PC / Handy / letzter gemeinsamer Stand. Geändert heißt: anders als im gemerkten Stand.
- * Nur eine Seite geändert → übernehmen; beide → Änderung schlägt Löschung, sonst beide Fassungen behalten.
- */
-/** [ownDeletes] = gerade selbst in der App gelöscht oder verschoben: viele Löschungen am PC sind gewollt, viele vom PC aber trotzdem nur nach Rückfrage. */
+/** Drei-Wege-Vergleich PC / Handy / letzter gemeinsamer Stand: eine Seite geändert → übernehmen; beide → Änderung schlägt Löschung, sonst beide Fassungen behalten. */
+/** [ownDeletes]: gerade in der App gelöscht oder verschoben, viele Löschungen am PC sind dann gewollt (vom PC weiter nur nach Rückfrage). */
 fun plan(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, Base>, allowMassDelete: Boolean = false, ownDeletes: Boolean = false): Plan {
     val acts = ArrayList<Act>()
     for (p in (remote.keys + local.keys + base.keys).toSortedSet()) {
@@ -96,7 +93,6 @@ interface Store {
     fun dropPart(path: String, key: String)
     fun trash(path: String)
 
-    /** Freier Platz für Downloads. */
     fun free(): Long = Long.MAX_VALUE
 }
 
@@ -114,11 +110,7 @@ interface SyncListener {
 /** [noSpace] = Downloads, die wegen vollem Speicher warten. */
 data class SyncResult(val up: Int, val down: Int, val deleted: Int, val held: Int, val skipped: Int, val noSpace: Int = 0)
 
-/**
- * Führt einen Plan aus und hält den gemeinsamen Stand nach. Netzfehler brechen ab (der Stand bis dahin bleibt), abgelehnte Dateien werden übersprungen.
- * Übertragungen laufen über bis zu [PARALLEL] Verbindungen gleichzeitig ([connect] öffnet weitere, schon angemeldet): bei vielen kleinen Dateien
- * zählt die Wartezeit je Datei mehr als die Bandbreite.
- */
+/** Führt einen Plan aus und hält den Stand nach: Netzfehler brechen ab (Stand bleibt), abgelehnte Dateien werden übersprungen; bis zu [PARALLEL] Verbindungen gleichzeitig. */
 class Syncer(
     private val client: AirClient, private val store: Store, private val base: MutableMap<String, Base>, private val listener: SyncListener,
     private val connect: (() -> AirClient)? = null, private val saveBase: () -> Unit,
@@ -134,8 +126,7 @@ class Syncer(
         val remote = client.list()
         val local = store.list()
         val plan = plan(remote, local, base, allowMassDelete, ownDeletes)
-        // Die Kopie „X (PC)“ eines Konflikts ersetzt der Konflikt selbst: ein Hoch- oder Herunterladen derselben Kopie im selben Lauf
-        // arbeitete mit veralteten Angaben (abgeschnittene Datei am PC). Sie kommt beim nächsten Abgleich dran
+        // Die Kopie „X (PC)“ ersetzt der Konflikt selbst; im selben Lauf übertragen, arbeitete sie mit veralteten Angaben. Sie kommt beim nächsten Abgleich dran
         val copies = plan.acts.filterIsInstance<Act.Conflict>().mapTo(HashSet()) { conflictName(it.path) }
         val (all, rest) = plan.acts.filter { it is Act.Conflict || it.path !in copies }.partition { it is Act.Download || it is Act.Upload }
         val (moves, noSpace) = fitSpace(all, remote, store.free())
@@ -194,8 +185,7 @@ class Syncer(
                     val got = download(c, a.path, copy, remote.getValue(a.path), local[copy], report = false) // Kopie vom letzten Konflikt wird ersetzt
                     if (got != null) {
                         upload(c, copy, got, report = false)
-                        // PC-Fassung ist jetzt als Kopie gesichert: scheitert gleich das Hochladen (am PC in Excel offen), nächstes Mal nur noch das,
-                        // statt jedes Mal eine neue Kopie und eine weitere in beiden Papierkörben
+                        // PC-Fassung ist als Kopie gesichert: scheitert das Hochladen, nächstes Mal nur noch das statt jedes Mal einer neuen Kopie
                         remember { base[a.path] = Base(remote.getValue(a.path).size, remote.getValue(a.path).mtime, -1) }
                         upload(c, a.path, local.getValue(a.path), report = false)
                         down.incrementAndGet()
@@ -224,7 +214,7 @@ class Syncer(
     /** Stand ändern (mehrere Verbindungen gleichzeitig) und ab und zu sichern, damit ein Abbruch wenig wiederholt. */
     private fun remember(change: () -> Unit) = synchronized(base) {
         change()
-        // Alle 5 s oder 500 Änderungen: nach Anzahl allein wäre es bei 20.000 Dateien 1.000-mal die ganze Datei, nach Zeit allein ginge bei einem Absturz viel verloren
+        // Alle 5 s oder 500 Änderungen: nur nach Anzahl würde bei 20.000 Dateien zu oft gesichert, nur nach Zeit ginge bei einem Absturz viel verloren
         if (++unsaved >= 500 || System.nanoTime() - saved > 5_000_000_000L) {
             saveBase()
             saved = System.nanoTime()
@@ -232,8 +222,7 @@ class Syncer(
         }
     }
 
-    /** PC-Datei [remotePath] nach [localPath]; null, wenn sie sich seit der Liste geändert hat (kommt beim nächsten Mal). */
-    /** [l] = Fassung am Handy laut Liste (null = keine): nur die wird ersetzt. */
+    /** PC-Datei nach [localPath], ersetzt am Handy nur die Fassung [l]; null, wenn sie sich seit der Liste geändert hat (kommt beim nächsten Mal). */
     private fun download(client: AirClient, remotePath: String, localPath: String, r: Meta, l: Meta?, report: Boolean = true): Meta? {
         val key = sha256Hex("$remotePath|${r.size}|${r.mtime}".toByteArray()).take(24)
         var ok = false
@@ -242,7 +231,7 @@ class Syncer(
         try {
             local(localPath) { store.appendPart(localPath, key) }.use { out ->
                 client.get(remotePath, have, r) { head, body ->
-                    if (head != r) return@get // Datei am PC inzwischen anders (PCs vor 1.3): Rest verwerfen, nächster Abgleich holt die neue
+                    if (head != r) return@get // Datei am PC inzwischen anders: Rest verwerfen, nächster Abgleich holt die neue
                     val buf = ByteArray(256 * 1024)
                     var done = have
                     while (true) {
@@ -302,10 +291,7 @@ fun fitSpace(moves: List<Act>, remote: Map<String, Meta>, free: Long): Pair<List
     return keep to skipped
 }
 
-/**
- * Kamera-Upload: Dateien aus [root] (z. B. DCIM/Camera) gehen nur zum PC, in dessen Kamera-Ordner; nichts kommt zurück, Löschen am Handy
- * lässt sie am PC. [sent] = schon geschickt (Größe, Zeit). Versteckte Dateien (.pending-…, .trashed-…, .thumbnails) bleiben außen vor.
- */
+/** Kamera-Upload: Dateien aus [root] gehen nur in den Kamera-Ordner des PCs, nichts kommt zurück, Löschen am Handy lässt sie am PC; versteckte (.pending-…, .trashed-…) bleiben außen vor. */
 fun uploadCamera(client: AirClient, root: File, sent: MutableMap<String, Meta>, listener: SyncListener, save: () -> Unit): Int {
     val files = scan(root, ".")
     sent.keys.retainAll(files.keys) // am Handy gelöscht: vergessen (bleibt am PC)

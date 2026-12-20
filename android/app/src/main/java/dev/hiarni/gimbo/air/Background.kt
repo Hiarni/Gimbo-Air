@@ -15,9 +15,8 @@ import android.net.NetworkRequest
 import android.os.Build
 
 /**
- * Abgleich ohne offene App, nur mit Bordmitteln (kein Google-Dienst):
- * - sobald das Handy ein WLAN betritt (Netzwerk-Rückruf per PendingIntent, auch wenn die App nicht läuft),
- * - etwa alle 15 Minuten, solange WLAN da ist (JobScheduler, übersteht Neustarts).
+ * Abgleich ohne offene App und ohne Google-Dienste: beim Betreten eines WLANs (Netzwerk-Rückruf per PendingIntent, auch ohne
+ * laufende App) und etwa alle 15 Minuten bei WLAN (JobScheduler, übersteht Neustarts).
  */
 object Background {
     private const val PERIODIC = 1

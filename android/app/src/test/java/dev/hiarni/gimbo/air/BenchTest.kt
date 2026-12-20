@@ -145,7 +145,7 @@ class BenchTest {
             ms("get") { c.get("gut.txt", 0) { _, b -> b.readBytes() } }
             var i = 0
             ms("put (neue Datei)") { c.put("neu/${i++}.txt", Meta(5, 1_700_000_000_000), { "hallo".byteInputStream() }) }
-            // Hinweis: am PC kostet das Öffnen frisch geschriebener Dateien ~3,5 ms (Virenscanner); darum wirkt „klein hoch“ hier langsamer als am Handy
+            // Am PC kostet das Öffnen frisch geschriebener Dateien ~3,5 ms (Virenscanner): „klein hoch“ wirkt hier langsamer als am Handy
             val k40 = Random(3).nextBytes(40 * 1024)
             ms("put 40 KB") { c.put("neu/${i++}.bin", Meta(k40.size.toLong(), 1_700_000_000_000), { k40.inputStream() }) }
             ms("get 40 KB") { c.get("neu/${i - 1}.bin", 0) { _, b -> b.readBytes() } }

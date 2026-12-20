@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace GimboAir.App.Services;
 
-/// <summary>Liest den eingebauten Changelog: je Version Hauptpunkte und Fehlerbehebungen (wie Gimbo Wall).</summary>
+/// <summary>Liest den eingebauten Changelog: je Version Hauptpunkte und Fehlerbehebungen.</summary>
 public static partial class ChangelogNotes
 {
     public sealed record Entry(string Version, string[] Points, string[] Fixes);

@@ -10,11 +10,7 @@ using System.Text.RegularExpressions;
 
 namespace GimboAir.App.Services;
 
-/// <summary>
-/// Der PC wartet, das Handy fragt: verschlüsselte Verbindung (TLS mit eigenem Zertifikat), je Anfrage eine Zeile JSON,
-/// danach bei Bedarf die Bytes einer Datei. Befehle: pair, hello, rev, wait, list, get, put, del, unpair.
-/// Ohne „hello“ mit gültigem Schlüssel gibt es außer „pair“ nichts.
-/// </summary>
+/// <summary>TLS mit eigenem Zertifikat, je Anfrage eine Zeile JSON, danach bei Bedarf die Bytes einer Datei; ohne „hello“ mit gültigem Schlüssel gibt es außer „pair“ nichts.</summary>
 public sealed class Server : IDisposable
 {
     public const int DefaultPort = 47820;
@@ -66,8 +62,7 @@ public sealed class Server : IDisposable
                 InternalBufferSize = 64 * 1024,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size | NotifyFilters.LastWrite,
             };
-            // Eigene Hilfsdateien (halbe Übertragungen, Papierkorb) zählen nicht: sonst weckt ein Hochladen, das am Ende scheitert (Datei in
-            // Excel offen), das Handy sofort zum nächsten Abgleich, endlos. Fertige Dateien kommen als Umbenennen mit ihrem echten Namen
+            // Eigene Hilfsdateien zählen nicht, sonst weckt ein scheiterndes Hochladen das Handy endlos; fertige Dateien kommen als Umbenennen mit echtem Namen
             static bool Own(string? name) => (name ?? "").Split('\\', '/').Any(d => d.StartsWith(SafePath.Own, StringComparison.OrdinalIgnoreCase));
             FileSystemEventHandler bump = (_, e) =>
             {
@@ -201,11 +196,8 @@ public sealed class Server : IDisposable
         }
     }
 
-    /// <summary>
-    /// Bei offener App: antwortet, sobald sich im Ordner etwas getan hat und 0,5 s Ruhe ist (eine Kopie vieler Dateien = ein Abgleich),
-    /// spätestens nach 20 s. So kommt eine Änderung am PC sofort am Handy an, ohne dass es dauernd fragt.
-    /// </summary>
-    /// <param name="max">Höchstens so viele Sekunden offen halten; neue Apps schicken 240 (seltener aufwachen schont den Akku), alte nichts.</param>
+    /// <summary>Antwortet, sobald sich im Ordner etwas getan hat und 0,5 s Ruhe ist (eine Kopie vieler Dateien = ein Abgleich).</summary>
+    /// <param name="max">Höchstens so viele Sekunden offen halten; neue Apps schicken 240 (schont den Akku), alte nichts (20).</param>
     private async Task<long> WaitForChange(long since, int max)
     {
         var until = DateTime.UtcNow.AddSeconds(Math.Clamp(max, 1, 300));
@@ -312,7 +304,7 @@ public sealed class Server : IDisposable
         }
     }
 
-    /// <summary>Halbe Übertragungen, die nie fortgesetzt wurden (Datei am Handy inzwischen geändert oder gelöscht), nach 7 Tagen weg; wie am Handy.</summary>
+    /// <summary>Nie fortgesetzte halbe Übertragungen nach 7 Tagen weg, wie am Handy.</summary>
     public static void CleanParts(params string[] roots)
     {
         var old = DateTime.UtcNow.AddDays(-7);
@@ -391,8 +383,7 @@ public sealed class Server : IDisposable
         }
         var dir = Path.GetDirectoryName(full)!;
         Directory.CreateDirectory(dir);
-        // Halbe Übertragung: Größe, Zeit und Name stecken im Namen (als kurzer Hash wie am Handy, lange Namen kämen sonst über 255 Zeichen),
-        // so wird nur dieselbe Fassung fortgesetzt
+        // Größe, Zeit und Name als kurzer Hash im Namen (wie am Handy, sonst über 255 Zeichen): fortgesetzt wird nur dieselbe Fassung
         var key = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{size}|{m}|{Path.GetFileName(full)}"));
         var part = Path.Combine(dir, $"{SafePath.Own}-part-{Convert.ToHexString(key)[..24]}");
         // Möglichst wenige Dateisystem-Aufrufe je Datei (jeder kostet, mit Virenscanner erst recht): bei vielen kleinen Dateien zählt das
@@ -426,8 +417,7 @@ public sealed class Server : IDisposable
             if (big) File.SetAttributes(part, FileAttributes.Normal);
             if (cam)
             {
-                // Kamera: „Name.jpg“, „Name (2).jpg“ … sind Fotos mit gleichem Namen (Kamera zählt neu). Dasselbe Foto noch einmal geschickt
-                // (Handy neu eingerichtet): nur verwerfen. Am Handy bearbeitet: genau die zuletzt geschickte Fassung ersetzen (ws/wm), sonst beide behalten
+                // „Name (2).jpg“ … sind Fotos gleichen Namens; dasselbe Foto erneut: verwerfen; am Handy bearbeitet: zuletzt geschickte Fassung (ws/wm) ersetzen
                 var names = Versions(full);
                 var at = File.GetLastWriteTimeUtc(part);
                 known = names.Any(f => Same(f, size, at));

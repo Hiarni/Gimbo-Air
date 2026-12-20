@@ -13,17 +13,13 @@ import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 
 /**
- * Der Air-Ordner als normaler Ordner (am Handy mit „Zugriff auf alle Dateien“, in den Tests ein Temp-Ordner).
- * Hilfsdateien liegen unter .gimbo-… und werden nie abgeglichen: halbe Übertragungen und der Papierkorb (30 Tage).
- * [changed] meldet neue oder entfernte Dateien (am Handy: Medienscanner, damit die Galerie sie sieht).
+ * Hilfsdateien unter .gimbo-… (halbe Übertragungen, Papierkorb) werden nie abgeglichen.
+ * [changed] meldet neue oder entfernte Dateien (am Handy für den Medienscanner, damit die Galerie sie sieht).
  */
 class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : Store {
     val bin = File(root, ".gimbo-papierkorb")
 
-    /**
-     * Alle Dateien mit Größe und Zeit. Ein Systemaufruf je Datei (statt drei mit File): bei zehntausenden Dateien spürbar.
-     * Räumt nebenbei halbe Übertragungen weg, die seit einer Woche liegen (spart einen zweiten Durchlauf).
-     */
+    /** Räumt nebenbei halbe Übertragungen weg, die seit einer Woche liegen (spart einen zweiten Durchlauf). */
     override fun list(): Map<String, Meta> {
         val week = System.currentTimeMillis() - 7 * 86_400_000L
         return scan(root, ".gimbo") { file, attrs ->
@@ -37,10 +33,7 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         if (offset > 0) channel.position(offset)
     }
 
-    /**
-     * Halbe Übertragung liegt neben dem Ziel (wie am PC): Fertigstellen ist ein Umbenennen im selben Ordner, und gleichzeitige
-     * Übertragungen streiten nicht um einen gemeinsamen Ordner (gemessen: der bremste vier Verbindungen auf die halbe Geschwindigkeit).
-     */
+    /** Neben dem Ziel: Fertigstellen ist ein Umbenennen, und gleichzeitige Übertragungen bremsen sich nicht in einem gemeinsamen Ordner. */
     private fun part(path: String, key: String) = File(File(root, path).parentFile, ".gimbo-part-$key")
 
     override fun partLength(path: String, key: String) = part(path, key).length()
@@ -61,8 +54,7 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         return Meta(f.length(), f.lastModified())
     }
 
-    // Nur der Teil: einen dafür angelegten Ordner stehen lassen. Ihn wegzuräumen hieße bei einer am PC gesperrten Datei bei jedem
-    // Abgleich anlegen und löschen, und jedes davon weckt den Beobachter für den nächsten Abgleich
+    // Angelegten Ordner stehen lassen: sonst weckt eine am PC gesperrte Datei bei jedem Abgleich den Beobachter für den nächsten
     override fun dropPart(path: String, key: String) {
         part(path, key).delete()
     }
@@ -72,7 +64,7 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         val f = File(root, path)
         bin.mkdirs()
         var name = path.replace('/', '_')
-        // Android erlaubt 255 Bytes je Name: tiefe Pfade von vorn kürzen, der Dateiname am Ende bleibt (wie am PC)
+        // Android erlaubt 255 Bytes je Name: tiefe Pfade von vorn kürzen, der Dateiname am Ende bleibt
         while (name.toByteArray().size > 200) name = name.drop(Character.charCount(name.codePointAt(0)))
         var t = File(bin, "${System.currentTimeMillis()}-$name")
         var n = 2
@@ -80,16 +72,14 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         if (!f.renameTo(t)) throw IOException("Papierkorb fehlgeschlagen: $path")
         changed(f)
         var dir = f.parentFile
-        while (dir != null && dir != root && dir.list()?.isEmpty() == true) { // leere Ordner wie am PC mit entfernen
+        while (dir != null && dir != root && dir.list()?.isEmpty() == true) { // leere Ordner mit entfernen
             dir.delete()
             dir = dir.parentFile
         }
     }
 
-    /** Anzahl und Größe im Papierkorb. */
     fun binStats(): Pair<Int, Long> = bin.walkTopDown().filter { it.isFile }.fold(0 to 0L) { (n, s), f -> n + 1 to s + f.length() }
 
-    /** Papierkorb von Hand leeren: endgültig. */
     fun emptyBin() {
         bin.deleteRecursively()
     }
@@ -114,8 +104,6 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         changed(f)
         return f
     }
-
-    // ---------------------------------------------------------------- Dateiaktionen der App (der Abgleich bildet sie am PC ab)
 
     /** Name, den Windows und der Abgleich annehmen; sonst null. */
     fun validName(name: String): String? = name.trim().takeIf {
@@ -202,15 +190,14 @@ fun textFileName(subject: String?, text: String, now: Long): String {
 }
 
 /**
- * Alle Dateien unter [root] mit Größe und Zeit, Pfade mit /. Ordner und Dateien, deren Name mit [own] beginnt, gehören nicht dazu
- * (Dateien davon gehen an [onOwn]). Ein Systemaufruf je Datei und Pfade ohne File.relativeTo: gemessen bei 20.000 Dateien über 100-mal schneller.
+ * Pfade mit /; Namen, die mit [own] beginnen, gehören nicht dazu (Dateien davon gehen an [onOwn]).
+ * Ein Systemaufruf je Datei und kein File.relativeTo: bei zehntausenden Dateien vielfach schneller.
  */
 fun scan(root: File, own: String, onOwn: (Path, BasicFileAttributes) -> Unit = { _, _ -> }): Map<String, Meta> {
     val out = HashMap<String, Meta>()
     if (!root.isDirectory) return out
     val base = root.toPath()
-    // Gemerkte Stände stammen von File.lastModified (auf Android teils nur ganze Sekunden). Einmal je Durchlauf vergleichen, wie die
-    // schnelle NIO-Zeit dazu steht (gleich oder auf Sekunden abgerundet), und sie dann genauso liefern; passt sie nicht, eben File
+    // Gemerkte Stände stammen von File.lastModified (auf Android teils ganze Sekunden): NIO-Zeit einmal daran angleichen, sonst File
     var mode = 0 // 0 = noch offen, 1 = gleich, 2 = Sekunden, 3 = File
     fun time(file: Path, attrs: BasicFileAttributes): Long {
         val nio = attrs.lastModifiedTime().toMillis()

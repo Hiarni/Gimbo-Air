@@ -15,7 +15,7 @@ local.properties
 captures/
 .kotlin/
 
-# Signierschlüssel und Passwörter nie ins Repo (bei GitHub nur als Secret)
+# Signierschlüssel nur als GitHub-Secret
 *.jks
 *.keystore
 *.p12

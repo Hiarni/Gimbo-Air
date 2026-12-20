@@ -21,15 +21,14 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
 
-// Protokoll wie im PC-Programm (windows/GimboAir.App/Services/Server.cs): TLS, je Anfrage eine Zeile JSON, danach bei Bedarf Dateibytes.
-// Ohne Android-Klassen, damit die Tests es gegen den echten PC laufen lassen können.
+// Protokoll: TLS, je Anfrage eine Zeile JSON, danach bei Bedarf Dateibytes; ohne Android-Klassen, damit Tests gegen den echten PC laufen.
 
 const val TCP_PORT = 47820
 const val UDP_PORT = 47821
 
 fun sha256Hex(b: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
-/** Die Zahl zum Vergleichen beim Koppeln, gleich gerechnet wie am PC (Cert.PairCode). */
+/** Vergleichszahl beim Koppeln; muss genau wie am PC (Cert.PairCode) gerechnet werden. */
 fun pairCode(fingerprint: String, token: String): String {
     val h = MessageDigest.getInstance("SHA-256").digest("$fingerprint:$token".toByteArray())
     val n = (((h[0].toLong() and 0xff) shl 24) or ((h[1].toLong() and 0xff) shl 16) or ((h[2].toLong() and 0xff) shl 8) or (h[3].toLong() and 0xff)) % 1_000_000
@@ -136,8 +135,7 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
         return m
     }
 
-    /** Datei ab [offset] holen; [sink] bekommt Kopf (Größe, Zeit) und muss genau so viele Bytes aus dem Strom lesen. */
-    /** [expect]: diese Fassung soll es sein; ist es am PC (ab 1.3) eine andere, kommt „changed“ statt der ganzen Datei. */
+    /** Datei ab [offset] holen; [sink] muss genau die Bytes laut Kopf lesen. Ist die Fassung am PC nicht [expect], kommt „changed“. */
     fun get(path: String, offset: Long, expect: Meta? = null, sink: (Meta, InputStream) -> Unit) {
         val req = JSONObject().put("op", "get").put("p", path).put("o", offset)
         if (expect != null) req.put("s", expect.size).put("m", expect.mtime)
@@ -148,9 +146,8 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
         body.drain() // was der Empfänger nicht wollte, trotzdem lesen, sonst passt die nächste Zeile nicht
     }
 
-    /** Datei hochladen; gibt die Zeit zurück, die die Datei am PC jetzt hat. */
-    /** [to] = "cam": in den Kamera-Ordner des PCs statt in den Air-Ordner (nur wenn hello „cam“ meldet, ältere PCs kennen ihn nicht). */
-    /** [was]: zuletzt geschickte Fassung (Kamera-Upload): der PC ersetzt genau die, statt ein anderes Foto mit gleichem Namen. */
+    /** Datei hochladen, gibt die neue Zeit am PC zurück. [to] = "cam": Kamera-Ordner des PCs (nur wenn hello „cam“ meldet). */
+    /** [was]: zuletzt geschickte Fassung; der PC ersetzt genau die statt eines anderen Fotos mit gleichem Namen. */
     fun put(path: String, meta: Meta, open: (Long) -> InputStream, progress: (Long) -> Unit = {}, to: String? = null, was: Meta? = null): Long {
         val req = JSONObject().put("op", "put").put("p", path).put("s", meta.size).put("m", meta.mtime).putOpt("to", to)
         if (was != null) req.put("ws", was.size).put("wm", was.mtime)

@@ -14,7 +14,7 @@
 
 ## 1.3.3
 
-- Einstellungen am PC in zwei Spalten: alles auf einen Blick, ohne Blättern
+- Einstellungen am PC in zwei Spalten, alles auf einen Blick
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-4.svg" alt="4 Fehlerbehebungen – Liste anzeigen"></picture></summary>
@@ -32,18 +32,17 @@
 
 ## 1.3.2
 
-- Papierkorb am PC einstellbar: wie lange Gelöschtes in `.gimbo-papierkorb` bleibt (sofort bis 1 Jahr), Anzeige von Anzahl und Größe, Öffnen und Leeren; aufgeräumt wird jetzt auch beim Start und stündlich
+- Papierkorb am PC einstellbar: Aufbewahrung, Öffnen und Leeren
 
 ## 1.3.1
 
-- Ruhigere Knöpfe: Knöpfe, Schalter, Häkchen und Auswahl am Handy und am PC einfarbig gedämpft statt im bunten Verlauf, wie bei Gimbo Auth
+- Ruhigere, einfarbige Knöpfe und Schalter am Handy und am PC
 
 ## 1.3.0
 
-- Deutlich schneller bei großen Ordnern: Das Handy liest 20.000 Dateien in 0,07 statt 9 Sekunden, Vorschaubilder und Anzeige bleiben auch bei tausenden Fotos flüssig
-- Papierkorb am Handy: Aufbewahrung selbst wählbar, von sofort bis zu einem Jahr
-- „Jetzt abgleichen“ dreht sich, bis der Abgleich fertig ist, und sagt dann, was herauskam
-- Fingerzoom überall auf der Dateien-Fläche, auch neben und unter den Dateien
+- Viel schneller bei großen Ordnern, flüssig auch bei tausenden Fotos
+- Papierkorb am Handy: Aufbewahrung von sofort bis ein Jahr
+- „Jetzt abgleichen“ zeigt, was herauskam; Fingerzoom überall
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-15.svg" alt="15 Fehlerbehebungen – Liste anzeigen"></picture></summary>
@@ -72,12 +71,12 @@
 
 ## 1.2.4
 
-- Einmalige Einrichtung am Handy: Dateizugriff, Benachrichtigungen, Akku, Updates und bei Xiaomi der Autostart an einer Stelle, jede Erlaubnis nur einmal; später unter Einstellungen › Berechtigungen
-- Updates der Handy-App ab Android 12 ohne erneutes Bestätigen
+- Einmalige Einrichtung aller Berechtigungen am Handy
+- Updates ab Android 12 ohne erneute Rückfrage
 
 ## 1.2.3
 
-- Das Handy verbindet sich nach dem Tiefschlaf wieder von selbst mit dem PC
+- Handy verbindet sich nach dem Tiefschlaf wieder von selbst
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
@@ -92,15 +91,15 @@
 
 ## 1.2.2
 
-- Neues Icon ohne das kleine G, passend zur Gimbo-Familie auf der Website; Windows zeigt es nach dem Update sofort
+- Neues Icon ohne das kleine G
 
 ## 1.2.1
 
-- Am Handy zeigt eine schlanke Zeile unter dem Titel die Verbindung zum PC, die Dateien bekommen mehr Platz
+- Schlanke Verbindungszeile am Handy, mehr Platz für Dateien
 
 ## 1.2.0
 
-- Updates sind mit dem Gimbo-Schlüssel signiert: PC-Programm und Handy-App installieren nur Updates mit gültiger Signatur
+- Updates mit dem Gimbo-Schlüssel signiert und geprüft
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
@@ -115,7 +114,7 @@
 
 ## 1.1.2
 
-- Klick aufs Symbol am PC klappt auch nach Tagen im Hintergrund, am Handy steht der Fortschritt nur noch einmal in der App
+- Klick aufs Tray-Symbol klappt auch nach Tagen, Fortschritt am Handy nur einmal
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
@@ -131,7 +130,7 @@
 
 ## 1.1.1
 
-- Gimbo Air bleibt auch bei großen Ordnern flüssig und räumt am PC abgebrochene Übertragungen nach einer Woche selbst weg
+- Flüssig bei großen Ordnern, abgebrochene Übertragungen werden aufgeräumt
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-6.svg" alt="6 Fehlerbehebungen – Liste anzeigen"></picture></summary>
@@ -151,21 +150,14 @@
 
 ## 1.1.0
 
-- Meldung am PC: Kommen Dateien vom Handy an, zeigt Windows kurz unten rechts, was da ist; ein Klick zeigt die Datei im Explorer. Ein ganzer Schwung Fotos wird eine Meldung, abschaltbar in den Einstellungen
-- Symbol mit Zustand: Ein farbiger Punkt am Symbol im Infobereich zeigt auf einen Blick verbunden (grün), überträgt (blau) oder angehalten (orange)
-- Sortieren am Handy nach Name, Datum oder Größe, das Neueste oder Größte oben; die App merkt sich die Wahl
-- Listenansicht: Ganz groß gezoomt (− / + oder zwei Finger) zeigt der Explorer eine Liste mit Name, Größe und Datum
-- Videos erkennbar: ▶ mit der Länge auf jeder Video-Kachel
-- Schnellschalter: Gimbo Air als Kachel in den Schnelleinstellungen, ein Tippen gleicht ab, darunter steht der Zustand
-- Einstellungen am Handy übersichtlicher gegliedert, der Kamera-Upload zeigt, wie viele Dateien schon am PC sind
+- Meldung am PC bei neuen Dateien, Symbol mit Zustand
+- Sortieren, Listenansicht und Videolänge am Handy
+- Kachel in den Schnelleinstellungen
 
 ## 1.0.0
 
-- Kamera-Upload: Fotos und Videos vom Handy (z. B. DCIM/Camera) gehen von selbst zum PC, in einen eigenen Ordner (Bilder › Gimbo Air Kamera). Nur in diese Richtung, nichts kommt zurück aufs Handy, und am Handy Gelöschtes bleibt am PC. An- und abschalten in den Einstellungen
-- Speicher voll: Hat das Handy keinen Platz mehr, kommt vom PC, was noch passt; der Rest wartet, und oben steht „Speicher voll · n vom PC warten“ statt eines abgebrochenen Abgleichs
-- Suche: Die Lupe oben durchsucht den Ordner samt Unterordnern nach Namen, auch zusammen mit den Filtern
-- Konflikte sichtbar: Ändert sich eine Datei auf beiden Seiten, steht das jetzt im Verlauf (beide Fassungen bleiben, die vom PC mit „(PC)“)
-- Teilen blockiert nicht mehr: Während Gimbo Air ein großes Video übernimmt, bleibt die andere App bedienbar
+- Kamera-Upload vom Handy zum PC
+- Suche, sichtbare Konflikte und Abgleich bei vollem Speicher
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
@@ -180,17 +172,15 @@
 
 ## 0.4.8
 
-- Neues Handy-Icon ohne Rand: der Air-Verlauf füllt das ganze Icon, darauf nur die Pfeile. Rund, eckig und im Teilen-Menü sieht es jetzt stimmig aus
-- Dateien größer oder kleiner zeigen: mit − und + neben dem Ordnerpfad oder mit zwei Fingern, von 2 bis 6 Spalten. Die App merkt sich die Größe
-- „Was ist neu“ zeigt nur noch die aktuelle Version, alle früheren stehen aufklappbar darunter
+- Neues Handy-Icon ohne Rand, Dateien größer oder kleiner zeigen
 
 ## 0.4.7
 
-- Die Handy-App lässt sich wieder über die vorige Version installieren: 0.4.6 trug intern noch die Versionsnummer von 0.4.5, darum lehnte Android sie ab. Die Nummer ergibt sich jetzt aus der Version und kann nicht mehr vergessen werden
+- Handy-App lässt sich wieder über die vorige Version installieren
 
 ## 0.4.6
 
-- Teilen › Gimbo Air nimmt jetzt auch Links und Text an: sie landen als .txt-Datei im Air-Ordner
+- Teilen › Gimbo Air nimmt auch Links und Text an
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-4.svg" alt="4 Fehlerbehebungen – Liste anzeigen"></picture></summary>
@@ -208,8 +198,7 @@
 
 ## 0.4.5
 
-- Verlauf abschaltbar: Schalter „Verlauf führen“ am Handy und am PC, aus löscht die Liste der Übertragungen gleich mit
-- Am PC stehen alle Versionen jetzt in einem eigenen, scrollbaren Fenster („Alle Versionen anzeigen …“), die Einstellungen zeigen nur noch die neueste
+- Verlauf abschaltbar, alle Versionen am PC in eigenem Fenster
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-6.svg" alt="6 Fehlerbehebungen – Liste anzeigen"></picture></summary>
@@ -229,26 +218,26 @@
 
 ## 0.4.4
 
-- Updates direkt am Tray-Symbol: Rechtsklick › Nach Updates suchen (mit kurzer Windows-Meldung) oder Update installieren; ein gefundenes Update steht auch im Fenster am Symbol und im Tooltip
+- Updates direkt am Tray-Symbol
 
 ## 0.4.3
 
-- Info-Karte ganz unten in den Einstellungen von Handy und PC, wie in der Gimbo-Familie: Version, kurze Beschreibung und ein Knopf zur Projektseite auf GitHub
+- Info-Karte mit GitHub-Link in den Einstellungen
 
 ## 0.4.2
 
-- Alle Änderungen sind in der App eingebaut: Handy (Einstellungen) und PC (Programm-Update) zeigen unter „Was ist neu“ jede Version zum Aufklappen (die neuesten fünf, ältere auf Knopfdruck), auch offline und nach dem Update
+- Changelog in beiden Apps eingebaut
 
 ## 0.4.1
 
-- „Immer verbunden“ schont den Akku: Ohne WLAN sucht das Handy gar nicht erst nach dem PC, ist der PC aus, fragt es immer seltener, und im Heim-WLAN wacht es nur noch etwa alle 4 Minuten statt alle 20 Sekunden auf, Änderungen kommen trotzdem sofort an
+- „Immer verbunden“ schont den Akku
 
 ## 0.4.0
 
-- Dateien und Ordner am Handy auswählen (lang drücken, einzeln oder alle) und teilen, kopieren, verschieben, umbenennen oder löschen; neue Ordner anlegen
-- Ganze Ordner auf einmal hinzufügen: am Handy über „+“ mit allen Unterordnern, am PC per Rechtsklick › Senden an › Gimbo Air
-- „Immer verbunden“: Das Handy gleicht auch bei geschlossener App sofort ab und startet nach einem Neustart von selbst; auf Xiaomi, Redmi und Poco führt die App zu den nötigen Einstellungen für Autostart und Akku
-- Updates wie in der Gimbo-Familie: Die Handy-App meldet neue Versionen und installiert sie mit einem Tipp, das PC-Programm spielt sie auf Wunsch selbst ein
+- Auswählen, teilen, kopieren, verschieben, umbenennen und löschen am Handy
+- Ganze Ordner senden
+- „Immer verbunden“ gleicht auch im Hintergrund ab
+- Updates in beiden Apps
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
@@ -263,9 +252,7 @@
 
 ## 0.3.0
 
-- Bis zu 8 Dateien gleichzeitig: Viele kleine Dateien wie Fotos sind im WLAN um ein Vielfaches schneller abgeglichen (gemessen 5- bis 10-mal)
-- Weniger Wartezeit je Datei: Kleine Dateien gehen ohne vorherige Rückfrage zum PC, und halbe Übertragungen liegen am Handy direkt neben dem Ziel
-- Änderungen am PC kommen bei offener App sofort am Handy an, statt dass die App alle 3 Sekunden nachfragt
+- Bis zu 8 Dateien gleichzeitig, Änderungen sofort am Handy
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
@@ -280,11 +267,8 @@
 
 ## 0.2.0
 
-- Fortschritt beim Übertragen: am PC ein kleines Fenster über dem Infobereich, am Handy eine Karte in der App und im Hintergrund eine Benachrichtigung; verschwindet von selbst und lässt sich abschalten
-- Rechtsklick-Menü und Klick-Übersicht am PC im Air-Design, mit laufender Übertragung, Geschwindigkeit und „Anhalten“ direkt im Menü
-- Verlauf am PC und am Handy leerbar; der Papierkorb am Handy zeigt Anzahl und Größe und lässt sich von Hand leeren
-- Neue Filter Musik und Archive und eigene Symbole je Dateiart (abgeglichen wird weiterhin jedes Format)
-- Neues App-Icon am Handy: die Pfeile ohne das kleine G, größer und in allen Icon-Formen sauber
+- Fortschritt beim Übertragen auf beiden Seiten
+- Verlauf und Papierkorb leerbar, neue Filter und neues App-Icon
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
@@ -299,9 +283,5 @@
 
 ## 0.1.0
 
-- Erste Version: ein Ordner am PC und einer am Handy bleiben im eigenen WLAN gleich, in beide Richtungen, ohne Cloud und Konto
-- Koppeln wie bei Bluetooth: Das Handy findet den PC, an beiden steht dieselbe Zahl, verschlüsselt und nur mit gekoppelten Geräten
-- Abgleich sofort beim Verbinden mit dem WLAN und bei offener App, sonst etwa alle 15 Minuten im Hintergrund; abgebrochene Übertragungen laufen weiter
-- Handy-App im eigenen Air-Design: Datei-Explorer mit Vorschaubildern, Verlauf, „Teilen › Gimbo Air“ und frei wählbarer Ordner
-- PC-Programm im Infobereich mit Klick-Übersicht, Anhalten, Geräteliste und Setup ohne Administratorrechte
-- Gelöschtes kommt in den Papierkorb, bei gleichzeitigen Änderungen bleiben beide Fassungen, viele Löschungen auf einmal werden erst nachgefragt
+- Erste Version: ein Ordner am PC und am Handy bleiben im WLAN gleich
+- Koppeln wie bei Bluetooth, verschlüsselt

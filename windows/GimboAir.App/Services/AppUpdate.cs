@@ -8,20 +8,20 @@ using System.Text.RegularExpressions;
 
 namespace GimboAir.App.Services;
 
-/// <param name="Signed">Die Prüfsumme trägt eine gültige Gimbo-Signatur (gemeinsamer Schlüssel aller Gimbo-Apps, Werkzeug GitHub-Tools\release-signing).</param>
+/// <param name="Signed">Die Prüfsumme trägt eine gültige Gimbo-Signatur (gemeinsamer Schlüssel aller Gimbo-Apps).</param>
 public sealed record AppRelease(Version Version, Uri ZipUrl, string? Sha256 = null, bool Signed = false)
 {
     public string VersionText => Version.ToString(3);
 }
 
-/// <summary>Update aus den GitHub-Releases: ZIP laden, Prüfsumme und Version prüfen, EXE tauschen (wie Gimbo Audioman).</summary>
+/// <summary>Update aus den GitHub-Releases: ZIP laden, Prüfsumme und Version prüfen, EXE tauschen.</summary>
 public static partial class AppUpdate
 {
     public const string Repo = "Hiarni/Gimbo-Air";
     public const string ExeName = "Gimbo Air.exe";
     public static readonly Uri LatestUrl = new($"https://api.github.com/repos/{Repo}/releases/latest");
 
-    /// <summary>Öffentlicher Gimbo-Release-Schlüssel (ECDSA P-256), derselbe wie in Gimbo Wall. Nie austauschen: sonst nehmen installierte Fassungen kein Update mehr an.</summary>
+    /// <summary>Öffentlicher Gimbo-Release-Schlüssel (ECDSA P-256). Nie austauschen: sonst nehmen installierte Fassungen kein Update mehr an.</summary>
     public const string ReleaseKey =
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY17IkfehibhVpfmGC4h0kt1b6QXaCzVynZzdr0Ibz7iSvvnkT+8VSGMuR5zUBccxXTsyIMCxtP+lw90BXVDVWg==";
 
@@ -79,10 +79,7 @@ public static partial class AppUpdate
         return null;
     }
 
-    /// <summary>
-    /// Am Ende der Release-Notizen steht ein versteckter Block, eine Zeile je Paket: „&lt;Name&gt; &lt;Signatur base64&gt;“,
-    /// signiert über „&lt;Name&gt;\n&lt;sha256 klein&gt;“ (wie Gimbo Wall UpdateService.IsSigned).
-    /// </summary>
+    /// <summary>Versteckter Block am Ende der Release-Notizen, je Paket „&lt;Name&gt; &lt;Signatur base64&gt;“, signiert über „&lt;Name&gt;\n&lt;sha256 klein&gt;“.</summary>
     public static bool IsSigned(string? notes, string name, string sha256, string key = ReleaseKey)
     {
         if (string.IsNullOrEmpty(notes)) return false;

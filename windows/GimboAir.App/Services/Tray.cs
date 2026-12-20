@@ -6,7 +6,6 @@ using Forms = System.Windows.Forms;
 
 namespace GimboAir.App.Services;
 
-/// <summary>Symbol im Infobereich: Klick öffnet das Flyout, Rechtsklick das Menü (beides eigene Fenster im Air-Stil), beim Überfahren der Zustand.</summary>
 public sealed class Tray : IDisposable
 {
     private readonly Forms.NotifyIcon _icon;
@@ -76,7 +75,6 @@ public sealed class Tray : IDisposable
         _icon.ShowBalloonTip(5000, "Gimbo Air", text, Forms.ToolTipIcon.None);
     }
 
-    /// <summary>Symbol mit farbigem Punkt unten rechts, wie ein Status-Abzeichen.</summary>
     private static Icon Dot(Icon icon, Color c)
     {
         using var bmp = icon.ToBitmap();

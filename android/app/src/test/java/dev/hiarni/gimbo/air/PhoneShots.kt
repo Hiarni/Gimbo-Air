@@ -41,8 +41,7 @@ import java.io.File
 import java.util.Locale
 import javax.imageio.ImageIO
 
-// README-Bild der Handy-App: Explorer (hell), Verlauf (dunkel), Koppeln (hell) nebeneinander,
-// Deutsch (docs/handy-app.png) und Englisch (docs/en/handy-app.png). Schreibt nur bei ./gradlew :app:recordPaparazziDebug.
+// README-Bild der Handy-App (docs/handy-app.png, docs/en/handy-app.png); schreibt nur bei ./gradlew :app:recordPaparazziDebug
 class PhoneShots {
     private val shots = LinkedHashMap<String, BufferedImage>()
 
@@ -63,7 +62,7 @@ class PhoneShots {
         },
     )
 
-    /** Beispiel-Ordner mit echten kleinen Bildern (Farbverläufe wie in der Vorschau). */
+    /** Beispiel-Ordner mit echten kleinen Bildern. */
     private fun sample(): File {
         val root = kotlin.io.path.createTempDirectory("air-shots").toFile()
         val dir = File(root, "Urlaub 2026").apply { mkdirs() }
@@ -192,8 +191,7 @@ class PhoneShots {
         }
     }
 
-    // Vier Handys nebeneinander auf dunklem Grund, mit runden Ecken. Paparazzi liefert höchstens 1000 px hoch: ungeschmälert übernehmen,
-    // das ergibt gut das Doppelte der README-Breite (760) und bleibt auf hochauflösenden Bildschirmen scharf
+    // Paparazzi liefert höchstens 1000 px hoch: ungeschmälert übernehmen (gut das Doppelte der README-Breite 760, scharf auf hochauflösenden Bildschirmen)
     private fun combine(images: List<BufferedImage>): BufferedImage {
         val scale = 1.0
         val w = (images[0].width * scale).toInt()

@@ -31,9 +31,8 @@ import java.io.File
 import kotlin.concurrent.thread
 
 /**
- * „Immer verbunden“: Gimbo Air läuft als Dienst mit leiser, dauerhafter Benachrichtigung (ohne die lässt Android keine App
- * dauerhaft laufen). Änderungen am PC kommen über die offene Warte-Anfrage sofort, neue Dateien am Handy meldet ein
- * Ordner-Beobachter; nach 2 s Ruhe wird abgeglichen.
+ * „Immer verbunden“ mit leiser, dauerhafter Benachrichtigung: ohne die lässt Android keine App dauerhaft laufen.
+ * PC-Änderungen kommen über die offene Warte-Anfrage, neue Dateien am Handy meldet ein Ordner-Beobachter (Abgleich nach 2 s Ruhe).
  */
 class AlwaysService : Service() {
     @Volatile
@@ -41,15 +40,14 @@ class AlwaysService : Service() {
     private var watchers: List<FileObserver> = emptyList()
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    // Läuft gerade ein Abgleich, danach noch einmal: sonst bliebe z. B. ein Foto während eines langen Downloads bis zum 15-Minuten-Job liegen
+    // Läuft gerade ein Abgleich, danach noch einmal: sonst bliebe ein neues Foto bis zum 15-Minuten-Job liegen
     private val syncLater = object : Runnable {
         override fun run() {
             if (Air.busy) main.postDelayed(this, 2000) else thread { Air.sync(applicationContext) }
         }
     }
 
-    // Nach dem Tiefschlaf: Die Pausen des Beobachters laufen nur, solange das Handy wach ist. Ohne Weckruf
-    // klopft er sonst erst Minuten nach dem Aufwachen wieder beim PC an.
+    // Die Pausen des Beobachters laufen nur im Wachzustand: ohne Weckruf fragt er erst Minuten nach dem Tiefschlaf wieder beim PC an
     private val wake = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) = Air.kick()
     }
@@ -81,7 +79,7 @@ class AlwaysService : Service() {
         }
     }
 
-    // Bei jedem Start (auch App geöffnet), aber nur neu beobachten, wenn sich Air- oder Kamera-Ordner geändert haben: das Durchgehen kostet bei großen Ordnern
+    // Nur neu beobachten, wenn sich Air- oder Kamera-Ordner geändert haben: das Durchgehen kostet bei großen Ordnern
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (roots() != watched) observe()
         return START_STICKY
@@ -104,10 +102,8 @@ class AlwaysService : Service() {
     }
 
     /**
-     * Jeden Ordner im Air-Ordner beobachten (FileObserver sieht keine Unterordner). Läuft nach jedem Abgleich und bei neuen Ordnern: die
-     * Ordner im Hintergrund suchen (bei großen Ordnern sonst Ruckeln bis „App reagiert nicht“) und die Beobachter immer neu setzen (ein
-     * gelöschter und neu angelegter Ordner gleichen Namens braucht einen neuen). Kurz gesammelt, damit 500 neue Ordner einen Durchlauf
-     * machen und nicht 500, und nur der neueste Durchlauf zählt.
+     * Jeden Ordner einzeln, FileObserver sieht keine Unterordner. Im Hintergrund suchen (sonst „App reagiert nicht“), Beobachter immer neu
+     * setzen (ein neu angelegter Ordner gleichen Namens braucht einen neuen); kurz sammeln, damit viele neue Ordner einen Durchlauf machen.
      */
     private fun observe() {
         main.removeCallbacks(observeNow)

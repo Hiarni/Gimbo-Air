@@ -7,7 +7,7 @@ using GimboAir.App.Services;
 
 namespace GimboAir.App;
 
-/// <summary>Alle Versionen in einem eigenen, scrollbaren Fenster. Wie in der Gimbo-Familie: zugeklappt, Klick klappt auf, Version fett, erster Punkt als Vorschau.</summary>
+/// <summary>Alle Versionen zugeklappt, der erste Punkt als Vorschau.</summary>
 public sealed class ChangelogWindow : Window
 {
     public ChangelogWindow(IReadOnlyList<ChangelogNotes.Entry> entries)
@@ -28,7 +28,6 @@ public sealed class ChangelogWindow : Window
         Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = page };
     }
 
-    /// <summary>Versionen als aufklappbare Zeilen; ab der zweiten mit der Überschrift „Frühere Versionen“.</summary>
     public static StackPanel Accordion(IEnumerable<ChangelogNotes.Entry> entries)
     {
         var res = Application.Current;

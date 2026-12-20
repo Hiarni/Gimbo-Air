@@ -2,7 +2,7 @@ namespace GimboAir.App.Services;
 
 public enum Direction { FromPhone, ToPhone, Deleted }
 
-/// <summary>Eine Übertragung für Flyout, Fortschritt und Tooltip. Done wird während der Übertragung hochgezählt.</summary>
+/// <summary>Done wird während der Übertragung hochgezählt.</summary>
 public sealed class Transfer
 {
     public required string Name { get; init; }

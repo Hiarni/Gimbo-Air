@@ -60,7 +60,6 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
-        <!-- Kachel in den Schnelleinstellungen -->
         <service
             android:name=".AirTile"
             android:exported="true"

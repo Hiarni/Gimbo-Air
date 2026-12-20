@@ -10,7 +10,6 @@
         <TextBlock x:Name="Heading" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,8" />
         <Rectangle Height="3" Width="44" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" Margin="0,0,0,18" Fill="{StaticResource AirGradient}" />
 
-        <!-- Zwei Spalten: links Ordner, Geräte, Verhalten; rechts Papierkorb, Update, Explorer, Info -->
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition />
@@ -109,7 +108,6 @@
                     </DockPanel>
                 </Border>
             </StackPanel>
-            <!-- Rechts: oben die Gruppen, darunter die Info-Karte in normaler Größe -->
             <Grid Grid.Column="2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -175,7 +173,7 @@
                         </DockPanel>
                     </Border>
                 </StackPanel>
-                <!-- Info-Karte wie in der Gimbo-Familie (Audioman): Icon, Version, ein Satz, GitHub -->
+                <!-- Oben ausgerichtet: wächst nicht auf die Höhe der linken Spalte -->
                 <Border Grid.Row="1" Style="{StaticResource Row}" Margin="0,14,0,8" VerticalAlignment="Top">
                     <DockPanel>
                         <Image Source="Assets/icon-256.png" Width="52" Height="52" Margin="0,0,16,0" VerticalAlignment="Top" />

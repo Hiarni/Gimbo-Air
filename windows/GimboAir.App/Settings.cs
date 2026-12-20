@@ -34,19 +34,14 @@ public sealed class Settings
 
     public bool Paused { get; set; }
 
-    /// <summary>Kleines Fenster mit dem Fortschritt beim Übertragen.</summary>
     public bool ShowProgress { get; set; } = true;
 
-    /// <summary>Kurze Windows-Meldung, wenn Dateien vom Handy angekommen sind (Klick zeigt sie im Explorer).</summary>
     public bool NotifyArrival { get; set; } = true;
 
-    /// <summary>Liste der letzten Übertragungen im Fenster am Symbol.</summary>
     public bool KeepHistory { get; set; } = true;
 
-    /// <summary>Neue Versionen von GitHub selbst einspielen (nur wenn gerade nichts übertragen wird).</summary>
     public bool AutoUpdate { get; set; } = true;
 
-    /// <summary>Rechtsklick › Senden an › Gimbo Air im Explorer.</summary>
     public bool SendTo { get; set; } = true;
 
     /// <summary>Tage im eigenen Papierkorb (USB-Sticks, Netzlaufwerke, sehr große Dateien); 0 = sofort endgültig.</summary>

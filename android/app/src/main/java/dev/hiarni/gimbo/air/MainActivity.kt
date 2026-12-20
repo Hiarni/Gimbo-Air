@@ -89,7 +89,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Wofür die Ordnerwahl gerade offen ist. */
 private enum class PickFor { AirFolder, Copy, Move, Import, Camera }
 
 private data class Pick(val mode: PickFor, val dir: File)
