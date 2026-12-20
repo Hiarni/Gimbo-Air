@@ -51,6 +51,11 @@ object Air {
 
     /** Läuft gerade ein Abgleich? */
     val busy get() = running.get()
+
+    /** Was der letzte Abgleich geändert hat (Übertragungen, Löschungen, Kamera-Fotos): für die Meldung nach „Jetzt abgleichen“. */
+    @Volatile
+    var lastChanges = 0
+        private set
     private val _status = MutableStateFlow(Status())
     private val _history = MutableStateFlow<List<HistoryItem>>(emptyList())
     val status: StateFlow<Status> = _status
@@ -99,6 +104,12 @@ object Air {
 
     /** Verlauf führen (Liste der Übertragungen). Aus: nichts wird mehr festgehalten, die alte Liste ist weg. */
     fun keepHistory(ctx: Context) = prefs(ctx).getBoolean("history", true)
+
+    /** So viele Tage bleibt Gelöschtes im Papierkorb; 0 = gleich nach dem Abgleich endgültig weg. */
+    fun binDays(ctx: Context) = prefs(ctx).getInt("binDays", 30).coerceIn(0, BIN_DAYS.last())
+
+    /** Gilt ab dem nächsten Abgleich: wer sich beim Tippen verzählt, verliert so nichts. */
+    fun setBinDays(ctx: Context, days: Int) = prefs(ctx).edit().putInt("binDays", days).apply()
 
     fun setKeepHistory(ctx: Context, on: Boolean) {
         prefs(ctx).edit().putBoolean("history", on).apply()
@@ -201,8 +212,14 @@ object Air {
     fun syncSoon(ctx: Context) = Background.now(ctx)
 
     /** Ein Abgleich, blockierend (Job oder Thread der App). Läuft schon einer, passiert nichts. */
-    fun sync(ctx: Context, allowMassDelete: Boolean = false, ownDeletes: Boolean = false) {
-        if (!running.compareAndSet(false, true)) return
+    /** false, wenn schon ein Abgleich lief (dann nichts getan). */
+    fun sync(ctx: Context, allowMassDelete: Boolean = false, ownDeletes: Boolean = false): Boolean {
+        if (!running.compareAndSet(false, true)) return false
+        syncNow(ctx, allowMassDelete, ownDeletes)
+        return true
+    }
+
+    private fun syncNow(ctx: Context, allowMassDelete: Boolean, ownDeletes: Boolean) {
         try {
             loadHistory(ctx)
             val pc = pc(ctx)
@@ -229,20 +246,27 @@ object Air {
                 }
                 val store = store(ctx)
                 store.root.mkdirs()
-                store.purge()
+                store.purge(binDays(ctx))
                 val fid = hello.getString("fid") + "|" + store.root.path // anderer Ordner auf einer Seite: neu zusammenführen
                 val baseFile = File(ctx.filesDir, "base.json")
                 val base = BaseFile.load(baseFile, fid)
                 _status.update { it.copy(phase = Phase.Syncing) }
-                val more = { (connect(ctx, pc) ?: throw IOException("PC weg")).also { it.hello(pc.token) } }
+                val more = {
+                    (connect(ctx, pc) ?: throw IOException("PC weg")).apply {
+                        try { hello(pc.token) } catch (e: IOException) { close(); throw e } // sonst bliebe die Verbindung offen
+                    }
+                }
+                var camSent = 0
                 val result = Syncer(c, store, base, Listener(ctx), more) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete, ownDeletes)
                 // Überschneidet sich der Kamera-Ordner mit dem Air-Ordner (später umgestellt), nicht: sonst ginge alles doppelt
                 cameraFolder(ctx)?.takeIf { hello.optBoolean("cam") && it.isDirectory && !it.startsWith(store.root) && !store.root.startsWith(it) }?.let { cam ->
                     val f = File(ctx.filesDir, "kamera.json") // Stand je Kamera-Ordner, wie der Abgleich-Stand gespeichert
                     val sent = BaseFile.load(f, cam.path).mapValuesTo(HashMap()) { Meta(it.value.size, it.value.pc) }
-                    uploadCamera(c, cam, sent, Listener(ctx)) { BaseFile.save(f, cam.path, sent.mapValues { Base(it.value.size, it.value.mtime, 0) }) }
+                    camSent = uploadCamera(c, cam, sent, Listener(ctx)) { BaseFile.save(f, cam.path, sent.mapValues { Base(it.value.size, it.value.mtime, 0) }) }
                 }
                 lastRev = hello.optLong("rev", -1)
+                if (binDays(ctx) == 0) store.purge(0) // „sofort“: auch was dieser Abgleich gelöscht hat
+                lastChanges = result.up + result.down + result.deleted + camSent
                 _status.update { Status(phase = Phase.Synced, held = result.held, noSpace = result.noSpace, lastSync = System.currentTimeMillis()) }
             }
         } catch (e: IOException) {
@@ -273,7 +297,10 @@ object Air {
                     while (alive()) {
                         val rev = if (canWait) c.call(JSONObject().put("op", "wait").put("rev", lastRev).put("max", WAIT_SECONDS)).getLong("rev")
                         else c.call(JSONObject().put("op", "rev")).getLong("rev")
-                        if (rev != lastRev && !running.get()) sync(ctx)
+                        if (rev != lastRev && !running.get()) {
+                            // Klappt der Abgleich nicht (am PC angehalten, Ordner weg …), bleibt die Revision anders: nicht im Sekundentakt neu versuchen
+                            if (sync(ctx) && _status.value.phase != Phase.Synced) Thread.sleep(30_000)
+                        }
                         else if (!canWait || running.get()) Thread.sleep(if (canWait) 1000 else 3000) // läuft gerade ein Abgleich: nicht im Kreis fragen
                     }
                 }
@@ -291,7 +318,14 @@ object Air {
     private class Listener(val ctx: Context) : SyncListener {
         override fun planned(transfers: Int) = _status.update { it.copy(total = transfers, done = 0) }
 
+        @Volatile
+        private var shown = 0L
+
         override fun progress(path: String, dir: Dir, done: Long, total: Long) {
+            // Bei hohem Tempo kommen Hunderte Meldungen je Sekunde: die Oberfläche braucht höchstens zehn
+            val now = System.nanoTime()
+            if (now - shown < 100_000_000L && done < total) return
+            shown = now
             val s = _status.updateAndGet { it.copy(current = Progress(path.substringAfterLast('/'), dir, done, total)) }
             if (!visible && showProgress(ctx)) Notify.progress(ctx, s)
         }

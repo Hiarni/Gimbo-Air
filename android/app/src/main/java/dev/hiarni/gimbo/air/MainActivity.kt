@@ -121,12 +121,47 @@ private fun AirApp(resumed: Int) {
     var progress by remember { mutableStateOf(Air.showProgress(ctx)) }
     var columns by remember { mutableIntStateOf(Air.columns(ctx)) }
     var keepHistory by remember { mutableStateOf(Air.keepHistory(ctx)) }
+    var binDays by remember { mutableIntStateOf(Air.binDays(ctx)) }
+    var refreshing by remember { mutableStateOf(false) }
+    // Von Hand abgleichen: Knopf dreht sich bis zum Ende, dann sagt eine Meldung, was dabei herauskam
+    val refresh: () -> Unit = {
+        if (!refreshing) {
+            refreshing = true
+            val app = ctx.applicationContext
+            thread {
+                while (Air.busy) Thread.sleep(150) // läuft schon einer (Beobachter), erst den abwarten: danach frisch nachsehen
+                Air.sync(app)
+                while (Air.busy) Thread.sleep(150)
+                val s = Air.status.value
+                val msg = when (s.phase) {
+                    Phase.Synced -> {
+                        val n = Air.lastChanges
+                        when {
+                            s.held > 0 -> t("${s.held} Löschungen warten auf deine Bestätigung", "${s.held} deletions wait for your OK")
+                            s.noSpace > 0 -> t("${s.noSpace} Dateien warten auf Platz am Handy", "${s.noSpace} files wait for space on the phone")
+                            n > 0 -> t("$n ${if (n == 1) "Änderung" else "Änderungen"} abgeglichen", "$n ${if (n == 1) "change" else "changes"} synced")
+                            else -> t("Alles aktuell", "Everything up to date")
+                        }
+                    }
+                    Phase.Paused -> t("Am PC angehalten", "Paused on the PC")
+                    Phase.Unpaired -> t("Nicht mehr gekoppelt", "No longer paired")
+                    Phase.NoFolder -> t("Kein Dateizugriff", "No file access")
+                    else -> t("PC nicht erreichbar", "PC not reachable")
+                }
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    refreshing = false
+                    Toast.makeText(app, msg, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
     var camera by remember { mutableStateOf(Air.cameraFolder(ctx)) }
     var cameraSent by remember { mutableIntStateOf(0) }
     LaunchedEffect(camera, status.lastSync, tab) { thread { cameraSent = Air.cameraSent(ctx) } } // kamera.json kann groß sein
     var sort by remember { mutableStateOf(Air.sort(ctx)) }
     var query by remember { mutableStateOf<String?>(null) }
-    var bin by remember(resumed, status.lastSync, tab) { mutableStateOf(Air.store(ctx).binStats()) }
+    var bin by remember { mutableStateOf(0 to 0L) }
+    LaunchedEffect(resumed, status.lastSync, tab) { thread { bin = Air.store(ctx).binStats() } } // großer Papierkorb: nicht im Hauptthread zählen
     var askClear by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
     val store = remember(root) { Air.store(ctx.applicationContext) }
@@ -342,7 +377,7 @@ private fun AirApp(resumed: Int) {
                         if (history.isNotEmpty()) RoundAction(Ic.Trash, t("Verlauf leeren", "Clear history")) { askClear = true }
                     } else {
                         if (tab == Tab.Files && query == null) RoundAction(Ic.Search, t("Suchen", "Search")) { query = "" }
-                        RoundAction(Ic.Refresh, t("Jetzt abgleichen", "Sync now")) { thread { Air.sync(ctx.applicationContext) } }
+                        RoundAction(Ic.Refresh, t("Jetzt abgleichen", "Sync now"), busy = refreshing, onClick = refresh)
                     }
                 }
                 Box(Modifier.weight(1f)) {
@@ -369,7 +404,8 @@ private fun AirApp(resumed: Int) {
                         Tab.History -> HistoryScreen(pc.name, status, history, keepHistory)
                         Tab.Settings -> SettingsScreen(
                             root, pc.name, onFolder = { picking = Pick(PickFor.AirFolder, root.takeIf { it.exists() } ?: Environment.getExternalStorageDirectory()) },
-                            onSync = { thread { Air.sync(ctx.applicationContext) } },
+                            onSync = refresh, syncing = refreshing,
+                            binDays = binDays, onBinDays = { d -> binDays = d; Air.setBinDays(ctx.applicationContext, d) },
                             onUnpair = { thread { Air.unpair(ctx.applicationContext) } },
                             version = BuildConfig.VERSION_NAME,
                             bin = bin, onEmptyBin = { thread { Air.store(ctx.applicationContext).emptyBin() }; bin = 0 to 0L },
@@ -404,7 +440,8 @@ private fun AirApp(resumed: Int) {
                     val n = selected.size
                     Confirm(
                         t("$n ${if (n == 1) "Element" else "Elemente"} löschen?", "Delete $n ${if (n == 1) "item" else "items"}?"),
-                        t("Landet hier 30 Tage im Papierkorb und am PC im Windows-Papierkorb.", "Stays in the recycle bin here for 30 days and goes to the Windows recycle bin on the PC."),
+                        if (binDays == 0) t("Ist hier nach dem Abgleich endgültig weg, am PC landet es im Windows-Papierkorb.", "Is gone for good here after syncing; on the PC it goes to the Windows recycle bin.")
+                        else t("Landet hier ${daysText(binDays)} im Papierkorb und am PC im Windows-Papierkorb.", "Stays in the recycle bin here for ${daysText(binDays)} and goes to the Windows recycle bin on the PC."),
                         t("Löschen", "Delete"), onOk = { askDelete = false; val items = selected.toList(); edit(deletes = true) { store.delete(items) } },
                         onCancel = { askDelete = false },
                     )

@@ -12,6 +12,38 @@
 
 </div>
 
+## 1.3.0
+
+- Much faster with large folders: the phone reads 20,000 files in 0.07 instead of 9 seconds, thumbnails and the screen stay smooth even with thousands of photos
+- Recycle bin on the phone: choose how long to keep things, from right away up to a year
+- “Sync now” spins until the sync is done and then tells you the result
+- Pinch to zoom anywhere on the files screen, also next to and below the files
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-15.svg" alt="15 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | If a file changes on the phone while an older version comes from the PC, it is no longer overwritten |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | A file still growing on the PC (say, a recording) is fetched once it's done instead of over and over |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Daylight saving time on USB sticks and memory cards (FAT) no longer makes every file count as changed |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | If the same file changes on both sides a second time, the sync no longer gets stuck |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | If a file is open on the PC (say, in Excel), syncing no longer runs every second, and a conflict no longer keeps adding copies to both recycle bins |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | If a file vanishes mid-sync, the connection no longer drops |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Hidden files on the PC are synced too |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | If the PC is paused, the phone no longer asks every second, which saves battery |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Files in a folder that was just created trigger a sync right away again |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Switching between two large folders no longer briefly shows the old contents |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Deleted files with the same name no longer overwrite each other in the recycle bin |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | If the app is closed mid-sync, there's less to catch up afterwards |
+| <picture><img src="https://img.shields.io/badge/Camera_upload-F59E0B?style=flat-square" alt="Camera upload"></picture> | A different photo with a name already taken no longer replaces the old one on the PC, both are kept; a photo edited on the phone replaces exactly its old version |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Files too large for the Windows recycle bin are no longer deleted for good but go to `.gimbo-papierkorb` |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | If the phone leaves the Wi-Fi without signing off, the PC frees the connection after about two minutes |
+
+</details>
+
 ## 1.2.4
 
 - One-time setup on the phone: file access, notifications, battery, updates and, on Xiaomi, Autostart in one place, each permission only once; later under Settings › Permissions

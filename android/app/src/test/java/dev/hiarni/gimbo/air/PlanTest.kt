@@ -14,6 +14,9 @@ class PlanTest {
     @Test fun neuAmHandy() = assertEquals(listOf(Act.Upload("f")), acts(null, m, null))
     @Test fun unveraendert() = assertEquals(emptyList<Act>(), acts(m, m, b))
     @Test fun amPcGeaendert() = assertEquals(listOf(Act.Download("f")), acts(Meta(10, 200), m, b))
+    // FAT-Laufwerk am PC nach der Zeitumstellung: genau 1 h daneben ist nicht geändert, 1 h und 1 ms schon
+    @Test fun zeitumstellungAmPc() = assertEquals(emptyList<Act>(), acts(Meta(10, 100 + 3_600_000), m, b))
+    @Test fun echteAenderungNahe1h() = assertEquals(listOf(Act.Download("f")), acts(Meta(10, 101 + 3_600_000), m, b))
     @Test fun amHandyGeaendert() = assertEquals(listOf(Act.Upload("f")), acts(m, Meta(11, 100), b))
     @Test fun amPcGeloescht() = assertEquals(listOf(Act.DeleteLocal("f")), acts(null, m, b))
     @Test fun amHandyGeloescht() = assertEquals(listOf(Act.DeleteRemote("f")), acts(m, null, b))

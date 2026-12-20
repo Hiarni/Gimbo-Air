@@ -1,4 +1,4 @@
-using System.Buffers;
+﻿using System.Buffers;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -6,6 +6,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace GimboAir.App.Services;
 
@@ -65,11 +66,20 @@ public sealed class Server : IDisposable
                 InternalBufferSize = 64 * 1024,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size | NotifyFilters.LastWrite,
             };
-            FileSystemEventHandler bump = (_, _) => Interlocked.Increment(ref Activity.Rev);
+            // Eigene Hilfsdateien (halbe Übertragungen, Papierkorb) zählen nicht: sonst weckt ein Hochladen, das am Ende scheitert (Datei in
+            // Excel offen), das Handy sofort zum nächsten Abgleich, endlos. Fertige Dateien kommen als Umbenennen mit ihrem echten Namen
+            static bool Own(string? name) => (name ?? "").Split('\\', '/').Any(d => d.StartsWith(SafePath.Own, StringComparison.OrdinalIgnoreCase));
+            FileSystemEventHandler bump = (_, e) =>
+            {
+                if (Own(e.Name)) return;
+                // Ordner „geändert“ heißt nur: darin kam etwas dazu oder weg (auch eine eigene Teildatei). Die Dateien melden sich selbst
+                if (e.ChangeType == WatcherChangeTypes.Changed && Directory.Exists(e.FullPath)) return;
+                Interlocked.Increment(ref Activity.Rev);
+            };
             _watcher.Changed += bump;
             _watcher.Created += bump;
             _watcher.Deleted += bump;
-            _watcher.Renamed += (_, _) => Interlocked.Increment(ref Activity.Rev);
+            _watcher.Renamed += (_, e) => { if (!Own(e.Name) || !Own(e.OldName)) Interlocked.Increment(ref Activity.Rev); };
             _watcher.Error += (_, _) => Interlocked.Increment(ref Activity.Rev);
             _watcher.EnableRaisingEvents = true;
         }
@@ -113,6 +123,15 @@ public sealed class Server : IDisposable
     private async Task Handle(TcpClient client)
     {
         client.NoDelay = true;
+        // Handy ohne Abmeldung weg (WLAN aus, während die Warte-Anfrage ruht): nach gut 2 min merken statt die Verbindung ewig zu halten
+        try
+        {
+            client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+            client.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 60);
+            client.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 10);
+            client.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 6);
+        }
+        catch (SocketException) { } // Windows 10 vor 1709 kennt die Zeiten nicht: dann eben mit den Standardwerten
         await using var ssl = new SslStream(client.GetStream(), false);
         using var auth = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
         auth.CancelAfter(TimeSpan.FromSeconds(15));
@@ -233,7 +252,8 @@ public sealed class Server : IDisposable
             return;
         }
         var files = new List<object>();
-        var opt = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+        // Versteckte Dateien gehören dazu (sonst löscht das Handy sie, sobald man am PC einen Ordner versteckt); Systemdateien nicht
+        var opt = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System };
         foreach (var f in new DirectoryInfo(Root).EnumerateFiles("*", opt))
         {
             var rel = SafePath.Relative(Root, f.FullName);
@@ -262,6 +282,12 @@ public sealed class Server : IDisposable
             var size = fs.Length;
             var offset = Math.Clamp((long?)req["o"] ?? 0, 0, size);
             var m = new DateTimeOffset(File.GetLastWriteTimeUtc(full!)).ToUnixTimeMilliseconds();
+            // Das Handy sagt, welche Fassung es erwartet: ist es eine andere (Datei wächst gerade), nicht umsonst ganz schicken
+            if ((long?)req["s"] is { } es && (long?)req["m"] is { } em && (es != size || em != m))
+            {
+                await Reply(s, new { ok = false, error = "changed" });
+                return;
+            }
             await Reply(s, new { ok = true, s = size, m });
             fs.Position = offset;
             var t = Activity.Add(Path.GetFileName(full!), Direction.ToPhone, size, offset);
@@ -310,6 +336,16 @@ public sealed class Server : IDisposable
             var normal = Make("alt.mp4", 30);
             CleanParts(root);
             if (File.Exists(stale) || !File.Exists(fresh) || !File.Exists(normal)) throw new InvalidOperationException("CleanParts: löscht das Falsche");
+            // Kamera-Namen: Lücke in der Nummerierung, ähnliche Namen zählen nicht, Free füllt die Lücke
+            var img = Path.Combine(sub, "IMG_1.jpg");
+            foreach (var n in new[] { "IMG_1.jpg", "IMG_1 (3).jpg", "IMG_1 (x).jpg", "IMG_10 (2).jpg" }) File.WriteAllText(Path.Combine(sub, n), "x");
+            var v = Versions(img).Select(Path.GetFileName).Order().ToArray();
+            if (!v.SequenceEqual(new[] { "IMG_1 (3).jpg", "IMG_1.jpg" })) throw new InvalidOperationException("Versions: " + string.Join(", ", v));
+            if (Path.GetFileName(Free(img)) != "IMG_1 (2).jpg") throw new InvalidOperationException("Free");
+            var t = DateTime.UtcNow.AddDays(-3);
+            File.SetLastWriteTimeUtc(img, t);
+            if (!Same(img, 1, t.AddSeconds(1)) || !Same(img, 1, t.AddHours(1)) || Same(img, 1, t.AddMinutes(5)) || Same(img, 2, t))
+                throw new InvalidOperationException("Same");
         }
         finally
         {
@@ -368,8 +404,20 @@ public sealed class Server : IDisposable
         try
         {
             if (big) File.SetAttributes(part, FileAttributes.Normal);
-            // Kamera-Foto noch einmal geschickt (Handy neu eingerichtet): gleiche Datei nicht in den Papierkorb, nur verwerfen
-            known = cam && File.Exists(full) && new FileInfo(full).Length == size && Math.Abs((File.GetLastWriteTimeUtc(full) - File.GetLastWriteTimeUtc(part)).TotalSeconds) < 2;
+            if (cam)
+            {
+                // Kamera: „Name.jpg“, „Name (2).jpg“ … sind Fotos mit gleichem Namen (Kamera zählt neu). Dasselbe Foto noch einmal geschickt
+                // (Handy neu eingerichtet): nur verwerfen. Am Handy bearbeitet: genau die zuletzt geschickte Fassung ersetzen (ws/wm), sonst beide behalten
+                var names = Versions(full);
+                var at = File.GetLastWriteTimeUtc(part);
+                known = names.Any(f => Same(f, size, at));
+                if (!known)
+                {
+                    var was = (long?)req["ws"] is { } ws && (long?)req["wm"] is { } wm
+                        ? names.FirstOrDefault(f => Same(f, ws, DateTimeOffset.FromUnixTimeMilliseconds(wm).UtcDateTime)) : null;
+                    full = was ?? (File.Exists(full) ? Free(full) : full);
+                }
+            }
             if (known) File.Delete(part);
             else
             {
@@ -440,6 +488,45 @@ public sealed class Server : IDisposable
         await s.WriteAsync(bytes);
         await s.WriteAsync("\n"u8.ToArray());
         await s.FlushAsync();
+    }
+
+    /// <summary>„Name (2).jpg“, „Name (3).jpg“ … der erste freie.</summary>
+    /// <summary>„Name.ext“ und alle vorhandenen „Name (2).ext“, „Name (3).ext“ …, auch mit Lücken (eine dazwischen gelöscht).</summary>
+    internal static List<string> Versions(string full)
+    {
+        var list = new List<string>();
+        var dir = Path.GetDirectoryName(full)!;
+        var name = Path.GetFileNameWithoutExtension(full);
+        var ext = Path.GetExtension(full);
+        // Meist gibt es weder „Name.ext“ noch „Name (2).ext“: dann nicht den ganzen Ordner lesen (10.000 Fotos neu eingerichtet = 10.000-mal)
+        if (File.Exists(full)) list.Add(full);
+        else if (!File.Exists(Path.Combine(dir, $"{name} (2){ext}"))) return list;
+        var pattern = new Regex("^" + Regex.Escape(name) + @" \(\d+\)" + Regex.Escape(ext) + "$", RegexOptions.IgnoreCase);
+        list.AddRange(Directory.EnumerateFiles(dir, name + " (*)" + ext).Where(f => pattern.IsMatch(Path.GetFileName(f))));
+        return list;
+    }
+
+    /// <summary>Gleiche Größe und Zeit (2 s Spielraum für FAT; genau 1 h daneben = Zeitumstellung auf FAT, wie am Handy).</summary>
+    private static bool Same(string f, long size, DateTime utc)
+    {
+        try
+        {
+            var d = Math.Abs((File.GetLastWriteTimeUtc(f) - utc).TotalSeconds);
+            return new FileInfo(f).Length == size && (d < 2 || Math.Abs(d - 3600) < 2);
+        }
+        catch (IOException) { return false; }
+    }
+
+    internal static string Free(string full)
+    {
+        var dir = Path.GetDirectoryName(full)!;
+        var name = Path.GetFileNameWithoutExtension(full);
+        var ext = Path.GetExtension(full);
+        for (var i = 2; ; i++)
+        {
+            var next = Path.Combine(dir, $"{name} ({i}){ext}");
+            if (!File.Exists(next)) return next;
+        }
     }
 
     private static async Task<string?> ReadLine(Stream s)

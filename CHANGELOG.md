@@ -12,6 +12,38 @@
 
 </div>
 
+## 1.3.0
+
+- Deutlich schneller bei großen Ordnern: Das Handy liest 20.000 Dateien in 0,07 statt 9 Sekunden, Vorschaubilder und Anzeige bleiben auch bei tausenden Fotos flüssig
+- Papierkorb am Handy: Aufbewahrung selbst wählbar, von sofort bis zu einem Jahr
+- „Jetzt abgleichen“ dreht sich, bis der Abgleich fertig ist, und sagt dann, was herauskam
+- Fingerzoom überall auf der Dateien-Fläche, auch neben und unter den Dateien
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-15.svg" alt="15 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Ändert sich eine Datei am Handy, während eine ältere Fassung vom PC kommt, wird sie nicht mehr überschrieben |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Eine Datei, die am PC gerade noch wächst (etwa eine Aufnahme), wird erst geholt, wenn sie fertig ist, statt immer wieder ganz |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Die Zeitumstellung auf USB-Sticks und Speicherkarten (FAT) lässt nicht mehr alle Dateien als geändert gelten |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Wird dieselbe Datei ein zweites Mal auf beiden Seiten geändert, bleibt der Abgleich nicht mehr hängen |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Ist eine Datei am PC gerade offen (etwa in Excel), läuft kein Abgleich mehr im Sekundentakt, und bei einem Konflikt entstehen nicht immer neue Kopien in beiden Papierkörben |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Verschwindet eine Datei mitten im Abgleich, bricht die Verbindung nicht mehr ab |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Versteckte Dateien am PC werden mit abgeglichen |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Ist der PC angehalten, fragt das Handy nicht mehr im Sekundentakt nach, das schont den Akku |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Dateien in einem gerade neu entstandenen Ordner lösen wieder sofort einen Abgleich aus |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Beim Wechsel zwischen zwei großen Ordnern blitzt nicht mehr kurz der alte Inhalt auf |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Gelöschte Dateien mit gleichem Namen überschreiben sich im Papierkorb nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Wird die App mitten im Abgleich beendet, ist danach weniger nachzuholen |
+| <picture><img src="https://img.shields.io/badge/Kamera--Upload-F59E0B?style=flat-square" alt="Kamera-Upload"></picture> | Ein anderes Foto mit schon vergebenem Namen ersetzt am PC nicht mehr das alte, beide bleiben; ein am Handy bearbeitetes Foto ersetzt genau seine alte Fassung |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Dateien, die zu groß für den Windows-Papierkorb sind, werden nicht mehr endgültig gelöscht, sondern landen in `.gimbo-papierkorb` |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Verschwindet das Handy ohne Abmelden aus dem WLAN, gibt der PC die Verbindung nach etwa zwei Minuten frei |
+
+</details>
+
 ## 1.2.4
 
 - Einmalige Einrichtung am Handy: Dateizugriff, Benachrichtigungen, Akku, Updates und bei Xiaomi der Autostart an einer Stelle, jede Erlaubnis nur einmal; später unter Einstellungen › Berechtigungen

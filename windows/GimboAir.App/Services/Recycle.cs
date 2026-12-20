@@ -1,4 +1,6 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32;
 
 namespace GimboAir.App.Services;
 
@@ -47,7 +49,7 @@ public static class Recycle
 
     public static bool File(string root, string path)
     {
-        if (!HasRecycleBin(path)) return ToOwnBin(root, path);
+        if (!HasRecycleBin(path) || !Fits(path)) return ToOwnBin(root, path);
         var op = new SHFILEOPSTRUCT
         {
             wFunc = FO_DELETE,
@@ -71,6 +73,37 @@ public static class Recycle
         }
     }
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool GetVolumeNameForVolumeMountPoint(string mountPoint, StringBuilder name, int size);
+
+    /// <summary>
+    /// Nimmt der Windows-Papierkorb die Datei wirklich? Ist er abgeschaltet oder die Datei größer als er fassen darf, löscht Windows
+    /// still endgültig. Die Grenzen stehen je Laufwerk in der Registry; fehlen sie, gilt der Standard (5 % des Laufwerks).
+    /// </summary>
+    private static bool Fits(string path)
+    {
+        try
+        {
+            var drive = Path.GetPathRoot(Path.GetFullPath(path))!;
+            var size = new FileInfo(path).Length;
+            var name = new StringBuilder(64);
+            if (GetVolumeNameForVolumeMountPoint(drive, name, name.Capacity))
+            {
+                var guid = name.ToString()[(name.ToString().IndexOf('{'))..].TrimEnd('\\');
+                using var key = Registry.CurrentUser.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{guid}");
+                if (key?.GetValue("NukeOnDelete") is int nuke && nuke != 0) return false;
+                if (key?.GetValue("MaxCapacity") is int mb) return size < (long)mb << 20;
+            }
+            return size < new DriveInfo(drive).TotalSize / 20;
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return false; // im Zweifel der eigene Papierkorb: der löscht sicher nichts endgültig
+        }
+    }
+
+    private static long _purged;
+
     private static bool ToOwnBin(string root, string path)
     {
         try
@@ -78,8 +111,13 @@ public static class Recycle
             var bin = Path.Combine(root, OwnBin);
             Directory.CreateDirectory(bin);
             var old = DateTime.UtcNow.AddDays(-30).Ticks;
-            foreach (var f in Directory.EnumerateFiles(bin)) // Name beginnt mit dem Zeitpunkt: Alte gleich mit wegräumen
-                if (long.TryParse(Path.GetFileName(f).Split('-')[0], out var t) && t < old) System.IO.File.Delete(f);
+            // Alte höchstens einmal je Stunde wegräumen: bei tausenden Löschungen sonst jedes Mal der ganze Papierkorb (übers Netz zäh)
+            if (DateTime.UtcNow.Ticks - Interlocked.Read(ref _purged) > TimeSpan.TicksPerHour)
+            {
+                Interlocked.Exchange(ref _purged, DateTime.UtcNow.Ticks);
+                foreach (var f in Directory.EnumerateFiles(bin)) // Name beginnt mit dem Zeitpunkt
+                    if (long.TryParse(Path.GetFileName(f).Split('-')[0], out var t) && t < old) System.IO.File.Delete(f);
+            }
             var rel = Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '_');
             if (rel.Length > 200) rel = rel[^200..]; // ein Name darf höchstens 255 Zeichen haben, tiefe Pfade wären sonst zu lang
             System.IO.File.Move(path, Path.Combine(bin, $"{DateTime.UtcNow.Ticks}-{rel}"));

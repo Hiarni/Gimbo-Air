@@ -137,8 +137,11 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
     }
 
     /** Datei ab [offset] holen; [sink] bekommt Kopf (Größe, Zeit) und muss genau so viele Bytes aus dem Strom lesen. */
-    fun get(path: String, offset: Long, sink: (Meta, InputStream) -> Unit) {
-        val head = call(JSONObject().put("op", "get").put("p", path).put("o", offset))
+    /** [expect]: diese Fassung soll es sein; ist es am PC (ab 1.3) eine andere, kommt „changed“ statt der ganzen Datei. */
+    fun get(path: String, offset: Long, expect: Meta? = null, sink: (Meta, InputStream) -> Unit) {
+        val req = JSONObject().put("op", "get").put("p", path).put("o", offset)
+        if (expect != null) req.put("s", expect.size).put("m", expect.mtime)
+        val head = call(req)
         val meta = Meta(head.getLong("s"), head.getLong("m"))
         val body = Limited(inp, meta.size - offset)
         sink(meta, body)
@@ -147,15 +150,26 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
 
     /** Datei hochladen; gibt die Zeit zurück, die die Datei am PC jetzt hat. */
     /** [to] = "cam": in den Kamera-Ordner des PCs statt in den Air-Ordner (nur wenn hello „cam“ meldet, ältere PCs kennen ihn nicht). */
-    fun put(path: String, meta: Meta, open: (Long) -> InputStream, progress: (Long) -> Unit = {}, to: String? = null): Long {
+    /** [was]: zuletzt geschickte Fassung (Kamera-Upload): der PC ersetzt genau die, statt ein anderes Foto mit gleichem Namen. */
+    fun put(path: String, meta: Meta, open: (Long) -> InputStream, progress: (Long) -> Unit = {}, to: String? = null, was: Meta? = null): Long {
         val req = JSONObject().put("op", "put").put("p", path).put("s", meta.size).put("m", meta.mtime).putOpt("to", to)
+        if (was != null) req.put("ws", was.size).put("wm", was.mtime)
         val now = quickPut && meta.size < QUICK_PUT // klein: gleich alles senden, Fortsetzen lohnt nicht
-        val have = if (now) {
-            out.write(req.put("now", true).toString().toByteArray())
-            out.write('\n'.code)
-            0
-        } else call(req).getLong("o")
-        open(have).use { src ->
+        // Erst öffnen, dann anfragen: fehlt die Datei inzwischen, ist noch nichts gesendet und die Verbindung bleibt brauchbar
+        val src = open(0)
+        val have = try {
+            if (now) {
+                out.write(req.put("now", true).toString().toByteArray())
+                out.write('\n'.code)
+                0
+            } else call(req).getLong("o")
+        } catch (e: IOException) {
+            src.close()
+            throw e
+        }
+        src.use { src ->
+            var skip = have
+            while (skip > 0) skip -= src.skip(skip).also { if (it <= 0) throw IOException("Datei kürzer als angegeben: $path") }
             var left = meta.size - have
             val buf = ByteArray(256 * 1024)
             var done = have

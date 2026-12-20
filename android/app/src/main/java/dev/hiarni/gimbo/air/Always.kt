@@ -98,26 +98,48 @@ class AlwaysService : Service() {
         runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(net) }
         scope.cancel()
         main.removeCallbacks(syncLater)
+        main.removeCallbacks(observeNow)
         watchers.forEach { it.stopWatching() }
         super.onDestroy()
     }
 
-    /** Jeden Ordner im Air-Ordner beobachten (FileObserver sieht keine Unterordner). */
+    /**
+     * Jeden Ordner im Air-Ordner beobachten (FileObserver sieht keine Unterordner). Läuft nach jedem Abgleich und bei neuen Ordnern: die
+     * Ordner im Hintergrund suchen (bei großen Ordnern sonst Ruckeln bis „App reagiert nicht“) und die Beobachter immer neu setzen (ein
+     * gelöschter und neu angelegter Ordner gleichen Namens braucht einen neuen). Kurz gesammelt, damit 500 neue Ordner einen Durchlauf
+     * machen und nicht 500, und nur der neueste Durchlauf zählt.
+     */
     private fun observe() {
-        watchers.forEach { it.stopWatching() }
+        main.removeCallbacks(observeNow)
+        main.postDelayed(observeNow, 500)
+    }
+
+    private var observeGen = 0
+    private val observeNow = Runnable {
         // Air-Ordner ohne eigene Hilfsdateien, Kamera-Ordner ohne versteckte (.pending-… entsteht, bevor das Foto fertig ist)
         val roots = roots().also { watched = it }
-        watchers = roots.flatMap { (root, skip) -> root.walkTopDown().onEnter { it == root || !it.name.startsWith(skip) }.filter { it.isDirectory }.map { dir ->
+        val gen = ++observeGen
+        thread {
+            val dirs = roots.flatMap { (root, skip) ->
+                root.walkTopDown().onEnter { it == root || !it.name.startsWith(skip) }.filter { it.isDirectory }.map { it to skip }.toList()
+            }
+            main.post { if (alive && gen == observeGen) watch(dirs) }
+        }
+    }
+
+    private fun watch(dirs: List<Pair<File, String>>) {
+        watchers.forEach { it.stopWatching() }
+        watchers = dirs.map { (dir, skip) ->
             @Suppress("DEPRECATION") // der neuere Konstruktor (File) kommt erst mit Android 10
             object : FileObserver(dir.path, CLOSE_WRITE or MOVED_TO or MOVED_FROM or DELETE or CREATE) {
                 override fun onEvent(event: Int, path: String?) {
                     if (path == null || path.startsWith(skip)) return // halbe Übertragungen und Papierkorb zählen nicht
-                    if (event and CREATE != 0 && File(dir, path).isDirectory) main.post { observe() }
+                    if (event and CREATE != 0 && File(dir, path).isDirectory) main.post { if (alive) observe() }
                     main.removeCallbacks(syncLater)
                     main.postDelayed(syncLater, 2000)
                 }
             }.apply { startWatching() }
-        }.toList() }
+        }
     }
 
     private fun text(s: Status): String {

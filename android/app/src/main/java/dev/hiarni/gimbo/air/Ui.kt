@@ -79,6 +79,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -219,12 +224,15 @@ fun Header(title: String, action: (@Composable () -> Unit)? = null) {
 }
 
 @Composable
-fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+fun RoundAction(icon: ImageVector, label: String, busy: Boolean = false, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
+    // Läuft die Aktion, dreht sich das Symbol im Akzent, bis sie fertig ist
+    val angle = if (busy) rememberInfiniteTransition(label = "dreh").animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "dreh").value else 0f
     Box(
-        Modifier.size(44.dp).clip(CircleShape).background(c.surface).border(1.dp, c.outlineVariant, CircleShape).clickable(onClick = onClick),
+        Modifier.size(44.dp).clip(CircleShape).background(if (busy) Violet.copy(alpha = 0.14f) else c.surface)
+            .border(1.dp, if (busy) Violet else c.outlineVariant, CircleShape).clickable(enabled = !busy, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = c.onSurface, modifier = Modifier.size(20.dp)) }
+    ) { Icon(icon, label, tint = if (busy) Violet else c.onSurface, modifier = Modifier.size(20.dp).rotate(angle)) }
 }
 
 @Composable
@@ -297,6 +305,10 @@ fun Filter?.look(): Pair<ImageVector, Color> = when (this) {
     else -> Ic.File to Color(0xFF8A93B0)
 }
 
+/** Höchstens drei Vorschaubilder gleichzeitig: sonst dekodiert schnelles Scrollen Dutzende auf einmal und alles ruckelt. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private val thumbIo = Dispatchers.IO.limitedParallelism(3)
+
 /** Vorschaubilder nach Pfad + Änderungszeit (der Screenshot-Test füllt ihn vorab). */
 internal val thumbs = LruCache<String, Bitmap>(120)
 
@@ -334,7 +346,7 @@ fun fmtLength(ms: Long): String {
 @Composable
 fun Thumb(f: File, modifier: Modifier, small: Boolean = false) {
     val bmp by produceState(thumbs.get(f.path + f.lastModified()), f.path, f.lastModified()) {
-        if (value == null) value = withContext(Dispatchers.IO) { loadThumb(f) }
+        if (value == null) value = withContext(thumbIo) { loadThumb(f) }
     }
     val c = MaterialTheme.colorScheme
     val b = bmp
@@ -344,7 +356,7 @@ fun Thumb(f: File, modifier: Modifier, small: Boolean = false) {
             Image(b.asImageBitmap(), f.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             if (!small && kind(f) == Filter.Videos) {
                 val length by produceState(durations.get(f.path + f.lastModified()), f.path, f.lastModified()) {
-                    if (value == null) value = withContext(Dispatchers.IO) { videoLength(f) }
+                    if (value == null) value = withContext(thumbIo) { videoLength(f) }
                 }
                 Text(
                     "▶ " + (length?.let(::fmtLength) ?: ""), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
@@ -401,6 +413,9 @@ fun search(dir: File, query: String, filter: Filter, sort: Sort = Sort.Name, che
     .filter { it.isDirectory || filter == Filter.All || kind(it) == filter }
     .take(300).let { sorted(it.asIterable(), sort) }
 
+/** Zuletzt gezeigte Ordner: zurück in einen großen Ordner ist so sofort da. */
+private val listings = LruCache<String, List<File>>(12)
+
 /** Inhalt einer Ordnerebene, wie der Explorer ihn zeigt (Ordner zuerst). */
 fun entries(dir: File, filter: Filter, sort: Sort = Sort.Name): List<File> =
     (dir.listFiles() ?: emptyArray()).filter { !it.name.startsWith(".gimbo") && !it.isHidden }
@@ -417,22 +432,25 @@ fun Explorer(
     sort: Sort = Sort.Name, onSort: (Sort) -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
-    // Ordner öffnen: sofort (und der Screenshot-Test sieht ihn so); Neuladen nach jedem Abgleich im Hintergrund, große Ordner ruckeln sonst
-    val first = remember(dir, filter, sort) { entries(dir, filter, sort) }
-    var level by remember(first) { mutableStateOf(first) }
-    LaunchedEffect(first, refresh) { level = withContext(Dispatchers.IO) { entries(dir, filter, sort) } }
+    // Ordner öffnen: kleine sofort (und der Screenshot-Test sieht sie so), schon besuchte aus dem Zwischenspeicher, große im Hintergrund;
+    // Neuladen nach jedem Abgleich ebenfalls im Hintergrund
+    val key = "${dir.path}|$filter|$sort"
+    val first = remember(key) { listings.get(key) ?: if ((dir.list()?.size ?: 0) <= 400) entries(dir, filter, sort) else null } // null: lädt noch
+    var level by remember(key) { mutableStateOf(first) } // je Ordner neu: sonst bliebe beim Wechsel zwischen zwei großen der alte Inhalt stehen
+    LaunchedEffect(key, refresh) { level = withContext(Dispatchers.IO) { entries(dir, filter, sort).also { listings.put(key, it) } } }
     val found by produceState<List<File>?>(null, dir, filter, refresh, query, sort) {
         value = if (query.isNullOrBlank()) null else {
             delay(250) // erst suchen, wenn kurz nicht getippt wird
             withContext(Dispatchers.IO) { search(dir, query, filter, sort) { ensureActive() } }
         }
     }
-    val entries = found ?: level
+    val entries = found ?: level ?: emptyList()
     val cols by rememberUpdatedState(columns)
     LazyVerticalGrid(
         GridCells.Fixed(columns), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
         // Zwei Finger zoomen das Raster (auseinander = größer); ein Finger scrollt wie gewohnt
-        modifier = Modifier.pointerInput(Unit) {
+        // Ganze Fläche, auch unter wenigen Dateien: sonst greift der Fingerzoom nur auf den Kacheln
+        modifier = Modifier.fillMaxSize().pointerInput(Unit) {
             awaitEachGesture {
                 var zoom = 1f
                 do {
@@ -531,7 +549,7 @@ fun Explorer(
                     modifier = Modifier.fillMaxWidth().padding(24.dp, 40.dp),
                 )
             }
-        } else if (entries.isEmpty()) {
+        } else if (entries.isEmpty() && level != null) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.fillMaxWidth().padding(24.dp, 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(t("Dein Air-Ordner", "Your Air folder"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = c.onBackground)
@@ -619,7 +637,7 @@ fun ListRow(f: File, on: Boolean, selecting: Boolean, onClick: () -> Unit, onLon
 fun SelectionHeader(count: Int, onClose: () -> Unit, onAll: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(18.dp, 22.dp, 18.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundAction(Ic.Close, t("Auswahl beenden", "End selection"), onClose)
+        RoundAction(Ic.Close, t("Auswahl beenden", "End selection"), onClick = onClose)
         Spacer(Modifier.width(14.dp))
         Text(t("$count ausgewählt", "$count selected"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.onBackground, modifier = Modifier.weight(1f))
         Text(
@@ -861,6 +879,7 @@ fun SettingsScreen(
     update: UpdateState = UpdateState.Idle, onUpdate: () -> Unit = {},
     changelog: List<ChangelogEntry> = emptyList(), history: Boolean = true, onHistory: (Boolean) -> Unit = {},
     camera: File? = null, onCamera: () -> Unit = {}, onCameraOff: () -> Unit = {}, cameraSent: Int = 0,
+    syncing: Boolean = false, binDays: Int = 30, onBinDays: (Int) -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     var askEmpty by remember { mutableStateOf(false) }
@@ -895,13 +914,27 @@ fun SettingsScreen(
                 ?: t("Aus · Fotos und Videos gehen nur zum PC, nichts kommt zurück", "Off · photos and videos go to the PC only, nothing comes back"),
             camera?.let { t("Ändern", "Change") }, onCamera,
         ) { AirSwitch(camera != null) { if (it) onCamera() else onCameraOff() } }
-        row(Ic.Refresh, t("Abgleichen", "Sync"), t("Sofort beim WLAN, sonst etwa alle 15 Minuten", "Right away on Wi-Fi, otherwise about every 15 minutes"), t("Jetzt", "Now"), onSync)
+        row(Ic.Refresh, t("Abgleichen", "Sync"), t("Sofort beim WLAN, sonst etwa alle 15 Minuten", "Right away on Wi-Fi, otherwise about every 15 minutes"), if (syncing) t("Läuft …", "Running …") else t("Jetzt", "Now"), { if (!syncing) onSync() })
         row(
             Ic.Trash, t("Papierkorb", "Recycle bin"),
-            if (bin.first == 0) t("Leer · Gelöschtes bleibt 30 Tage hier", "Empty · deleted files stay here 30 days")
-            else t("${bin.first} ${if (bin.first == 1) "Datei" else "Dateien"} · ${fmtSize(bin.second)} · leert sich nach 30 Tagen selbst", "${bin.first} ${if (bin.first == 1) "file" else "files"} · ${fmtSize(bin.second)} · empties itself after 30 days"),
+            if (bin.first == 0) t("Leer", "Empty")
+            else t("${bin.first} ${if (bin.first == 1) "Datei" else "Dateien"} · ${fmtSize(bin.second)}", "${bin.first} ${if (bin.first == 1) "file" else "files"} · ${fmtSize(bin.second)}"),
             if (bin.first > 0) t("Leeren", "Empty") else null, { askEmpty = true },
         )
+        row(
+            Ic.Archive, t("Aufbewahren", "Keep"),
+            if (binDays == 0) t("Gelöschtes ist nach dem Abgleich sofort endgültig weg", "Deleted files are gone for good right after syncing")
+            else t("Gelöschtes bleibt ${daysText(binDays)} im Papierkorb", "Deleted files stay ${daysText(binDays)} in the recycle bin"),
+            null, {},
+        ) {
+            val i = BIN_DAYS.indexOfFirst { it >= binDays }.coerceAtLeast(0)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ZoomButton("−", t("Kürzer", "Shorter"), i > 0) { onBinDays(BIN_DAYS[i - 1]) }
+                Text(if (binDays == 0) t("Sofort", "Now") else "$binDays", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface,
+                    textAlign = TextAlign.Center, modifier = Modifier.width(48.dp))
+                ZoomButton("+", t("Länger", "Longer"), i < BIN_DAYS.lastIndex) { onBinDays(BIN_DAYS[i + 1]) }
+            }
+        }
         row(Ic.Progress, t("Fortschritt anzeigen", "Show progress"), t("Als Benachrichtigung, solange die App im Hintergrund ist", "As a notification while the app is in the background"), null, {}) {
             AirSwitch(progress, onProgress)
         }
@@ -989,6 +1022,15 @@ fun ZoomButton(sign: String, label: String, enabled: Boolean, onClick: () -> Uni
             .clickable(enabled = enabled, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(sign, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (enabled) c.onSurface else c.onSurfaceVariant.copy(alpha = 0.4f)) }
+}
+
+/** Wählbare Aufbewahrung im Papierkorb in Tagen (0 = sofort). */
+val BIN_DAYS = listOf(0, 1, 3, 7, 14, 30, 60, 90, 180, 365)
+
+fun daysText(d: Int) = when (d) {
+    1 -> t("1 Tag", "1 day")
+    365 -> t("1 Jahr", "1 year")
+    else -> t("$d Tage", "$d days")
 }
 
 /** 1 = Liste mit Namen, 2–6 = Raster. */

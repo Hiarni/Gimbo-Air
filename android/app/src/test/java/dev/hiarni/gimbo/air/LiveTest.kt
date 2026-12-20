@@ -90,8 +90,12 @@ class LiveTest {
         Thread.sleep(20)
         File(pcDir, "a.txt").writeText("vom PC, geändert")
         File(phoneDir, "c.txt").delete()
+        // Versteckt am PC gehört trotzdem dazu (sonst löschte das Handy die Datei, sobald man sie am PC versteckt)
+        val hidden = File(pcDir, "versteckt.txt").apply { writeText("h") }
+        java.nio.file.Files.setAttribute(hidden.toPath(), "dos:hidden", true)
         val r2 = sync()
-        assertEquals(1, r2.down)
+        assertEquals("h", File(phoneDir, "versteckt.txt").readText())
+        assertEquals(2, r2.down)
         assertEquals(1, r2.deleted)
         assertFalse(File(pcDir, "c.txt").exists())
         assertEquals(content(pcDir), content(phoneDir))
@@ -119,6 +123,14 @@ class LiveTest {
                 assertNotNull(runCatching { c.put(p, Meta(1, 0), { "x".byteInputStream() }) }.exceptionOrNull() as? RemoteError)
             }
             assertEquals("missing", (runCatching { c.get("../settings.json", 0) { _, _ -> } }.exceptionOrNull() as RemoteError).code)
+            // Datei am PC anders als erwartet (wächst gerade): kommt nicht ganz umsonst, nur „changed“
+            val a = File(pcDir, "a.txt")
+            assertEquals("changed", (runCatching { c.get("a.txt", 0, Meta(a.length() + 1, a.lastModified())) { _, _ -> } }.exceptionOrNull() as RemoteError).code)
+            // Datei am Handy zwischen Liste und Hochladen gelöscht: noch nichts gesendet, die Verbindung bleibt brauchbar
+            for (gross in listOf(false, true)) {
+                assertTrue(runCatching { c.put("weg.txt", Meta(if (gross) 2L shl 20 else 5, 0), { throw java.io.FileNotFoundException() }) }.exceptionOrNull() is java.io.FileNotFoundException)
+            }
+            c.get("a.txt", 0, Meta(a.length(), a.lastModified())) { _, b -> assertEquals("vom PC, geändert", b.readBytes().decodeToString()) }
         }
         assertFalse(File(pcDir.parentFile, "raus.txt").exists())
 
@@ -164,7 +176,21 @@ class LiveTest {
                 assertEquals(0, uploadCamera(c, cam, sent, none) {})
                 // Stand verloren (Handy neu eingerichtet): schickt noch einmal, der PC behält die gleiche Datei ohne Papierkorb
                 assertEquals(1, uploadCamera(c, cam, HashMap(), none) {})
+                // Kamera zählt neu, gleicher Name, anderes Foto (nie geschickt): beide bleiben am PC
+                val sent2 = HashMap<String, Meta>()
+                File(cam, "2026/VID_1.mp4").writeText("anderes Video")
+                assertEquals(1, uploadCamera(c, cam, sent2, none) {})
+                assertEquals("anderes Video", File(camDir, "2026/VID_1 (2).mp4").readText())
+                // Dasselbe noch einmal ohne Stand: liegt schon unter „(2)“, also kein „(3)“
+                assertEquals(1, uploadCamera(c, cam, HashMap(), none) {})
+                assertFalse(File(camDir, "2026/VID_1 (3).mp4").exists())
+                // Am Handy bearbeitet: ersetzt genau seine Fassung „(2)“, das andere Foto bleibt
+                File(cam, "2026/VID_1.mp4").writeText("bearbeitet")
+                assertEquals(1, uploadCamera(c, cam, sent2, none) {})
             }
+            assertEquals("bearbeitet", File(camDir, "2026/VID_1 (2).mp4").readText())
+            assertFalse(File(camDir, "2026/VID_1 (3).mp4").exists())
+            assertEquals(2L shl 20, File(camDir, "2026/VID_1.mp4").length())
             assertEquals("foto", File(camDir, "IMG_1.jpg").readText())
             assertEquals(2L shl 20, File(camDir, "2026/VID_1.mp4").length())
             assertFalse(File(camDir, ".pending-1-IMG_2.jpg").exists())

@@ -73,6 +73,63 @@ class FolderStoreTest {
         assertTrue(binned.name.toByteArray().size <= 255)
     }
 
+    @Test fun listeUndAufraeumen() {
+        file("a.txt", "12345")
+        file("Ordner/ü b.jpg", "x")
+        File(root, "Ordner/x.jpg.tmp").mkdirs() // leerer Ordner zählt nicht als Datei
+        file(".gimbo-papierkorb/1-alt.txt")
+        val fresh = file("Ordner/.gimbo-part-neu")
+        val old = file("Ordner/.gimbo-part-alt").apply { setLastModified(System.currentTimeMillis() - 8 * 86_400_000L) }
+        val list = store.list()
+        assertEquals(setOf("a.txt", "Ordner/ü b.jpg"), list.keys)
+        assertEquals(5L, list["a.txt"]!!.size)
+        assertEquals(File(root, "a.txt").lastModified(), list["a.txt"]!!.mtime)
+        assertTrue(fresh.exists()) // läuft vielleicht noch
+        assertFalse(old.exists()) // seit über einer Woche liegen geblieben
+
+        store.trash("a.txt")
+        store.purge(30)
+        assertEquals(1, store.binStats().first) // frisch Gelöschtes bleibt, das Alte (Zeitstempel 1) ist weg
+        store.purge(0) // „sofort“
+        assertEquals(0, store.binStats().first)
+    }
+
+    @Test fun ablegenNurUeberDieErwarteteFassung() {
+        val f = file("x.txt", "alt")
+        val alt = Meta(f.length(), f.lastModified())
+        store.appendPart("x.txt", "k").use { it.write("neu".toByteArray()) }
+        f.writeText("am Handy geändert, während der Download lief")
+        assertTrue(runCatching { store.commitPart("x.txt", "k", alt) }.exceptionOrNull() is IOException)
+        assertEquals("am Handy geändert, während der Download lief", f.readText()) // nicht in den Papierkorb
+        assertEquals(0, store.binStats().first)
+        store.commitPart("x.txt", "k", Meta(f.length(), f.lastModified()))
+        assertEquals("neu", f.readText())
+        assertEquals(1, store.binStats().first)
+        assertTrue(runCatching { store.commitPart("y.txt", "k2", null) }.isFailure) // kein Teil da
+    }
+
+    @Test fun zeitenWieFile() {
+        val times = listOf(1_734_200_000_000L, 1_734_200_000_123L, 1_734_200_001_999L, 1_734_200_002_500L)
+        times.forEachIndexed { i, ms -> file("z/$i.txt").setLastModified(ms) }
+        val list = store.list()
+        times.indices.forEach { i -> assertEquals(File(root, "z/$i.txt").lastModified(), list["z/$i.txt"]!!.mtime) }
+    }
+
+    @Test fun verworfenerTeilLaesstDenOrdnerStehen() {
+        store.appendPart("neu/tief/x.txt", "k").use { it.write(1) }
+        store.dropPart("neu/tief/x.txt", "k")
+        assertTrue(File(root, "neu/tief").isDirectory) // kein Anlegen und Löschen bei jedem Abgleich (weckt sonst den Beobachter)
+        assertEquals(0, File(root, "neu/tief").list()!!.size)
+    }
+
+    @Test fun papierkorbNamenUeberschreibenSichNicht() {
+        file("a/b_c.txt", "1")
+        file("a_b/c.txt", "2")
+        store.trash("a/b_c.txt")
+        store.trash("a_b/c.txt") // ergäbe denselben Namen, oft in derselben Millisekunde
+        assertEquals(setOf("1", "2"), File(root, ".gimbo-papierkorb").listFiles()!!.map { it.readText() }.toSet())
+    }
+
     @Test fun sortieren() {
         file("b.txt", "1234567890").setLastModified(1_000_000)
         file("a.txt", "1").setLastModified(3_000_000)

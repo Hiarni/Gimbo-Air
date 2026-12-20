@@ -1,5 +1,6 @@
 package dev.hiarni.gimbo.air
 
+import kotlin.math.abs
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -52,7 +53,8 @@ fun plan(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, 
         val r = remote[p]
         val l = local[p]
         val b = base[p]
-        val rCh = if (b == null) r != null else r == null || r.size != b.size || r.mtime != b.pc
+        // FAT-Laufwerke am PC speichern Ortszeit: nach der Zeitumstellung liegen alle Dateien genau 1 h daneben, geändert ist nichts
+        val rCh = if (b == null) r != null else r == null || r.size != b.size || (r.mtime != b.pc && abs(r.mtime - b.pc) != 3_600_000L)
         val lCh = if (b == null) l != null else l == null || l.size != b.size || l.mtime != b.phone
         when {
             r == null && l == null -> if (b != null) acts += Act.Forget(p)
@@ -89,8 +91,8 @@ interface Store {
     fun partLength(path: String, key: String): Long
     fun appendPart(path: String, key: String): OutputStream
 
-    /** Halbe Übertragung fertig: an [path] legen (alte Fassung in den Papierkorb) und den neuen Stand liefern. */
-    fun commitPart(path: String, key: String): Meta
+    /** Halbe Übertragung fertig: an [path] legen (alte Fassung, die [expect] sein muss, in den Papierkorb) und den neuen Stand liefern. */
+    fun commitPart(path: String, key: String, expect: Meta?): Meta
     fun dropPart(path: String, key: String)
     fun trash(path: String)
 
@@ -121,7 +123,8 @@ class Syncer(
     private val client: AirClient, private val store: Store, private val base: MutableMap<String, Base>, private val listener: SyncListener,
     private val connect: (() -> AirClient)? = null, private val saveBase: () -> Unit,
 ) {
-    private var sinceSave = 0
+    private var saved = System.nanoTime()
+    private var unsaved = 0
     private val up = AtomicInteger()
     private val down = AtomicInteger()
     private val del = AtomicInteger()
@@ -131,7 +134,10 @@ class Syncer(
         val remote = client.list()
         val local = store.list()
         val plan = plan(remote, local, base, allowMassDelete, ownDeletes)
-        val (all, rest) = plan.acts.partition { it is Act.Download || it is Act.Upload }
+        // Die Kopie „X (PC)“ eines Konflikts ersetzt der Konflikt selbst: ein Hoch- oder Herunterladen derselben Kopie im selben Lauf
+        // arbeitete mit veralteten Angaben (abgeschnittene Datei am PC). Sie kommt beim nächsten Abgleich dran
+        val copies = plan.acts.filterIsInstance<Act.Conflict>().mapTo(HashSet()) { conflictName(it.path) }
+        val (all, rest) = plan.acts.filter { it is Act.Conflict || it.path !in copies }.partition { it is Act.Download || it is Act.Upload }
         val (moves, noSpace) = fitSpace(all, remote, store.free())
         listener.planned(moves.size + rest.count { it is Act.Conflict })
         try {
@@ -165,7 +171,7 @@ class Syncer(
     private fun step(c: AirClient, a: Act, remote: Map<String, Meta>, local: Map<String, Meta>) {
         try {
             when (a) {
-                is Act.Download -> if (download(c, a.path, a.path, remote.getValue(a.path)) != null) down.incrementAndGet()
+                is Act.Download -> if (download(c, a.path, a.path, remote.getValue(a.path), local[a.path]) != null) down.incrementAndGet()
                 is Act.Upload -> {
                     upload(c, a.path, local.getValue(a.path))
                     up.incrementAndGet()
@@ -185,9 +191,12 @@ class Syncer(
                 is Act.Conflict -> {
                     val copy = conflictName(a.path)
                     // Im Verlauf nur eine Zeile „Konflikt“, nicht vier Übertragungen
-                    val got = download(c, a.path, copy, remote.getValue(a.path), report = false)
+                    val got = download(c, a.path, copy, remote.getValue(a.path), local[copy], report = false) // Kopie vom letzten Konflikt wird ersetzt
                     if (got != null) {
                         upload(c, copy, got, report = false)
+                        // PC-Fassung ist jetzt als Kopie gesichert: scheitert gleich das Hochladen (am PC in Excel offen), nächstes Mal nur noch das,
+                        // statt jedes Mal eine neue Kopie und eine weitere in beiden Papierkörben
+                        remember { base[a.path] = Base(remote.getValue(a.path).size, remote.getValue(a.path).mtime, -1) }
                         upload(c, a.path, local.getValue(a.path), report = false)
                         down.incrementAndGet()
                         up.addAndGet(2)
@@ -215,22 +224,28 @@ class Syncer(
     /** Stand ändern (mehrere Verbindungen gleichzeitig) und ab und zu sichern, damit ein Abbruch wenig wiederholt. */
     private fun remember(change: () -> Unit) = synchronized(base) {
         change()
-        if (++sinceSave >= 20) {
+        // Alle 5 s oder 500 Änderungen: nach Anzahl allein wäre es bei 20.000 Dateien 1.000-mal die ganze Datei, nach Zeit allein ginge bei einem Absturz viel verloren
+        if (++unsaved >= 500 || System.nanoTime() - saved > 5_000_000_000L) {
             saveBase()
-            sinceSave = 0
+            saved = System.nanoTime()
+            unsaved = 0
         }
     }
 
     /** PC-Datei [remotePath] nach [localPath]; null, wenn sie sich seit der Liste geändert hat (kommt beim nächsten Mal). */
-    private fun download(client: AirClient, remotePath: String, localPath: String, r: Meta, report: Boolean = true): Meta? {
+    /** [l] = Fassung am Handy laut Liste (null = keine): nur die wird ersetzt. */
+    private fun download(client: AirClient, remotePath: String, localPath: String, r: Meta, l: Meta?, report: Boolean = true): Meta? {
         val key = sha256Hex("$remotePath|${r.size}|${r.mtime}".toByteArray()).take(24)
         var ok = false
-        client.get(remotePath, store.partLength(localPath, key)) { head, body ->
-            if (head != r) return@get // Datei am PC inzwischen anders: Rest verwerfen, nächster Abgleich holt die neue
-            store.appendPart(localPath, key).use { out ->
-                val buf = ByteArray(256 * 1024)
-                var done = store.partLength(localPath, key)
-                while (true) {
+        val have = store.partLength(localPath, key)
+        // Ziel öffnen, bevor die Datei unterwegs ist: klappt es nicht (Name zu lang), nur diese Datei auslassen, die Verbindung bleibt sauber
+        try {
+            local(localPath) { store.appendPart(localPath, key) }.use { out ->
+                client.get(remotePath, have, r) { head, body ->
+                    if (head != r) return@get // Datei am PC inzwischen anders (PCs vor 1.3): Rest verwerfen, nächster Abgleich holt die neue
+                    val buf = ByteArray(256 * 1024)
+                    var done = have
+                    while (true) {
                     var n = 0 // Puffer ganz füllen: TLS liefert höchstens 16 KB je Lesen, so gibt es 16-mal weniger Schreib- und Fortschrittsaufrufe
                     while (n < buf.size) {
                         val r = body.read(buf, n, buf.size - n)
@@ -238,25 +253,35 @@ class Syncer(
                         n += r
                     }
                     if (n == 0) break
-                    out.write(buf, 0, n)
-                    done += n
-                    listener.progress(localPath, Dir.Down, done, r.size)
+                        out.write(buf, 0, n)
+                        done += n
+                        listener.progress(localPath, Dir.Down, done, r.size)
+                    }
+                    ok = true
                 }
             }
-            ok = true
+        } catch (e: RemoteError) {
+            if (e.code != "changed") { // „changed“: wächst gerade am PC, nächstes Mal (Teil räumt der Zweig unten weg)
+                if (have == 0L) store.dropPart(localPath, key) // z. B. am PC inzwischen weg: keine leere Teildatei hinterlassen
+                throw e
+            }
         }
         if (!ok) {
             store.dropPart(localPath, key)
             return null
         }
-        val now = local(localPath) { store.commitPart(localPath, key) }
+        val now = local(localPath) { store.commitPart(localPath, key, l) }
         remember { base[localPath] = Base(r.size, r.mtime, now.mtime) }
         if (report) listener.finished(localPath, Dir.Down)
         return now
     }
 
     private fun upload(client: AirClient, path: String, l: Meta, report: Boolean = true) {
-        val m = client.put(path, l, { offset -> store.read(path, offset) }, progress = { done -> listener.progress(path, Dir.Up, done, l.size) })
+        val m = try {
+            client.put(path, l, { offset -> store.read(path, offset) }, progress = { done -> listener.progress(path, Dir.Up, done, l.size) })
+        } catch (e: java.io.FileNotFoundException) {
+            throw RemoteError("local: gone") // seit der Liste am Handy gelöscht: nur diese Datei, kein Netzfehler
+        }
         remember { base[path] = Base(l.size, m, l.mtime) }
         if (report) listener.finished(path, Dir.Up)
     }
@@ -282,8 +307,7 @@ fun fitSpace(moves: List<Act>, remote: Map<String, Meta>, free: Long): Pair<List
  * lässt sie am PC. [sent] = schon geschickt (Größe, Zeit). Versteckte Dateien (.pending-…, .trashed-…, .thumbnails) bleiben außen vor.
  */
 fun uploadCamera(client: AirClient, root: File, sent: MutableMap<String, Meta>, listener: SyncListener, save: () -> Unit): Int {
-    val files = root.walkTopDown().onEnter { it == root || !it.name.startsWith(".") }.filter { it.isFile && !it.name.startsWith(".") }
-        .associate { it.relativeTo(root).invariantSeparatorsPath to Meta(it.length(), it.lastModified()) }
+    val files = scan(root, ".")
     sent.keys.retainAll(files.keys) // am Handy gelöscht: vergessen (bleibt am PC)
     val todo = files.filter { (p, m) -> sent[p] != m }
     if (todo.isEmpty()) return 0
@@ -292,7 +316,7 @@ fun uploadCamera(client: AirClient, root: File, sent: MutableMap<String, Meta>, 
     try {
         for ((p, m) in todo) {
             try {
-                client.put(p, m, { o -> FolderStore(root).read(p, o) }, { d -> listener.progress(p, Dir.Up, d, m.size) }, to = "cam")
+                client.put(p, m, { o -> FolderStore(root).read(p, o) }, { d -> listener.progress(p, Dir.Up, d, m.size) }, to = "cam", was = sent[p])
                 sent[p] = m
                 listener.finished(p, Dir.Up)
                 if (++n % 20 == 0) save()
