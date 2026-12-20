@@ -84,7 +84,7 @@ Files go straight from device to device, with no server on the internet. Your Wi
 dotnet publish windows/GimboAir.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
 ```
 
-**Android** (JDK 17, Android SDK):
+**Android** (JDK 21 or newer, Android SDK):
 
 ```powershell
 cd android; ./gradlew assembleRelease

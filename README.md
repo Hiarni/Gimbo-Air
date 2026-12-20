@@ -84,7 +84,7 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 dotnet publish windows/GimboAir.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
 ```
 
-**Android** (JDK 17, Android SDK):
+**Android** (JDK 21 oder neuer, Android SDK):
 
 ```powershell
 cd android; ./gradlew assembleRelease
