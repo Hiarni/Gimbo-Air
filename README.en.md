@@ -15,7 +15,7 @@ One folder on the PC, one on the phone, always the same · only in your own Wi-F
 ![Android](https://img.shields.io/badge/Android-8%2B-3ddc84?logo=android&logoColor=white)
 ![.NET](https://img.shields.io/badge/.NET_10-WPF-512bd4?logo=dotnet&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-f5a623)
+![License](https://img.shields.io/badge/License-GPL--3.0-f5a623)
 
 [**Download**](../../releases/latest) · [**All versions**](../../releases) · [**Changelog**](CHANGELOG.en.md)
 
@@ -81,7 +81,7 @@ Files go straight from device to device, with no server on the internet. Your Wi
 
 ## License
 
-[MIT](LICENSE), without warranty. Contains AndroidX and Jetpack Compose by Google (Apache-2.0) and the .NET runtime (MIT), whose terms apply. Only use it on your own devices and networks or with permission.
+[GPL-3.0](LICENSE), without warranty: anyone who passes on a modified Gimbo Air must publish the source under the same license. Versions up to 1.3.3 are under MIT. Contains AndroidX and Jetpack Compose by Google (Apache-2.0) and the .NET runtime (MIT), whose terms apply. Only use it on your own devices and networks or with permission.
 
 ## Building
 
@@ -99,4 +99,4 @@ cd android; ./gradlew assembleRelease
 
 ---
 
-<div align="center"><sub>Made by <a href="https://github.com/Hiarni">Hiarni</a> · <a href="LICENSE">MIT License</a></sub></div>
+<div align="center"><sub>Made by <a href="https://github.com/Hiarni">Hiarni</a> · <a href="LICENSE">GPL-3.0</a></sub></div>

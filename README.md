@@ -15,7 +15,7 @@ Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · k
 ![Android](https://img.shields.io/badge/Android-8%2B-3ddc84?logo=android&logoColor=white)
 ![.NET](https://img.shields.io/badge/.NET_10-WPF-512bd4?logo=dotnet&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
-![Lizenz](https://img.shields.io/badge/Lizenz-MIT-f5a623)
+![Lizenz](https://img.shields.io/badge/Lizenz-GPL--3.0-f5a623)
 
 [**Herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md)
 
@@ -81,7 +81,7 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 
 ## Lizenz
 
-[MIT](LICENSE), ohne Gewähr. Enthält AndroidX und Jetpack Compose von Google (Apache-2.0) und die .NET-Laufzeit (MIT), deren Bedingungen gelten. Nur für eigene Geräte und Netzwerke oder mit Erlaubnis verwenden.
+[GPL-3.0](LICENSE), ohne Gewähr: Wer Gimbo Air verändert weitergibt, muss den Quellcode unter derselben Lizenz offenlegen. Versionen bis 1.3.3 stehen unter MIT. Enthält AndroidX und Jetpack Compose von Google (Apache-2.0) und die .NET-Laufzeit (MIT), deren Bedingungen gelten. Nur für eigene Geräte und Netzwerke oder mit Erlaubnis verwenden.
 
 ## Bauen
 
@@ -99,4 +99,4 @@ cd android; ./gradlew assembleRelease
 
 ---
 
-<div align="center"><sub>Entwickelt von <a href="https://github.com/Hiarni">Hiarni</a> · <a href="LICENSE">MIT-Lizenz</a></sub></div>
+<div align="center"><sub>Entwickelt von <a href="https://github.com/Hiarni">Hiarni</a> · <a href="LICENSE">GPL-3.0</a></sub></div>

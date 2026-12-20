@@ -12,6 +12,11 @@
 
 </div>
 
+## 1.3.4
+
+- Neue Lizenz: GPL-3.0 (Versionen bis 1.3.3 bleiben MIT)
+- Mit den neuesten Android-Bibliotheken gebaut
+
 ## 1.3.3
 
 - Einstellungen am PC in zwei Spalten, alles auf einen Blick

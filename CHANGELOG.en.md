@@ -12,6 +12,11 @@
 
 </div>
 
+## 1.3.4
+
+- New license: GPL-3.0 (versions up to 1.3.3 stay MIT)
+- Built with the latest Android libraries
+
 ## 1.3.3
 
 - PC settings in two columns, everything at a glance
