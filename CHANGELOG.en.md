@@ -12,6 +12,24 @@
 
 </div>
 
+## 1.3.3
+
+- Settings on the PC in two columns: everything at a glance, no scrolling
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-4.svg" alt="4 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Unpairing now only forgets the PC: camera upload, recycle bin, history and the one-time setup stay as you set them |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | At most one pairing window opens at a time, even if a device on the Wi-Fi sends many requests |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | A long transfer running next to many small ones stays visible in the progress, and an update waits until it is done |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | If a file on the PC can't be deleted (currently open), it no longer shows as deleted in the history |
+
+</details>
+
 ## 1.3.2
 
 - Recycle bin on the PC adjustable: how long deleted files stay in `.gimbo-papierkorb` (right away up to 1 year), shows count and size, open and empty it; it's now also cleaned up at start and every hour

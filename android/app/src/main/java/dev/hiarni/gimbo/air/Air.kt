@@ -68,10 +68,13 @@ object Air {
         Pc(getString("name", "PC")!!, fp, getString("host", "")!!, getInt("port", TCP_PORT), getString("token", "")!!)
     }
 
+    // Entkoppeln vergisst nur den PC: Ordner, Kamera-Upload, Papierkorb, Einrichtung usw. bleiben wie eingestellt
     private fun savePc(ctx: Context, pc: Pc?) = prefs(ctx).edit().apply {
-        if (pc == null) clear().putString("folder", folder(ctx).path) else putString("name", pc.name).putString("fp", pc.fingerprint)
+        if (pc == null) PC_KEYS.forEach(::remove) else putString("name", pc.name).putString("fp", pc.fingerprint)
             .putString("host", pc.host).putInt("port", pc.port).putString("token", pc.token)
     }.apply()
+
+    private val PC_KEYS = listOf("name", "fp", "host", "port", "token")
 
     /** Fortschritt zeigen (Karte in der App, Benachrichtigung im Hintergrund). */
     fun showProgress(ctx: Context) = prefs(ctx).getBoolean("progress", true)

@@ -2,173 +2,192 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Gimbo Air" Icon="Assets/icon-32.png"
-        Width="560" SizeToContent="Height" ResizeMode="CanMinimize"
+        Width="1000" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="24,12,24,24">
+    <StackPanel Margin="28,12,28,20">
         <TextBlock x:Name="Heading" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,8" />
         <Rectangle Height="3" Width="44" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" Margin="0,0,0,18" Fill="{StaticResource AirGradient}" />
 
-        <Border Style="{StaticResource Row}">
-            <DockPanel>
-                <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" />
-                <Button x:Name="ChangeFolder" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnChangeFolder" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock x:Name="FolderTitle" Style="{StaticResource Title}" />
-                    <TextBlock x:Name="FolderPath" Style="{StaticResource Sub}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Row}">
-            <DockPanel>
-                <TextBlock Style="{StaticResource Glyph}" Text="&#xE722;" />
-                <Button x:Name="ChangeCamera" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnChangeCamera" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock x:Name="CameraTitle" Style="{StaticResource Title}" />
-                    <TextBlock x:Name="CameraPath" Style="{StaticResource Sub}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Row}">
-            <DockPanel>
-                <TextBlock Style="{StaticResource Glyph}" Text="&#xE8EA;" VerticalAlignment="Top" Margin="0,2,14,0" />
-                <StackPanel>
-                    <TextBlock x:Name="DeviceTitle" Style="{StaticResource Title}" />
-                    <StackPanel x:Name="DeviceList" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Row}">
-            <DockPanel>
-                <TextBlock Style="{StaticResource Glyph}" Text="&#xE895;" />
-                <CheckBox x:Name="ProgressBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnProgress" />
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="ProgressTitle" Style="{StaticResource Title}" />
-                    <TextBlock x:Name="ProgressSub" Style="{StaticResource Sub}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Row}">
-            <DockPanel>
-                <TextBlock Style="{StaticResource Glyph}" Text="&#xEA8F;" />
-                <CheckBox x:Name="ArrivalBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnArrival" />
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="ArrivalTitle" Style="{StaticResource Title}" />
-                    <TextBlock x:Name="ArrivalSub" Style="{StaticResource Sub}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Row}">
-            <DockPanel>
-                <TextBlock Style="{StaticResource Glyph}" Text="&#xE81C;" />
-                <CheckBox x:Name="HistoryBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnHistory" />
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="HistoryTitle" Style="{StaticResource Title}" />
-                    <TextBlock x:Name="HistorySub" Style="{StaticResource Sub}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Style="{StaticResource Row}">
-            <DockPanel>
-                <TextBlock Style="{StaticResource Glyph}" Text="&#xE7E8;" />
-                <CheckBox x:Name="AutostartBox" DockPanel.Dock="Right" Style="{StaticResource Switch}"
-                          Checked="OnAutostart" Unchecked="OnAutostart" />
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="AutostartTitle" Style="{StaticResource Title}" />
-                    <TextBlock x:Name="AutostartSub" Style="{StaticResource Sub}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <TextBlock x:Name="BinGroup" Style="{StaticResource Group}" />
-        <Border Style="{StaticResource Row}">
-            <DockPanel>
-                <TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" />
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BinOpen" Click="OnBinOpen" Margin="0,0,8,0" />
-                    <Button x:Name="BinEmpty" Click="OnBinEmpty" />
-                </StackPanel>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="BinTitle" Style="{StaticResource Title}" />
-                    <TextBlock x:Name="BinSub" Style="{StaticResource Sub}" TextWrapping="Wrap" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-        <Border Style="{StaticResource Row}">
-            <DockPanel>
-                <TextBlock Style="{StaticResource Glyph}" Text="&#xE823;" />
-                <ComboBox x:Name="BinDaysBox" DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="130" SelectionChanged="OnBinDays" />
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="BinDaysTitle" Style="{StaticResource Title}" />
-                    <TextBlock x:Name="BinDaysSub" Style="{StaticResource Sub}" TextWrapping="Wrap" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <TextBlock x:Name="UpdateGroup" Style="{StaticResource Group}" />
-        <Border Style="{StaticResource Row}">
-            <StackPanel>
-                <DockPanel>
-                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" />
-                    <Button x:Name="UpdateButton" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnUpdate" />
-                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock x:Name="VersionText" Style="{StaticResource Title}" />
-                            <Border x:Name="Badge" CornerRadius="8" Padding="8,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                <TextBlock x:Name="BadgeText" FontSize="11" FontWeight="SemiBold" />
-                            </Border>
+        <!-- Zwei Spalten: links Ordner, Geräte, Verhalten; rechts Papierkorb, Update, Explorer, Info -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <TextBlock x:Name="FolderGroup" Style="{StaticResource Group}" Margin="4,0,0,6" />
+                <Border Style="{StaticResource Row}">
+                    <DockPanel>
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" />
+                        <Button x:Name="ChangeFolder" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnChangeFolder" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="FolderTitle" Style="{StaticResource Title}" />
+                            <TextBlock x:Name="FolderPath" Style="{StaticResource Sub}" />
                         </StackPanel>
-                        <TextBlock x:Name="UpdateSub" Style="{StaticResource Sub}" />
-                    </StackPanel>
-                </DockPanel>
-                <Border x:Name="NotesCard" Style="{StaticResource Card}" Margin="38,10,0,0" Visibility="Collapsed">
-                    <TextBlock x:Name="NotesText" TextWrapping="Wrap" FontSize="12" />
+                    </DockPanel>
                 </Border>
-                <TextBlock x:Name="ChangelogTitle" Style="{StaticResource Title}" Margin="38,14,0,4" />
-                <StackPanel x:Name="ChangelogPanel" Margin="32,0,0,0" />
+
+                <Border Style="{StaticResource Row}">
+                    <DockPanel>
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE722;" />
+                        <Button x:Name="ChangeCamera" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnChangeCamera" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="CameraTitle" Style="{StaticResource Title}" />
+                            <TextBlock x:Name="CameraPath" Style="{StaticResource Sub}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <Border Style="{StaticResource Row}">
+                    <DockPanel>
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE8EA;" VerticalAlignment="Top" Margin="0,2,14,0" />
+                        <StackPanel>
+                            <TextBlock x:Name="DeviceTitle" Style="{StaticResource Title}" />
+                            <StackPanel x:Name="DeviceList" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <TextBlock x:Name="BehaviorGroup" Style="{StaticResource Group}" />
+                <Border Style="{StaticResource Row}">
+                    <DockPanel>
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE895;" />
+                        <CheckBox x:Name="ProgressBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnProgress" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="ProgressTitle" Style="{StaticResource Title}" />
+                            <TextBlock x:Name="ProgressSub" Style="{StaticResource Sub}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <Border Style="{StaticResource Row}">
+                    <DockPanel>
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xEA8F;" />
+                        <CheckBox x:Name="ArrivalBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnArrival" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="ArrivalTitle" Style="{StaticResource Title}" />
+                            <TextBlock x:Name="ArrivalSub" Style="{StaticResource Sub}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <Border Style="{StaticResource Row}">
+                    <DockPanel>
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE81C;" />
+                        <CheckBox x:Name="HistoryBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnHistory" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="HistoryTitle" Style="{StaticResource Title}" />
+                            <TextBlock x:Name="HistorySub" Style="{StaticResource Sub}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <Border Style="{StaticResource Row}">
+                    <DockPanel>
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE7E8;" />
+                        <CheckBox x:Name="AutostartBox" DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                  Checked="OnAutostart" Unchecked="OnAutostart" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="AutostartTitle" Style="{StaticResource Title}" />
+                            <TextBlock x:Name="AutostartSub" Style="{StaticResource Sub}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <TextBlock x:Name="ExplorerGroup" Style="{StaticResource Group}" />
+                <Border Style="{StaticResource Row}">
+                    <DockPanel>
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE724;" />
+                        <CheckBox x:Name="SendToBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnSendTo" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="SendToTitle" Style="{StaticResource Title}" />
+                            <TextBlock x:Name="SendToSub" Style="{StaticResource Sub}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
             </StackPanel>
-        </Border>
-        <Border Style="{StaticResource Row}">
-            <DockPanel>
-                <TextBlock Style="{StaticResource Glyph}" Text="&#xE777;" />
-                <CheckBox x:Name="AutoUpdateBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnAutoUpdate" />
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="AutoUpdateTitle" Style="{StaticResource Title}" />
-                    <TextBlock x:Name="AutoUpdateSub" Style="{StaticResource Sub}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <TextBlock x:Name="ExplorerGroup" Style="{StaticResource Group}" />
-        <Border Style="{StaticResource Row}">
-            <DockPanel>
-                <TextBlock Style="{StaticResource Glyph}" Text="&#xE724;" />
-                <CheckBox x:Name="SendToBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnSendTo" />
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="SendToTitle" Style="{StaticResource Title}" />
-                    <TextBlock x:Name="SendToSub" Style="{StaticResource Sub}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <!-- Info-Karte wie in der Gimbo-Familie (Audioman): Icon, Version, ein Satz, GitHub -->
-        <Border Style="{StaticResource Row}" Margin="0,18,0,0">
-            <DockPanel>
-                <Image Source="Assets/icon-256.png" Width="52" Height="52" Margin="0,0,16,0" VerticalAlignment="Top" />
+            <!-- Rechts: oben die Gruppen, darunter die Info-Karte in normaler Größe -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition />
+                </Grid.RowDefinitions>
                 <StackPanel>
-                    <TextBlock x:Name="AboutVersion" FontSize="17" FontWeight="SemiBold" />
-                    <TextBlock x:Name="AboutText" Style="{StaticResource Sub}" Margin="0,2,0,8" />
-                    <Button x:Name="GitHubButton" HorizontalAlignment="Left" Click="OnGitHub" />
+                    <TextBlock x:Name="BinGroup" Style="{StaticResource Group}" Margin="4,0,0,6" />
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BinOpen" Click="OnBinOpen" Margin="0,0,8,0" />
+                                <Button x:Name="BinEmpty" Click="OnBinEmpty" />
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock x:Name="BinTitle" Style="{StaticResource Title}" />
+                                <TextBlock x:Name="BinSub" Style="{StaticResource Sub}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE823;" />
+                            <ComboBox x:Name="BinDaysBox" DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="130" SelectionChanged="OnBinDays" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock x:Name="BinDaysTitle" Style="{StaticResource Title}" />
+                                <TextBlock x:Name="BinDaysSub" Style="{StaticResource Sub}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <TextBlock x:Name="UpdateGroup" Style="{StaticResource Group}" />
+                    <Border Style="{StaticResource Row}">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" />
+                                <Button x:Name="UpdateButton" DockPanel.Dock="Right" VerticalAlignment="Center" Click="OnUpdate" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="VersionText" Style="{StaticResource Title}" />
+                                        <Border x:Name="Badge" CornerRadius="8" Padding="8,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock x:Name="BadgeText" FontSize="11" FontWeight="SemiBold" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock x:Name="UpdateSub" Style="{StaticResource Sub}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <Border x:Name="NotesCard" Style="{StaticResource Card}" Margin="38,10,0,0" Visibility="Collapsed">
+                                <TextBlock x:Name="NotesText" TextWrapping="Wrap" FontSize="12" />
+                            </Border>
+                            <TextBlock x:Name="ChangelogTitle" Style="{StaticResource Title}" Margin="38,14,0,4" />
+                            <StackPanel x:Name="ChangelogPanel" Margin="32,0,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE777;" />
+                            <CheckBox x:Name="AutoUpdateBox" DockPanel.Dock="Right" Style="{StaticResource Switch}" Click="OnAutoUpdate" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock x:Name="AutoUpdateTitle" Style="{StaticResource Title}" />
+                                <TextBlock x:Name="AutoUpdateSub" Style="{StaticResource Sub}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
                 </StackPanel>
-            </DockPanel>
-        </Border>
+                <!-- Info-Karte wie in der Gimbo-Familie (Audioman): Icon, Version, ein Satz, GitHub -->
+                <Border Grid.Row="1" Style="{StaticResource Row}" Margin="0,14,0,8" VerticalAlignment="Top">
+                    <DockPanel>
+                        <Image Source="Assets/icon-256.png" Width="52" Height="52" Margin="0,0,16,0" VerticalAlignment="Top" />
+                        <StackPanel>
+                            <TextBlock x:Name="AboutVersion" FontSize="17" FontWeight="SemiBold" />
+                            <TextBlock x:Name="AboutText" Style="{StaticResource Sub}" Margin="0,2,0,8" />
+                            <Button x:Name="GitHubButton" HorizontalAlignment="Left" Click="OnGitHub" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Grid>
     </StackPanel>
     </ScrollViewer>
 </Window>

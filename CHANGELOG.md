@@ -12,6 +12,24 @@
 
 </div>
 
+## 1.3.3
+
+- Einstellungen am PC in zwei Spalten: alles auf einen Blick, ohne Blättern
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-4.svg" alt="4 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Entkoppeln vergisst nur noch den PC: Kamera-Upload, Papierkorb, Verlauf und die einmalige Einrichtung bleiben wie eingestellt |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Es öffnet sich höchstens ein Koppel-Fenster zur Zeit, auch wenn ein Gerät im WLAN viele Anfragen schickt |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Eine lange Übertragung neben vielen kleinen bleibt im Fortschritt sichtbar, und ein Update wartet, bis sie fertig ist |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Lässt sich eine Datei am PC nicht löschen (gerade offen), steht sie nicht mehr als gelöscht im Verlauf |
+
+</details>
+
 ## 1.3.2
 
 - Papierkorb am PC einstellbar: wie lange Gelöschtes in `.gimbo-papierkorb` bleibt (sofort bis 1 Jahr), Anzeige von Anzahl und Größe, Öffnen und Leeren; aufgeräumt wird jetzt auch beim Start und stündlich

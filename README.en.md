@@ -17,7 +17,7 @@ One folder on the PC, one on the phone, always the same · only in your own Wi-F
 </div>
 
 <p align="center"><img src="docs/en/handy-app.png" width="900" alt="Phone app: files, history, selection, settings"></p>
-<p align="center"><img src="docs/en/pc.png" width="760" alt="PC: settings and tray"></p>
+<p align="center"><img src="docs/en/pc.png" width="900" alt="PC: settings and tray"></p>
 
 ## How it works
 

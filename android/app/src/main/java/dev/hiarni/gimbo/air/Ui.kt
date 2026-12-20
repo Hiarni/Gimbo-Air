@@ -344,6 +344,8 @@ fun fmtLength(ms: Long): String {
 }
 
 /** [small] = in der Liste: ohne Abzeichen, statt Namenskarte nur das Symbol. */
+// Lint erkennt das bedingte „value =“ im Erzeuger nicht: aus dem Zwischenspeicher kommt der Wert schon fertig
+@android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")
 @Composable
 fun Thumb(f: File, modifier: Modifier, small: Boolean = false) {
     val bmp by produceState(thumbs.get(f.path + f.lastModified()), f.path, f.lastModified()) {

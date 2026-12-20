@@ -17,7 +17,7 @@ Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · k
 </div>
 
 <p align="center"><img src="docs/handy-app.png" width="900" alt="Handy-App: Dateien, Verlauf, Auswahl, Einstellungen"></p>
-<p align="center"><img src="docs/pc.png" width="760" alt="PC: Einstellungen und Infobereich"></p>
+<p align="center"><img src="docs/pc.png" width="900" alt="PC: Einstellungen und Infobereich"></p>
 
 ## So funktioniert's
 

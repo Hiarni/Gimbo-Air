@@ -40,7 +40,8 @@ public static class Activity
         lock (Items)
         {
             Items.Insert(0, t);
-            if (Items.Count > 30) Items.RemoveAt(Items.Count - 1);
+            // Nur Fertiges fällt heraus: ein großes Video, das neben vielen Fotos läuft, bleibt im Fortschritt und hält das Update zurück
+            if (Items.Count > 30 && Items.FindLastIndex(x => !x.Running) is var old and >= 0) Items.RemoveAt(old);
         }
         return t;
     }

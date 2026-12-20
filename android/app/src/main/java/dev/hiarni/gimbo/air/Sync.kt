@@ -246,13 +246,13 @@ class Syncer(
                     val buf = ByteArray(256 * 1024)
                     var done = have
                     while (true) {
-                    var n = 0 // Puffer ganz füllen: TLS liefert höchstens 16 KB je Lesen, so gibt es 16-mal weniger Schreib- und Fortschrittsaufrufe
-                    while (n < buf.size) {
-                        val r = body.read(buf, n, buf.size - n)
-                        if (r < 0) break
-                        n += r
-                    }
-                    if (n == 0) break
+                        var n = 0 // Puffer ganz füllen: TLS liefert höchstens 16 KB je Lesen, so gibt es 16-mal weniger Schreib- und Fortschrittsaufrufe
+                        while (n < buf.size) {
+                            val got = body.read(buf, n, buf.size - n)
+                            if (got < 0) break
+                            n += got
+                        }
+                        if (n == 0) break
                         out.write(buf, 0, n)
                         done += n
                         listener.progress(localPath, Dir.Down, done, r.size)

@@ -31,6 +31,8 @@ public partial class SettingsWindow : Window
         HistoryTitle.Text = L.T("Verlauf führen", "Keep history");
         HistorySub.Text = L.T("letzte Übertragungen am Symbol; aus löscht die Liste", "latest transfers at the icon; off clears the list");
         HistoryBox.IsChecked = App.Settings.KeepHistory;
+        FolderGroup.Text = L.T("ORDNER UND GERÄTE", "FOLDERS AND DEVICES");
+        BehaviorGroup.Text = L.T("VERHALTEN", "BEHAVIOUR");
         BinGroup.Text = L.T("PAPIERKORB", "RECYCLE BIN");
         BinTitle.Text = L.T("Papierkorb von Gimbo Air", "Gimbo Air recycle bin");
         BinOpen.Content = L.T("Öffnen", "Open");

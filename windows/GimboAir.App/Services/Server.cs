@@ -222,6 +222,8 @@ public sealed class Server : IDisposable
         return rev;
     }
 
+    private int _pairing;
+
     private async Task Pair(Stream s, JsonObject req)
     {
         var name = ((string?)req["name"] ?? "Handy").Trim();
@@ -232,7 +234,21 @@ public sealed class Server : IDisposable
             await Reply(s, new { ok = false, error = "token" });
             return;
         }
-        var ok = await _askPair(name, Cert.PairCode(_fp, token));
+        // Nur ein Koppel-Fenster zur Zeit: sonst öffnet jedes Gerät im WLAN mit vielen Anfragen viele Fenster, und ein falscher Klick koppelt es
+        if (Interlocked.CompareExchange(ref _pairing, 1, 0) != 0)
+        {
+            await Reply(s, new { ok = false, error = "busy" });
+            return;
+        }
+        bool ok;
+        try
+        {
+            ok = await _askPair(name, Cert.PairCode(_fp, token));
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _pairing, 0);
+        }
         if (ok)
         {
             lock (Settings.Lock)
@@ -346,6 +362,10 @@ public sealed class Server : IDisposable
             File.SetLastWriteTimeUtc(img, t);
             if (!Same(img, 1, t.AddSeconds(1)) || !Same(img, 1, t.AddHours(1)) || Same(img, 1, t.AddMinutes(5)) || Same(img, 2, t))
                 throw new InvalidOperationException("Same");
+            // Verlauf: eine lange Übertragung bleibt drin, auch wenn danach 40 kurze fertig werden
+            var big = Activity.Add("gross.mp4", Direction.FromPhone, 100);
+            for (var i = 0; i < 40; i++) Activity.Add($"f{i}.jpg", Direction.FromPhone, 0);
+            if (Activity.Current() != big || Activity.Recent(100).Length > 31) throw new InvalidOperationException("Activity: laufende Übertragung verloren");
         }
         finally
         {
@@ -442,12 +462,12 @@ public sealed class Server : IDisposable
         var full = SafePath.Resolve(Root, (string?)req["p"]);
         if (full != null && File.Exists(full))
         {
-            Activity.Add(Path.GetFileName(full), Direction.Deleted, 0);
-            if (!Recycle.File(Root, full))
+            if (!Recycle.File(Root, full)) // z. B. am PC offen: nicht als gelöscht melden, das Handy versucht es später noch einmal
             {
                 await Reply(s, new { ok = false, error = "busy" });
                 return;
             }
+            Activity.Add(Path.GetFileName(full), Direction.Deleted, 0);
             Recycle.EmptyParents(Root, full);
         }
         await Reply(s, new { ok = true });
@@ -490,7 +510,6 @@ public sealed class Server : IDisposable
         await s.FlushAsync();
     }
 
-    /// <summary>„Name (2).jpg“, „Name (3).jpg“ … der erste freie.</summary>
     /// <summary>„Name.ext“ und alle vorhandenen „Name (2).ext“, „Name (3).ext“ …, auch mit Lücken (eine dazwischen gelöscht).</summary>
     internal static List<string> Versions(string full)
     {
@@ -517,6 +536,7 @@ public sealed class Server : IDisposable
         catch (IOException) { return false; }
     }
 
+    /// <summary>„Name (2).jpg“, „Name (3).jpg“ … der erste freie.</summary>
     internal static string Free(string full)
     {
         var dir = Path.GetDirectoryName(full)!;
