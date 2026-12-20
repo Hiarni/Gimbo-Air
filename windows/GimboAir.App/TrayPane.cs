@@ -164,7 +164,7 @@ public class TrayPane : Window
             track.SetResourceReference(Border.BackgroundProperty, "ControlStrongFillColorDisabledBrush");
             Grid.SetColumnSpan(track, 2);
             bar.Children.Add(track);
-            bar.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = (Brush)Application.Current.FindResource("AirGradient") });
+            bar.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = (Brush)Application.Current.FindResource("AirAccent") });
         }
         var p = Math.Clamp(percent, 0, 100);
         bar.ColumnDefinitions[0].Width = new GridLength(p, GridUnitType.Star);

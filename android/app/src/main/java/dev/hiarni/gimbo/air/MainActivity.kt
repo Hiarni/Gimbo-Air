@@ -396,7 +396,7 @@ private fun AirApp(resumed: Int) {
                             if (selected.isEmpty()) Box(
                                 Modifier.align(Alignment.BottomEnd).padding(18.dp)
                                     .size(58.dp).clip(RoundedCornerShape(20.dp))
-                                    .background(AirGradient).clickable { adding = true },
+                                    .background(MaterialTheme.colorScheme.primary).clickable { adding = true },
                                 contentAlignment = Alignment.Center,
                             ) { Icon(Ic.Plus, t("Hinzufügen", "Add"), tint = Color.White, modifier = Modifier.size(28.dp)) }
                         }

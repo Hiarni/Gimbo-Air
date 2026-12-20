@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.3.1
+
+- Ruhigere Knöpfe: Knöpfe, Schalter, Häkchen und Auswahl am Handy und am PC einfarbig gedämpft statt im bunten Verlauf, wie bei Gimbo Auth
+
 ## 1.3.0
 
 - Deutlich schneller bei großen Ordnern: Das Handy liest 20.000 Dateien in 0,07 statt 9 Sekunden, Vorschaubilder und Anzeige bleiben auch bei tausenden Fotos flüssig

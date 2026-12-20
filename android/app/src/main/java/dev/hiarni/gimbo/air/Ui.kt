@@ -97,7 +97,8 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
-// Eigenes Design „Air“ (nicht Gimbo-Stil): ruhige Flächen, der Verlauf Himmelblau -> Violett -> Minze ist der einzige Akzent.
+// Eigenes Design „Air“ (nicht Gimbo-Stil): ruhige Flächen. Der Verlauf Himmelblau -> Violett -> Minze nur fürs Markenzeichen (Schriftzug, Symbol);
+// Knöpfe, Schalter und Auswahl einfarbig gedämpft in primary, wie bei Gimbo Auth.
 
 val Sky = Color(0xFF4F8CFF)
 val Violet = Color(0xFF7B6CFF)
@@ -105,12 +106,12 @@ val Mint = Color(0xFF3DDCB4)
 val AirGradient = Brush.linearGradient(listOf(Sky, Violet, Mint))
 
 private val Light = lightColorScheme(
-    primary = Sky, background = Color(0xFFF4F7FD), surface = Color.White, onPrimary = Color.White,
+    primary = Color(0xFF4A6CC9), background = Color(0xFFF4F7FD), surface = Color.White, onPrimary = Color.White,
     onBackground = Color(0xFF0E1630), onSurface = Color(0xFF0E1630), onSurfaceVariant = Color(0xFF5B6585),
     outlineVariant = Color(0xFFE6EAF5), error = Color(0xFFD64545),
 )
 private val Dark = darkColorScheme(
-    primary = Color(0xFF7FB0FF), background = Color(0xFF0B1022), surface = Color(0xFF151B30), onPrimary = Color.White,
+    primary = Color(0xFF93AEEB), background = Color(0xFF0B1022), surface = Color(0xFF151B30), onPrimary = Color.White,
     onBackground = Color(0xFFEEF2FF), onSurface = Color(0xFFEEF2FF), onSurfaceVariant = Color(0xFF98A2C3),
     outlineVariant = Color(0xFF232B45), error = Color(0xFFF08A8A),
 )
@@ -193,7 +194,7 @@ fun AirButton(text: String, modifier: Modifier = Modifier, primary: Boolean = tr
     val c = MaterialTheme.colorScheme
     Box(
         modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-            .then(if (primary) Modifier.background(AirGradient) else Modifier)
+            .then(if (primary) Modifier.background(c.primary) else Modifier)
             .clickable(onClick = onClick).padding(15.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -229,16 +230,16 @@ fun RoundAction(icon: ImageVector, label: String, busy: Boolean = false, onClick
     // Läuft die Aktion, dreht sich das Symbol im Akzent, bis sie fertig ist
     val angle = if (busy) rememberInfiniteTransition(label = "dreh").animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "dreh").value else 0f
     Box(
-        Modifier.size(44.dp).clip(CircleShape).background(if (busy) Violet.copy(alpha = 0.14f) else c.surface)
-            .border(1.dp, if (busy) Violet else c.outlineVariant, CircleShape).clickable(enabled = !busy, onClick = onClick),
+        Modifier.size(44.dp).clip(CircleShape).background(if (busy) c.primary.copy(alpha = 0.14f) else c.surface)
+            .border(1.dp, if (busy) c.primary else c.outlineVariant, CircleShape).clickable(enabled = !busy, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = if (busy) Violet else c.onSurface, modifier = Modifier.size(20.dp).rotate(angle)) }
+    ) { Icon(icon, label, tint = if (busy) c.primary else c.onSurface, modifier = Modifier.size(20.dp).rotate(angle)) }
 }
 
 @Composable
 fun ProgressBar(fraction: Float, track: Color = MaterialTheme.colorScheme.outlineVariant) {
     Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)).background(track)) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(4.dp).clip(RoundedCornerShape(4.dp)).background(AirGradient))
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(4.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primary))
     }
 }
 
@@ -518,17 +519,17 @@ fun Explorer(
                         placeholder = { Text(t("In diesem Ordner suchen", "Search this folder")) },
                         leadingIcon = { Icon(Ic.Search, null, tint = c.onSurfaceVariant) },
                         trailingIcon = { IconButton({ onQuery(null) }) { Icon(Ic.Close, t("Suche schließen", "Close search"), tint = c.onSurfaceVariant) } },
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Violet, cursorColor = Violet),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary, cursorColor = MaterialTheme.colorScheme.primary),
                         modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).focusRequester(focus),
                     )
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
                     items(Filter.entries) { f ->
                         val on = f == filter
-                        val fg = if (on) c.background else c.onSurface
+                        val fg = if (on) c.primary else c.onSurface
                         Row(
-                            Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.onBackground else c.surface)
-                                .border(1.dp, if (on) c.onBackground else c.outlineVariant, RoundedCornerShape(99.dp))
+                            Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.primary.copy(alpha = 0.14f) else c.surface)
+                                .border(1.dp, if (on) Color.Transparent else c.outlineVariant, RoundedCornerShape(99.dp))
                                 .clickable { onFilter(f) }.padding(if (f == Filter.All) 12.dp else 10.dp, 7.dp, 12.dp, 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -585,11 +586,11 @@ fun Explorer(
                 } else {
                     Thumb(f, Modifier.fillMaxSize())
                 }
-                if (on) Box(Modifier.fillMaxSize().background(Violet.copy(alpha = 0.16f)).border(3.dp, Violet, RoundedCornerShape(if (columns >= 5) 12.dp else 18.dp)))
+                if (on) Box(Modifier.fillMaxSize().background(c.primary.copy(alpha = 0.16f)).border(3.dp, c.primary, RoundedCornerShape(if (columns >= 5) 12.dp else 18.dp)))
                 if (selected.isNotEmpty()) {
                     Box(
                         Modifier.align(Alignment.TopEnd).padding(8.dp).size(22.dp).clip(CircleShape)
-                            .then(if (on) Modifier.background(AirGradient) else Modifier.background(Color.Black.copy(alpha = 0.18f)).border(2.dp, Color.White, CircleShape)),
+                            .then(if (on) Modifier.background(c.primary) else Modifier.background(Color.Black.copy(alpha = 0.18f)).border(2.dp, Color.White, CircleShape)),
                         contentAlignment = Alignment.Center,
                     ) { if (on) Icon(Ic.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
                 }
@@ -604,8 +605,8 @@ fun Explorer(
 fun ListRow(f: File, on: Boolean, selecting: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (on) Violet.copy(alpha = 0.14f) else c.surface)
-            .border(1.dp, if (on) Violet else c.outlineVariant, RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (on) c.primary.copy(alpha = 0.12f) else c.surface)
+            .border(1.dp, if (on) c.primary.copy(alpha = 0.5f) else c.outlineVariant, RoundedCornerShape(16.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -623,7 +624,7 @@ fun ListRow(f: File, on: Boolean, selecting: Boolean, onClick: () -> Unit, onLon
         if (selecting) {
             Spacer(Modifier.width(8.dp))
             Box(
-                Modifier.size(22.dp).clip(CircleShape).then(if (on) Modifier.background(AirGradient) else Modifier.border(2.dp, c.outlineVariant, CircleShape)),
+                Modifier.size(22.dp).clip(CircleShape).then(if (on) Modifier.background(c.primary) else Modifier.border(2.dp, c.outlineVariant, CircleShape)),
                 contentAlignment = Alignment.Center,
             ) { if (on) Icon(Ic.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
         }
@@ -641,8 +642,8 @@ fun SelectionHeader(count: Int, onClose: () -> Unit, onAll: () -> Unit) {
         Spacer(Modifier.width(14.dp))
         Text(t("$count ausgewählt", "$count selected"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.onBackground, modifier = Modifier.weight(1f))
         Text(
-            t("Alle", "All"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.background,
-            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(c.onBackground).clickable(onClick = onAll).padding(16.dp, 9.dp),
+            t("Alle", "All"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.primary,
+            modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(c.primary.copy(alpha = 0.14f)).clickable(onClick = onAll).padding(16.dp, 9.dp),
         )
     }
 }
@@ -695,7 +696,7 @@ fun NameDialog(title: String, initial: String, ok: String, valid: (String) -> Bo
             Column {
                 OutlinedTextField(
                     value, { value = it }, singleLine = true, shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Violet, cursorColor = Violet),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.primary, cursorColor = MaterialTheme.colorScheme.primary),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
                 if (!okay && value.text.isNotBlank()) {
@@ -771,7 +772,7 @@ fun UpdateCard(state: UpdateState, onInstall: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             Text(
                 t("Installieren", "Install"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
-                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(AirGradient).clickable(onClick = onInstall).padding(14.dp, 8.dp),
+                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.primary).clickable(onClick = onInstall).padding(14.dp, 8.dp),
             )
         }
     }
@@ -1050,7 +1051,7 @@ fun AirSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(
         Modifier.size(48.dp, 28.dp).clip(RoundedCornerShape(99.dp))
-            .then(if (on) Modifier.background(AirGradient) else Modifier.border(1.5.dp, c.onSurfaceVariant, RoundedCornerShape(99.dp)))
+            .then(if (on) Modifier.background(c.primary) else Modifier.border(1.5.dp, c.onSurfaceVariant, RoundedCornerShape(99.dp)))
             .clickable { onChange(!on) }.padding(horizontal = if (on) 4.dp else 6.dp),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
     ) { Box(Modifier.size(if (on) 20.dp else 14.dp).clip(CircleShape).background(if (on) Color.White else c.onSurfaceVariant)) }
@@ -1270,9 +1271,9 @@ fun BottomBar(tab: Tab, onTab: (Tab) -> Unit) = Column {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
-                    Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) Sky.copy(alpha = 0.14f) else Color.Transparent).padding(16.dp, 4.dp),
-                ) { Icon(ic, label, tint = if (on) Sky else c.onSurfaceVariant, modifier = Modifier.size(22.dp)) }
-                Text(label, fontSize = 11.sp, color = if (on) Sky else c.onSurfaceVariant)
+                    Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.primary.copy(alpha = 0.14f) else Color.Transparent).padding(16.dp, 4.dp),
+                ) { Icon(ic, label, tint = if (on) c.primary else c.onSurfaceVariant, modifier = Modifier.size(22.dp)) }
+                Text(label, fontSize = 11.sp, color = if (on) c.primary else c.onSurfaceVariant)
             }
         }
     }

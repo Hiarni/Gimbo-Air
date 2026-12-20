@@ -4,12 +4,14 @@
              ThemeMode="System"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
-        <!-- Eigenes Design „Air“: Fluent von Windows, der Verlauf Himmelblau -> Violett -> Minze als einziger Akzent -->
+        <!-- Eigenes Design „Air“: Fluent von Windows. Der Verlauf Himmelblau -> Violett -> Minze nur fürs Markenzeichen (Linie oben, Symbol);
+             Schalter und Balken einfarbig gedämpft (AirAccent), wie am Handy -->
         <LinearGradientBrush x:Key="AirGradient" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#4F8CFF" Offset="0" />
             <GradientStop Color="#7B6CFF" Offset="0.55" />
             <GradientStop Color="#3DDCB4" Offset="1" />
         </LinearGradientBrush>
+        <SolidColorBrush x:Key="AirAccent" Color="#5B7BD8" />
         <Style x:Key="Row" TargetType="Border">
             <Setter Property="Padding" Value="16,14" />
             <Setter Property="Margin" Value="0,0,0,8" />
@@ -122,7 +124,7 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="{StaticResource AirGradient}" />
+                                <Setter TargetName="Track" Property="Background" Value="{StaticResource AirAccent}" />
                                 <Setter TargetName="Track" Property="BorderThickness" Value="0" />
                                 <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
                                 <Setter TargetName="Knob" Property="Width" Value="14" />

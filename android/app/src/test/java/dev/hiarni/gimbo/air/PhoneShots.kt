@@ -101,7 +101,7 @@ class PhoneShots {
             Screen(Tab.Files, t("Dateien", "Files")) {
                 Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "STEFAN-PC", {}, {}, {}, {})
                 Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.BottomEnd) {
-                    Box(Modifier.size(58.dp).clip(RoundedCornerShape(20.dp)).background(AirGradient), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(58.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
                         Icon(Ic.Plus, null, tint = Color.White, modifier = Modifier.size(28.dp))
                     }
                 }
@@ -141,7 +141,7 @@ class PhoneShots {
         paparazzi.snapshot("4") {
             Screen(Tab.Settings, t("Einstellungen", "Settings")) {
                 SettingsScreen(
-                    File("\u2215storage\u2215emulated\u22150\u2215Gimbo Air") /* Divisionsstrich: java.io.File macht am PC aus / sonst \ */, "STEFAN-PC", {}, {}, {}, "1.3.0",
+                    File("\u2215storage\u2215emulated\u22150\u2215Gimbo Air") /* Divisionsstrich: java.io.File macht am PC aus / sonst \ */, "STEFAN-PC", {}, {}, {}, "1.3.1",
                     3 to 18_400_000L, {}, true, {}, update = UpdateState.UpToDate,
                 )
             }

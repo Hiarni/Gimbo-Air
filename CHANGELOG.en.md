@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.3.1
+
+- Calmer buttons: buttons, switches, checkmarks and selection on the phone and the PC in one muted color instead of the colorful gradient, like Gimbo Auth
+
 ## 1.3.0
 
 - Much faster with large folders: the phone reads 20,000 files in 0.07 instead of 9 seconds, thumbnails and the screen stay smooth even with thousands of photos
