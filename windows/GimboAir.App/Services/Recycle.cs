@@ -6,7 +6,7 @@ namespace GimboAir.App.Services;
 
 /// <summary>
 /// In den Windows-Papierkorb statt endgültig löschen (still, ohne Rückfrage und ohne Fehlerfenster). USB-Sticks und Netzlaufwerke
-/// haben keinen: dort wie am Handy in .gimbo-papierkorb im Air-Ordner, 30 Tage lang.
+/// haben keinen: dort wie am Handy in .gimbo-papierkorb im Air-Ordner, so lange wie eingestellt (<see cref="Days"/>, Standard 30 Tage).
 /// </summary>
 public static class Recycle
 {
@@ -102,6 +102,12 @@ public static class Recycle
         }
     }
 
+    /// <summary>Wie lange der eigene Papierkorb aufbewahrt (Einstellungen); 0 = sofort endgültig weg. Den Windows-Papierkorb leert Windows selbst.</summary>
+    public static volatile int Days = 30;
+
+    /// <summary>Stufen wie am Handy: sofort, 1 Tag … 1 Jahr.</summary>
+    public static readonly int[] Steps = [0, 1, 3, 7, 14, 30, 60, 90, 180, 365];
+
     private static long _purged;
 
     private static bool ToOwnBin(string root, string path)
@@ -109,15 +115,18 @@ public static class Recycle
         try
         {
             var bin = Path.Combine(root, OwnBin);
-            Directory.CreateDirectory(bin);
-            var old = DateTime.UtcNow.AddDays(-30).Ticks;
             // Alte höchstens einmal je Stunde wegräumen: bei tausenden Löschungen sonst jedes Mal der ganze Papierkorb (übers Netz zäh)
             if (DateTime.UtcNow.Ticks - Interlocked.Read(ref _purged) > TimeSpan.TicksPerHour)
             {
                 Interlocked.Exchange(ref _purged, DateTime.UtcNow.Ticks);
-                foreach (var f in Directory.EnumerateFiles(bin)) // Name beginnt mit dem Zeitpunkt
-                    if (long.TryParse(Path.GetFileName(f).Split('-')[0], out var t) && t < old) System.IO.File.Delete(f);
+                Purge(root);
             }
+            if (Days == 0) // „sofort“: gar nicht erst aufbewahren
+            {
+                System.IO.File.Delete(path);
+                return !System.IO.File.Exists(path);
+            }
+            Directory.CreateDirectory(bin);
             var rel = Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '_');
             if (rel.Length > 200) rel = rel[^200..]; // ein Name darf höchstens 255 Zeichen haben, tiefe Pfade wären sonst zu lang
             System.IO.File.Move(path, Path.Combine(bin, $"{DateTime.UtcNow.Ticks}-{rel}"));
@@ -127,6 +136,38 @@ public static class Recycle
         {
             return false;
         }
+    }
+
+    private static IEnumerable<FileInfo> BinFiles(string root)
+    {
+        var bin = new DirectoryInfo(Path.Combine(root, OwnBin));
+        try { return bin.Exists ? bin.GetFiles() : []; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    /// <summary>Was länger als <see cref="Days"/> im eigenen Papierkorb liegt, endgültig löschen (beim Start, stündlich und beim Löschen).</summary>
+    public static void Purge(params string[] roots)
+    {
+        var old = DateTime.UtcNow.AddDays(-Days).Ticks;
+        foreach (var root in roots)
+            foreach (var f in BinFiles(root)) // Name beginnt mit dem Zeitpunkt
+                if (long.TryParse(f.Name.Split('-')[0], out var t) && t <= old)
+                    try { f.Delete(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Anzahl und Größe im eigenen Papierkorb (Air- und Kamera-Ordner).</summary>
+    public static (int Count, long Bytes) Stats(params string[] roots)
+    {
+        var files = roots.Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(BinFiles).ToList();
+        return (files.Count, files.Sum(f => f.Length));
+    }
+
+    /// <summary>Eigenen Papierkorb von Hand leeren.</summary>
+    public static void Empty(params string[] roots)
+    {
+        foreach (var root in roots)
+            foreach (var f in BinFiles(root))
+                try { f.Delete(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Wirft, wenn der eigene Papierkorb eine Datei aus einem tiefen Pfad nicht aufnimmt (läuft mit --selfcheck).</summary>
@@ -140,6 +181,21 @@ public static class Recycle
             System.IO.File.WriteAllText(deep, "x");
             if (!ToOwnBin(root, deep) || System.IO.File.Exists(deep) || Directory.GetFiles(Path.Combine(root, OwnBin)).Length != 1)
                 throw new InvalidOperationException("Recycle: eigener Papierkorb nimmt eine Datei aus einem tiefen Pfad nicht auf");
+
+            // Aufbewahren: 8 Tage alt geht bei 7 Tagen weg, 6 Tage alt bleibt; Leeren räumt den Rest; „sofort“ bewahrt nichts auf
+            var bin = Path.Combine(root, OwnBin);
+            foreach (var f in Directory.GetFiles(bin)) System.IO.File.Delete(f);
+            System.IO.File.WriteAllText(Path.Combine(bin, $"{DateTime.UtcNow.AddDays(-8).Ticks}-alt.txt"), "xx");
+            System.IO.File.WriteAllText(Path.Combine(bin, $"{DateTime.UtcNow.AddDays(-6).Ticks}-neu.txt"), "xxx");
+            Days = 7;
+            Purge(root);
+            if (Stats(root, root) != (1, 3)) throw new InvalidOperationException("Recycle: Aufbewahren löscht das Falsche");
+            Empty(root);
+            if (Stats(root).Count != 0) throw new InvalidOperationException("Recycle: Leeren");
+            Days = 0;
+            var now = Path.Combine(root, "weg.txt");
+            System.IO.File.WriteAllText(now, "x");
+            if (!ToOwnBin(root, now) || System.IO.File.Exists(now) || Stats(root).Count != 0) throw new InvalidOperationException("Recycle: sofort löschen");
         }
         finally
         {

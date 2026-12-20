@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.3.2
+
+- Papierkorb am PC einstellbar: wie lange Gelöschtes in `.gimbo-papierkorb` bleibt (sofort bis 1 Jahr), Anzeige von Anzahl und Größe, Öffnen und Leeren; aufgeräumt wird jetzt auch beim Start und stündlich
+
 ## 1.3.1
 
 - Ruhigere Knöpfe: Knöpfe, Schalter, Häkchen und Auswahl am Handy und am PC einfarbig gedämpft statt im bunten Verlauf, wie bei Gimbo Auth

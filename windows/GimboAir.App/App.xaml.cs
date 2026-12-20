@@ -16,6 +16,7 @@ public partial class App : Application
     private Server? _server;
     private Discovery? _discovery;
     private readonly System.Windows.Threading.DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromHours(6) };
+    private readonly System.Windows.Threading.DispatcherTimer _binTimer = new() { Interval = TimeSpan.FromHours(1) };
     private static readonly HttpClient Http = AppUpdate.CreateClient();
 
     // Entwickler-Fassung und Test-Instanzen (eigener Einstellungs-Ordner) tauschen nichts aus und legen keine Verknüpfung an
@@ -105,7 +106,14 @@ public partial class App : Application
         _progress.Tick += (_, _) => ProgressToast.Tick();
         _progress.Start();
         if (Environment.ProcessPath is { } exe) AppUpdate.CleanupOld(exe);
-        Task.Run(() => Server.CleanParts(Settings.Folder, Settings.CameraFolder));
+        Recycle.Days = Recycle.Steps.Contains(Settings.BinDays) ? Settings.BinDays : 30;
+        Task.Run(() =>
+        {
+            Server.CleanParts(Settings.Folder, Settings.CameraFolder);
+            Recycle.Purge(Settings.Folder, Settings.CameraFolder);
+        });
+        _binTimer.Tick += (_, _) => Task.Run(() => Recycle.Purge(Settings.Folder, Settings.CameraFolder)); // läuft der PC wochenlang ohne Löschen
+        _binTimer.Start();
         if (!Dev) SendTo.Apply(Settings.SendTo);
 #if DEBUG
         var demo = e.Args.Contains("--demo"); // README-Bilder: kein Netz, Abzeichen „Aktuell“

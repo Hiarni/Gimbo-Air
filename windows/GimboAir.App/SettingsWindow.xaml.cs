@@ -31,6 +31,14 @@ public partial class SettingsWindow : Window
         HistoryTitle.Text = L.T("Verlauf führen", "Keep history");
         HistorySub.Text = L.T("letzte Übertragungen am Symbol; aus löscht die Liste", "latest transfers at the icon; off clears the list");
         HistoryBox.IsChecked = App.Settings.KeepHistory;
+        BinGroup.Text = L.T("PAPIERKORB", "RECYCLE BIN");
+        BinTitle.Text = L.T("Papierkorb von Gimbo Air", "Gimbo Air recycle bin");
+        BinOpen.Content = L.T("Öffnen", "Open");
+        BinEmpty.Content = L.T("Leeren", "Empty");
+        BinDaysTitle.Text = L.T("Aufbewahren", "Keep");
+        foreach (var d in Recycle.Steps) BinDaysBox.Items.Add(new ComboBoxItem { Content = DaysText(d), Tag = d });
+        BinDaysBox.SelectedIndex = Math.Max(0, Array.IndexOf(Recycle.Steps, Recycle.Days));
+        ShowBin();
         UpdateGroup.Text = L.T("PROGRAMM-UPDATE", "PROGRAM UPDATE");
         AutoUpdateTitle.Text = L.T("Updates automatisch einspielen", "Install updates automatically");
         AutoUpdateSub.Text = L.T("nur wenn gerade nichts übertragen wird, danach kurzer Neustart", "only when nothing is transferring, then a quick restart");
@@ -209,4 +217,53 @@ public partial class SettingsWindow : Window
     }
 
     private void OnAutostart(object sender, RoutedEventArgs e) => Autostart.Set(AutostartBox.IsChecked == true, minimized: true);
+
+    private static string DaysText(int d) => d switch
+    {
+        0 => L.T("Sofort löschen", "Delete right away"),
+        1 => L.T("1 Tag", "1 day"),
+        365 => L.T("1 Jahr", "1 year"),
+        _ => L.T($"{d} Tage", $"{d} days"),
+    };
+
+    private string[] BinRoots => [App.Settings.Folder, App.Settings.CameraFolder];
+
+    /// <summary>Inhalt des eigenen Papierkorbs; der Windows-Papierkorb gehört Windows.</summary>
+    private void ShowBin()
+    {
+        var (n, bytes) = Recycle.Stats(BinRoots);
+        BinSub.Text = (n == 0 ? L.T("Leer", "Empty") : L.T($"{n} {(n == 1 ? "Datei" : "Dateien")} · {Activity.Size(bytes)}", $"{n} {(n == 1 ? "file" : "files")} · {Activity.Size(bytes)}"))
+            + L.T(" · für USB-Sticks, Netzlaufwerke und sehr große Dateien, sonst der Windows-Papierkorb",
+                  " · for USB sticks, network drives and very large files, otherwise the Windows recycle bin");
+        BinEmpty.IsEnabled = n > 0;
+        BinOpen.IsEnabled = n > 0;
+        var d = Recycle.Days;
+        BinDaysSub.Text = d == 0
+            ? L.T("Gelöschtes ist sofort endgültig weg, auch auf USB-Sticks", "Deleted files are gone for good right away, also on USB sticks")
+            : L.T($"Gelöschtes bleibt {DaysText(d)}, dann ist es endgültig weg", $"Deleted files stay {DaysText(d)}, then they're gone for good");
+    }
+
+    private void OnBinDays(object sender, SelectionChangedEventArgs e)
+    {
+        if (BinDaysBox.SelectedItem is not ComboBoxItem { Tag: int d } || d == Recycle.Days) return;
+        Recycle.Days = d; // gilt ab dem nächsten Aufräumen (stündlich): ein versehentlicher Klick löscht nicht sofort
+        App.Settings.BinDays = d;
+        App.Settings.Save();
+        ShowBin();
+    }
+
+    private void OnBinOpen(object sender, RoutedEventArgs e)
+    {
+        var bin = BinRoots.Select(r => Path.Combine(r, Recycle.OwnBin)).FirstOrDefault(Directory.Exists);
+        if (bin != null) System.Diagnostics.Process.Start("explorer.exe", $"\"{bin}\"");
+    }
+
+    private void OnBinEmpty(object sender, RoutedEventArgs e)
+    {
+        var (n, _) = Recycle.Stats(BinRoots);
+        if (MessageBox.Show(this, L.T($"{n} {(n == 1 ? "Datei" : "Dateien")} endgültig löschen? Das lässt sich nicht rückgängig machen.", $"Delete {n} {(n == 1 ? "file" : "files")} for good? This can't be undone."),
+                "Gimbo Air", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        Recycle.Empty(BinRoots);
+        ShowBin();
+    }
 }

@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.3.2
+
+- Recycle bin on the PC adjustable: how long deleted files stay in `.gimbo-papierkorb` (right away up to 1 year), shows count and size, open and empty it; it's now also cleaned up at start and every hour
+
 ## 1.3.1
 
 - Calmer buttons: buttons, switches, checkmarks and selection on the phone and the PC in one muted color instead of the colorful gradient, like Gimbo Auth

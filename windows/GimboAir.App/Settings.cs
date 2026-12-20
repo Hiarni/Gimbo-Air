@@ -48,6 +48,9 @@ public sealed class Settings
 
     /// <summary>Rechtsklick › Senden an › Gimbo Air im Explorer.</summary>
     public bool SendTo { get; set; } = true;
+
+    /// <summary>Tage im eigenen Papierkorb (USB-Sticks, Netzlaufwerke, sehr große Dateien); 0 = sofort endgültig.</summary>
+    public int BinDays { get; set; } = 30;
     public List<Device> Devices { get; set; } = [];
 
     public static Settings Load()

@@ -87,6 +87,31 @@
             </DockPanel>
         </Border>
 
+        <TextBlock x:Name="BinGroup" Style="{StaticResource Group}" />
+        <Border Style="{StaticResource Row}">
+            <DockPanel>
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BinOpen" Click="OnBinOpen" Margin="0,0,8,0" />
+                    <Button x:Name="BinEmpty" Click="OnBinEmpty" />
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="BinTitle" Style="{StaticResource Title}" />
+                    <TextBlock x:Name="BinSub" Style="{StaticResource Sub}" TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Border Style="{StaticResource Row}">
+            <DockPanel>
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE823;" />
+                <ComboBox x:Name="BinDaysBox" DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="130" SelectionChanged="OnBinDays" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="BinDaysTitle" Style="{StaticResource Title}" />
+                    <TextBlock x:Name="BinDaysSub" Style="{StaticResource Sub}" TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
         <TextBlock x:Name="UpdateGroup" Style="{StaticResource Group}" />
         <Border Style="{StaticResource Row}">
             <StackPanel>
