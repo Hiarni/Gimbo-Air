@@ -20,6 +20,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -89,6 +102,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -120,6 +134,31 @@ fun AirTheme(content: @Composable () -> Unit) =
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
 
 fun t(de: String, en: String) = if (Locale.getDefault().language == "de") de else en
+
+/** Größe des App-Fensters (auch bei geteiltem Bildschirm) in dp. */
+@Composable
+private fun windowDp(): Pair<Float, Float> {
+    val px = LocalWindowInfo.current.containerSize
+    val d = LocalDensity.current.density
+    return px.width / d to px.height / d
+}
+
+/** Querformat oder Tablet: Seitenleiste statt unterer Leiste, Knöpfe neben dem Inhalt (wie Gimbo Kalender). */
+@Composable
+fun isWide(): Boolean = windowDp().let { (w, h) -> w >= 840 || w >= 600 && w > h }
+
+/** Wenig Höhe (Handy quer): Titel und Symbole kleiner, damit der Inhalt Platz hat. */
+@Composable
+fun isLow(): Boolean = windowDp().second < 480
+
+/** Systemleisten und Kamera-Aussparung (Notch), ohne Tastatur; im Querformat liegen sie seitlich. */
+val Safe: WindowInsets @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+
+/** Inhalt mittig auf höchstens [max]; der Bildlauf bleibt über die volle Breite. */
+fun Modifier.capped(max: Dp = 720.dp) = fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = max)
+
+/** Seiten mit Knöpfen neben dem Inhalt (Einrichten, Verbinden, Ordnerwahl): auf dem Tablet zusammen mittig. */
+val WIDE_PAGE = 1040.dp
 
 private fun icon(path: String) = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
     .addPath(PathParser().parsePathString(path).toNodes(), fill = androidx.compose.ui.graphics.SolidColor(Color.Black)).build()
@@ -208,11 +247,12 @@ fun Pill(text: String, onClick: () -> Unit) {
 /** Großer Titel mit der Wortmarke „GIMBO AIR“ im Verlauf darüber. */
 @Composable
 fun Header(title: String, action: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(24.dp, 22.dp, 18.dp, 14.dp), verticalAlignment = Alignment.Bottom) {
+    val low = isLow()
+    Row(Modifier.fillMaxWidth().padding(24.dp, if (low) 10.dp else 22.dp, 18.dp, if (low) 8.dp else 14.dp), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             Text("GIMBO AIR", style = TextStyle(brush = AirGradient, fontSize = 11.sp, letterSpacing = 2.6.sp, fontWeight = FontWeight.Bold))
             Spacer(Modifier.height(2.dp))
-            Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, fontSize = if (low) 24.sp else 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         action?.invoke()
     }
@@ -259,7 +299,7 @@ fun StatusCard(pcName: String, s: Status, modifier: Modifier = Modifier.padding(
         else -> Triple(pcName, t("Gleicht ab, sobald beide im selben WLAN sind", "Syncs once both are in the same Wi-Fi"), c.onSurfaceVariant)
     }
     // Schlanke Zeile unter dem Titel: der Punkt zeigt den Zustand auf einen Blick, die Dateien bekommen den Platz
-    Column(modifier.fillMaxWidth().padding(4.dp, 0.dp, 4.dp, 4.dp)) {
+    Column(modifier.fillMaxWidth().padding(8.dp, 0.dp, 8.dp, 4.dp)) { // Text bündig mit dem Titel (24 dp), Flächen bei 16 dp
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(8.dp))
@@ -436,8 +476,12 @@ fun Explorer(
     }
     val entries = found ?: level ?: emptyList()
     val cols by rememberUpdatedState(columns)
+    val fab = !isWide() // quer sitzt „+“ in der Seitenleiste
+    BoxWithConstraints {
+    // Breiter als ein Handy hochkant: mehr Spalten bei gleicher Kachelgröße, die Zoomstufe bleibt; die Liste wird zweispaltig
+    val shown = if (columns == 1) (if (maxWidth >= 720.dp) 2 else 1) else maxOf(columns, (columns * maxWidth.value / 392f).roundToInt())
     LazyVerticalGrid(
-        GridCells.Fixed(columns), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
+        GridCells.Fixed(shown), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, if (fab) 96.dp else 24.dp),
         // Zwei Finger zoomen das Raster; ganze Fläche, sonst greift der Fingerzoom nur auf den Kacheln
         modifier = Modifier.fillMaxSize().pointerInput(Unit) {
             awaitEachGesture {
@@ -473,7 +517,7 @@ fun Explorer(
                         }
                     }
                 }
-                Row(Modifier.padding(4.dp, 14.dp, 0.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(6.dp, 14.dp, 0.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val parts = generateSequence(dir) { if (it == root) null else it.parentFile }.toList().reversed()
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     parts.forEachIndexed { i, p ->
@@ -585,6 +629,7 @@ fun Explorer(
             }
         }
     }
+    }
 }
 
 /** Zeile der Listenansicht (größte Zoomstufe): Vorschau, Name, Größe und Datum. */
@@ -622,7 +667,8 @@ fun ListRow(f: File, on: Boolean, selecting: Boolean, onClick: () -> Unit, onLon
 @Composable
 fun SelectionHeader(count: Int, onClose: () -> Unit, onAll: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(18.dp, 22.dp, 18.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    val low = isLow()
+    Row(Modifier.fillMaxWidth().padding(18.dp, if (low) 10.dp else 22.dp, 18.dp, if (low) 8.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
         RoundAction(Ic.Close, t("Auswahl beenden", "End selection"), onClick = onClose)
         Spacer(Modifier.width(14.dp))
         Text(t("$count ausgewählt", "$count selected"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.onBackground, modifier = Modifier.weight(1f))
@@ -635,13 +681,9 @@ fun SelectionHeader(count: Int, onClose: () -> Unit, onAll: () -> Unit) {
 
 /** Aktionen für die Auswahl, an Stelle der unteren Leiste. */
 @Composable
-fun SelectionBar(count: Int, onShare: () -> Unit, onCopy: () -> Unit, onMove: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+fun SelectionBar(count: Int, onShare: () -> Unit, onCopy: () -> Unit, onMove: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, vertical: Boolean = false) {
     val c = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp, 26.dp, 0.dp, 0.dp)).background(c.onBackground)
-            .navigationBarsPadding().padding(6.dp, 12.dp, 6.dp, 12.dp),
-        horizontalArrangement = Arrangement.SpaceAround,
-    ) {
+    val buttons = @Composable {
         for ((ic, label, action) in listOf(
             Triple(Ic.Share, t("Teilen", "Share"), onShare),
             Triple(Ic.Copy, t("Kopieren", "Copy"), onCopy),
@@ -661,6 +703,16 @@ fun SelectionBar(count: Int, onShare: () -> Unit, onCopy: () -> Unit, onMove: ()
             }
         }
     }
+    if (vertical) Column(
+        Modifier.fillMaxHeight().clip(RoundedCornerShape(26.dp, 0.dp, 0.dp, 26.dp)).background(c.onBackground)
+            .windowInsetsPadding(Safe.only(WindowInsetsSides.End + WindowInsetsSides.Bottom)).padding(6.dp, 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+    ) { buttons() }
+    else Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp, 26.dp, 0.dp, 0.dp)).background(c.onBackground)
+            .navigationBarsPadding().padding(6.dp, 12.dp, 6.dp, 12.dp),
+        horizontalArrangement = Arrangement.SpaceAround,
+    ) { buttons() }
 }
 
 /** Name eingeben (Umbenennen, neuer Ordner); beim Umbenennen ist der Name ohne Endung vorausgewählt. */
@@ -701,8 +753,8 @@ fun AddSheet(onFiles: () -> Unit, onFolder: () -> Unit, onNewFolder: () -> Unit,
     val c = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)).clickable(onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp, 28.dp, 0.dp, 0.dp)).background(c.surface)
-                .clickable(enabled = false) {}.navigationBarsPadding().padding(18.dp, 10.dp, 18.dp, 18.dp),
+            Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp, 28.dp, 0.dp, 0.dp)).background(c.surface)
+                .clickable(enabled = false) {}.windowInsetsPadding(Safe.only(WindowInsetsSides.Bottom)).verticalScroll(rememberScrollState()).padding(18.dp, 10.dp, 18.dp, 18.dp),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally).size(38.dp, 4.dp).clip(RoundedCornerShape(4.dp)).background(c.outlineVariant))
             Spacer(Modifier.height(12.dp))
@@ -817,14 +869,14 @@ fun ChangelogCard(entries: List<ChangelogEntry>, initiallyOpen: Set<String> = em
 fun HistoryScreen(pcName: String, status: Status, items: List<HistoryItem>, keep: Boolean = true) {
     val c = MaterialTheme.colorScheme
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { StatusCard(pcName, status) }
+        item { StatusCard(pcName, status, Modifier.capped().padding(horizontal = 16.dp)) }
         if (items.isEmpty()) {
             item {
                 Text(
                     if (keep) t("Noch nichts übertragen.", "Nothing transferred yet.")
                     else t("Verlauf ist aus. Einschalten unter Einstellungen › Verlauf führen.", "History is off. Turn it on in Settings › Keep history."),
                     color = c.onSurfaceVariant, fontSize = 14.sp,
-                    modifier = Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center,
+                    modifier = Modifier.capped().padding(32.dp), textAlign = TextAlign.Center,
                 )
             }
         }
@@ -836,7 +888,7 @@ fun HistoryScreen(pcName: String, status: Status, items: List<HistoryItem>, keep
                 Dir.DeletePc -> Triple(Ic.Trash, Coral, t("hier gelöscht · am PC im Papierkorb", "deleted here · in PC recycle bin"))
                 Dir.Conflict -> Triple(Ic.Swap, Amber, t("auf beiden Seiten geändert · beide behalten, PC-Fassung mit „(PC)“", "changed on both sides · both kept, PC version with “(PC)”"))
             }
-            Card(Modifier.padding(horizontal = 16.dp)) {
+            Card(Modifier.capped().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
                         Icon(ic, null, tint = tint, modifier = Modifier.size(20.dp))
@@ -885,7 +937,8 @@ fun SettingsScreen(
     }
     @Composable
     fun group(text: String) = Text(text.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(24.dp, 8.dp, 24.dp, 0.dp))
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         group(t("Abgleich", "Sync"))
         row(Ic.Folder, t("Ordner", "Folder"), folder.path, t("Ändern", "Change"), onFolder)
         row(Ic.Desktop, "PC", pcName, t("Entkoppeln", "Unpair"), onUnpair)
@@ -983,6 +1036,7 @@ fun SettingsScreen(
             }
         }
     }
+    }
     if (askEmpty) {
         Confirm(
             t("Papierkorb leeren?", "Empty recycle bin?"),
@@ -1062,7 +1116,9 @@ fun FolderPicker(
             dir.path.removePrefix(top.path).ifEmpty { "/" }, fontSize = 13.sp, color = c.onSurfaceVariant,
             modifier = Modifier.padding(20.dp, 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val wide = isWide()
+        Row(Modifier.weight(1f)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (dir != top) item { Card(onClick = { onOpen(dir.parentFile!!) }) { Text(".. " + t("nach oben", "up"), color = c.onSurfaceVariant) } }
             items(subs) { f ->
                 Card(onClick = { onOpen(f) }) {
@@ -1083,7 +1139,12 @@ fun FolderPicker(
                 }
             }
         }
-        Column(Modifier.padding(20.dp, 8.dp, 20.dp, 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (wide) Column(Modifier.width(300.dp).align(Alignment.Bottom).padding(4.dp, 8.dp, 20.dp, 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            AirButton(pickLabel) { onPick(dir) }
+            AirButton(t("Abbrechen", "Cancel"), primary = false, onClick = onCancel)
+        }
+        }
+        if (!wide) Column(Modifier.padding(20.dp, 8.dp, 20.dp, 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             AirButton(pickLabel) { onPick(dir) }
             AirButton(t("Abbrechen", "Cancel"), primary = false, onClick = onCancel)
         }
@@ -1092,7 +1153,12 @@ fun FolderPicker(
 
 @Composable
 fun Centered(content: @Composable () -> Unit, buttons: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
+    if (isWide()) Row(Modifier.fillMaxSize().padding(start = 28.dp, end = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
+        Spacer(Modifier.width(28.dp))
+        Column(Modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { buttons() }
+    }
+    else Column(Modifier.fillMaxSize()) {
         Column(
             Modifier.weight(1f).fillMaxWidth().padding(horizontal = 28.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
@@ -1118,14 +1184,23 @@ class Grant(val icon: ImageVector, val title: String, val sub: String, val done:
 fun SetupScreen(grants: List<Grant>, onDone: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val missing = grants.firstOrNull { it.needed && !it.done }
-    Column(Modifier.fillMaxSize()) {
-        Header(t("Einrichten", "Setup"))
+    val wide = isWide()
+    val intro = @Composable { m: Modifier ->
         Text(
             t("Einmal erlauben, dann läuft Gimbo Air von selbst. Android fragt jede Erlaubnis nur dieses eine Mal, nichts verlässt dein WLAN.",
                 "Allow once and Gimbo Air runs by itself. Android asks for each permission only this one time, nothing leaves your Wi-Fi."),
-            fontSize = 14.sp, color = c.onSurfaceVariant, lineHeight = 19.sp, modifier = Modifier.padding(24.dp, 0.dp, 24.dp, 14.dp),
+            fontSize = 14.sp, color = c.onSurfaceVariant, lineHeight = 19.sp, modifier = m,
         )
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    }
+    val button = @Composable {
+        if (missing != null) AirButton(t("${missing.title} erlauben", "Allow ${missing.title.lowercase()}"), onClick = missing.open)
+        else AirButton(if (grants.all { it.done }) t("Fertig", "Done") else t("Weiter", "Continue"), onClick = onDone)
+    }
+    Column(Modifier.capped(WIDE_PAGE).fillMaxHeight()) {
+        Header(t("Einrichten", "Setup"))
+        if (!wide) intro(Modifier.padding(24.dp, 0.dp, 24.dp, 14.dp))
+        Row(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = if (wide) 16.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             grants.forEach { g ->
                 Card(Modifier.padding(horizontal = 16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1145,10 +1220,13 @@ fun SetupScreen(grants: List<Grant>, onDone: () -> Unit) {
                 }
             }
         }
-        Column(Modifier.padding(20.dp, 12.dp, 20.dp, 26.dp)) {
-            if (missing != null) AirButton(t("${missing.title} erlauben", "Allow ${missing.title.lowercase()}"), onClick = missing.open)
-            else AirButton(if (grants.all { it.done }) t("Fertig", "Done") else t("Weiter", "Continue"), onClick = onDone)
+        if (wide) Column(Modifier.width(300.dp).fillMaxHeight().padding(4.dp, 0.dp, 20.dp, 20.dp)) {
+            intro(Modifier)
+            Spacer(Modifier.weight(1f))
+            button()
         }
+        }
+        if (!wide) Column(Modifier.padding(20.dp, 12.dp, 20.dp, 26.dp)) { button() }
     }
 }
 
@@ -1163,20 +1241,21 @@ sealed interface PairStep {
 @Composable
 fun PairScreen(step: PairStep, onSearch: () -> Unit, onChoose: (FoundPc) -> Unit, onConfirm: () -> Unit, onCancel: () -> Unit) {
     val c = MaterialTheme.colorScheme
+    val orb = if (isLow()) 60.dp else 84.dp
     when (step) {
         PairStep.Start -> Centered({
-            Orb(Ic.Desktop, 84.dp)
+            Orb(Ic.Desktop, orb)
             BigText(t("Mit dem PC verbinden", "Connect to your PC"), t("Starte Gimbo Air am PC, im selben WLAN wie dieses Handy.", "Start Gimbo Air on your PC, in the same Wi-Fi as this phone."))
         }) { AirButton(t("PC suchen", "Find PC"), onClick = onSearch) }
 
         PairStep.Searching -> Centered({
-            Orb(Ic.Swap, 84.dp)
+            Orb(Ic.Swap, orb)
             BigText(t("Suche im WLAN …", "Looking in Wi-Fi …"), t("Einen Moment.", "One moment."))
         }) {}
 
         is PairStep.Found -> Centered({
             if (step.pcs.isEmpty()) {
-                Orb(Ic.Desktop, 84.dp)
+                Orb(Ic.Desktop, orb)
                 BigText(
                     t("Kein PC gefunden", "No PC found"),
                     t("Läuft Gimbo Air am PC? Sind beide im selben WLAN? Beim ersten Start fragt Windows, ob Gimbo Air ins Netzwerk darf: „Zulassen“.",
@@ -1202,7 +1281,7 @@ fun PairScreen(step: PairStep, onSearch: () -> Unit, onChoose: (FoundPc) -> Unit
         }) { AirButton(t("Nochmal suchen", "Search again"), primary = step.pcs.isEmpty(), onClick = onSearch) }
 
         is PairStep.Code -> Centered({
-            Orb(Ic.Desktop, 84.dp)
+            Orb(Ic.Desktop, orb)
             BigText(t("${step.pc.name} gefunden", "Found ${step.pc.name}"), t("Steht am PC dieselbe Zahl?", "Does the PC show the same number?"))
             Text(step.code, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 6.sp, color = c.onBackground, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
             Text(
@@ -1219,7 +1298,7 @@ fun PairScreen(step: PairStep, onSearch: () -> Unit, onChoose: (FoundPc) -> Unit
         }
 
         is PairStep.Failed -> Centered({
-            Orb(Ic.Desktop, 84.dp)
+            Orb(Ic.Desktop, orb)
             BigText(t("Nicht gekoppelt", "Not paired"), step.message)
         }) { AirButton(t("Nochmal suchen", "Search again"), onClick = onSearch) }
     }
@@ -1227,26 +1306,84 @@ fun PairScreen(step: PairStep, onSearch: () -> Unit, onChoose: (FoundPc) -> Unit
 
 enum class Tab { Files, History, Settings }
 
+/** Gerüst der Hauptansicht. Hochkant: Leiste unten, „+“ schwebt unten rechts, die Auswahl-Aktionen ersetzen die Leiste.
+ *  Quer und Tablet: Seitenleiste links mit „+“, Auswahl-Aktionen rechts neben dem Inhalt; alles weicht Notch und Systemleisten aus.
+ *  Verlauf und Einstellungen stehen in einer mittigen Spalte (720 dp), der Titel bündig darüber; Dateien nutzen die volle Breite. */
+@Composable
+fun MainFrame(
+    tab: Tab, onTab: (Tab) -> Unit, onAdd: (() -> Unit)?, header: @Composable () -> Unit,
+    selection: (@Composable (vertical: Boolean) -> Unit)?, content: @Composable () -> Unit,
+) {
+    val wide = isWide()
+    val sides = when {
+        !wide -> WindowInsetsSides.Horizontal
+        selection != null -> WindowInsetsSides.Bottom
+        else -> WindowInsetsSides.End + WindowInsetsSides.Bottom
+    }
+    Row(Modifier.fillMaxSize()) {
+        if (wide) SideBar(tab, onTab, onAdd)
+        Column(Modifier.weight(1f).windowInsetsPadding(Safe.only(sides))) {
+            Box(Modifier.capped(if (tab == Tab.Files) Dp.Infinity else 720.dp)) { header() }
+            Box(Modifier.weight(1f)) {
+                content()
+                if (!wide && onAdd != null) Box(Modifier.align(Alignment.BottomEnd).padding(18.dp)) { AddButton(onAdd) }
+            }
+            if (!wide) { if (selection != null) selection(false) else BottomBar(tab, onTab) }
+        }
+        if (wide) selection?.invoke(true)
+    }
+}
+
+@Composable
+fun AddButton(onClick: () -> Unit) = Box(
+    Modifier.size(58.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primary).clickable(onClick = onClick),
+    contentAlignment = Alignment.Center,
+) { Icon(Ic.Plus, t("Hinzufügen", "Add"), tint = Color.White, modifier = Modifier.size(28.dp)) }
+
+private val tabs: List<Triple<Tab, ImageVector, String>>
+    @Composable get() = listOf(
+        Triple(Tab.Files, Ic.Folder, t("Dateien", "Files")),
+        Triple(Tab.History, Ic.Swap, t("Verlauf", "History")),
+        Triple(Tab.Settings, Ic.Settings, t("Einstellungen", "Settings")),
+    )
+
+@Composable
+private fun NavItem(on: Boolean, ic: ImageVector, label: String, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(
+        Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(8.dp, 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.primary.copy(alpha = 0.14f) else Color.Transparent).padding(16.dp, 4.dp),
+        ) { Icon(ic, label, tint = if (on) c.primary else c.onSurfaceVariant, modifier = Modifier.size(22.dp)) }
+        Text(label, fontSize = 11.sp, color = if (on) c.primary else c.onSurfaceVariant, maxLines = 1)
+    }
+}
+
 @Composable
 fun BottomBar(tab: Tab, onTab: (Tab) -> Unit) = Column {
     val c = MaterialTheme.colorScheme
     Box(Modifier.fillMaxWidth().height(1.dp).background(c.outlineVariant))
     Row(Modifier.fillMaxWidth().background(c.surface).navigationBarsPadding().padding(8.dp, 10.dp, 8.dp, 12.dp), horizontalArrangement = Arrangement.SpaceAround) {
-        for ((tb, ic, label) in listOf(
-            Triple(Tab.Files, Ic.Folder, t("Dateien", "Files")),
-            Triple(Tab.History, Ic.Swap, t("Verlauf", "History")),
-            Triple(Tab.Settings, Ic.Settings, t("Einstellungen", "Settings")),
-        )) {
-            val on = tb == tab
-            Column(
-                Modifier.clip(RoundedCornerShape(16.dp)).clickable { onTab(tb) }.padding(8.dp, 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.primary.copy(alpha = 0.14f) else Color.Transparent).padding(16.dp, 4.dp),
-                ) { Icon(ic, label, tint = if (on) c.primary else c.onSurfaceVariant, modifier = Modifier.size(22.dp)) }
-                Text(label, fontSize = 11.sp, color = if (on) c.primary else c.onSurfaceVariant)
-            }
-        }
+        for ((tb, ic, label) in tabs) NavItem(tb == tab, ic, label) { onTab(tb) }
     }
+}
+
+/** Seitenleiste im Querformat: „+“ oben, die drei Bereiche mittig; der Hintergrund reicht unter die Notch. */
+@Composable
+fun SideBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: (() -> Unit)?) = Row(Modifier.fillMaxHeight()) {
+    val c = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxHeight().background(c.surface).windowInsetsPadding(Safe.only(WindowInsetsSides.Start + WindowInsetsSides.Bottom))
+            .width(96.dp).padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (onAdd != null) AddButton(onAdd) else Spacer(Modifier.height(58.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+            for ((tb, ic, label) in tabs) NavItem(tb == tab, ic, label) { onTab(tb) }
+        }
+        Spacer(Modifier.height(58.dp))
+    }
+    Box(Modifier.fillMaxHeight().width(1.dp).background(c.outlineVariant))
 }

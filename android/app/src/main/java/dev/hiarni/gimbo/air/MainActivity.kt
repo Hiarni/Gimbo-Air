@@ -19,16 +19,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.IntentCompat
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,12 +37,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import java.io.File
 import kotlin.concurrent.thread
@@ -286,10 +282,10 @@ private fun AirApp(resumed: Int) {
         }
     }
 
-    // Oben unter die Statusleiste; unten reicht die Leiste der Hauptansicht bis unter die Gestenleiste (BottomBar)
+    // Oben unter die Statusleiste; seitlich (Notch, Navigationsleiste quer) und unten weicht jede Ansicht selbst aus, damit Leisten bis zum Rand reichen
     Box(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         when {
-            !storage || showSetup || (!setupDone && grants.any { !it.done }) -> Box(Modifier.navigationBarsPadding()) {
+            !storage || showSetup || (!setupDone && grants.any { !it.done }) -> Box(Modifier.windowInsetsPadding(Safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
                 SetupScreen(grants) {
                     prefs.edit().putBoolean("setupDone", true).apply()
                     setupDone = true
@@ -297,7 +293,7 @@ private fun AirApp(resumed: Int) {
                 }
             }
 
-            picking != null -> Column(Modifier.navigationBarsPadding()) {
+            picking != null -> Column(Modifier.windowInsetsPadding(Safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).capped(WIDE_PAGE).fillMaxHeight()) {
                 val p = picking!!
                 val n = selected.size
                 Header(
@@ -350,7 +346,7 @@ private fun AirApp(resumed: Int) {
                 )
             }
 
-            pc == null -> Column(Modifier.navigationBarsPadding()) {
+            pc == null -> Column(Modifier.windowInsetsPadding(Safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).capped(WIDE_PAGE).fillMaxHeight()) {
                 Header(t("Verbinden", "Connect"))
                 PairScreen(
                     pair, onSearch = ::search, onChoose = ::choose,
@@ -359,101 +355,100 @@ private fun AirApp(resumed: Int) {
                 )
             }
 
-            else -> Column {
-                if (tab == Tab.Files && selected.isNotEmpty()) SelectionHeader(selected.size, onClose = { selected = emptySet() }, onAll = {
-                    val q = query?.takeIf { it.isNotBlank() }
-                    if (q == null) selected = entries(dir, filter, sort).toSet()
-                    else thread { selected = search(dir, q, filter, sort).toSet() } // Suche geht durch alle Unterordner
-                })
-                else Header(
-                    when (tab) {
-                        Tab.Files -> t("Dateien", "Files")
-                        Tab.History -> t("Verlauf", "History")
-                        Tab.Settings -> t("Einstellungen", "Settings")
-                    },
-                ) {
-                    if (tab == Tab.History) {
-                        if (history.isNotEmpty()) RoundAction(Ic.Trash, t("Verlauf leeren", "Clear history")) { askClear = true }
-                    } else {
-                        if (tab == Tab.Files && query == null) RoundAction(Ic.Search, t("Suchen", "Search")) { query = "" }
-                        RoundAction(Ic.Refresh, t("Jetzt abgleichen", "Sync now"), busy = refreshing, onClick = refresh)
-                    }
-                }
-                Box(Modifier.weight(1f)) {
-                    when (tab) {
-                        Tab.Files -> {
-                            Explorer(
-                                root, dir, filter, refresh = Triple(status.lastSync, history.size, edits), status = status, pcName = pc.name,
-                                onFilter = { filter = it }, onOpenDir = { dir = it; query = null }, onOpenFile = { open(ctx, it) },
-                                onSyncAnyway = { thread { Air.sync(ctx.applicationContext, allowMassDelete = true) } },
-                                selected = selected, onSelect = { f -> selected = if (f in selected) selected - f else selected + f },
-                                top = { UpdateCard(Updater.state) { thread { Updater.install(ctx.applicationContext) } } },
-                                columns = columns, onColumns = { columns = it; Air.setColumns(ctx, it) },
-                                query = query, onQuery = { query = it },
-                                sort = sort, onSort = { sort = it; Air.setSort(ctx, it) },
-                            )
-                            if (selected.isEmpty()) Box(
-                                Modifier.align(Alignment.BottomEnd).padding(18.dp)
-                                    .size(58.dp).clip(RoundedCornerShape(20.dp))
-                                    .background(MaterialTheme.colorScheme.primary).clickable { adding = true },
-                                contentAlignment = Alignment.Center,
-                            ) { Icon(Ic.Plus, t("Hinzufügen", "Add"), tint = Color.White, modifier = Modifier.size(28.dp)) }
+            else -> MainFrame(
+                tab, onTab = { tab = it }, onAdd = if (tab == Tab.Files && selected.isEmpty()) ({ adding = true }) else null,
+                header = {
+                    if (tab == Tab.Files && selected.isNotEmpty()) SelectionHeader(selected.size, onClose = { selected = emptySet() }, onAll = {
+                        val q = query?.takeIf { it.isNotBlank() }
+                        if (q == null) selected = entries(dir, filter, sort).toSet()
+                        else thread { selected = search(dir, q, filter, sort).toSet() } // Suche geht durch alle Unterordner
+                    })
+                    else Header(
+                        when (tab) {
+                            Tab.Files -> t("Dateien", "Files")
+                            Tab.History -> t("Verlauf", "History")
+                            Tab.Settings -> t("Einstellungen", "Settings")
+                        },
+                    ) {
+                        if (tab == Tab.History) {
+                            if (history.isNotEmpty()) RoundAction(Ic.Trash, t("Verlauf leeren", "Clear history")) { askClear = true }
+                        } else {
+                            if (tab == Tab.Files && query == null) RoundAction(Ic.Search, t("Suchen", "Search")) { query = "" }
+                            RoundAction(Ic.Refresh, t("Jetzt abgleichen", "Sync now"), busy = refreshing, onClick = refresh)
                         }
-
-                        Tab.History -> HistoryScreen(pc.name, status, history, keepHistory)
-                        Tab.Settings -> SettingsScreen(
-                            root, pc.name, onFolder = { picking = Pick(PickFor.AirFolder, root.takeIf { it.exists() } ?: Environment.getExternalStorageDirectory()) },
-                            onSync = refresh, syncing = refreshing,
-                            binDays = binDays, onBinDays = { d -> binDays = d; Air.setBinDays(ctx.applicationContext, d) },
-                            onUnpair = { thread { Air.unpair(ctx.applicationContext) } },
-                            version = BuildConfig.VERSION_NAME,
-                            bin = bin, onEmptyBin = { thread { Air.store(ctx.applicationContext).emptyBin() }; bin = 0 to 0L },
-                            progress = progress, onProgress = { progress = it; Air.setShowProgress(ctx, it) },
-                            history = keepHistory, onHistory = { on -> keepHistory = on; thread { Air.setKeepHistory(ctx.applicationContext, on) } },
-                            camera = camera, cameraSent = cameraSent,
-                            onCamera = {
-                                // Beim ersten Einschalten gleich die Kamera des Handys, sonst wählen
-                                val dcim = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
-                                val cam = File(dcim, "Camera")
-                                if (camera == null && cam.isDirectory && !cam.startsWith(root) && !root.startsWith(cam)) {
-                                    Air.setCameraFolder(ctx, cam)
-                                    camera = cam
-                                    thread { Air.sync(ctx.applicationContext) }
-                                } else picking = Pick(PickFor.Camera, (camera ?: dcim).takeIf { it.isDirectory } ?: Environment.getExternalStorageDirectory())
-                            },
-                            onCameraOff = { Air.setCameraFolder(ctx, null); camera = null },
-                            always = always, onAlways = { always = it; AlwaysService.setEnabled(ctx, it) },
-                            permsMissing = grants.count { !it.done }, onPermissions = { showSetup = true },
-                            update = Updater.state, changelog = remember { Changelog.load(ctx) },
-                            onUpdate = { thread { if (Updater.infoOf(Updater.state) != null) Updater.install(ctx.applicationContext) else Updater.check(ctx.applicationContext) } },
+                    }
+                },
+                selection = if (tab == Tab.Files && selected.isNotEmpty()) ({ vertical ->
+                    SelectionBar(
+                        selected.size,
+                        onShare = { share(ctx, selected) },
+                        onCopy = { picking = Pick(PickFor.Copy, dir) },
+                        onMove = { picking = Pick(PickFor.Move, dir) },
+                        onRename = { renaming = selected.single() },
+                        onDelete = { askDelete = true },
+                        vertical = vertical,
+                    )
+                }) else null,
+            ) {
+                when (tab) {
+                    Tab.Files -> {
+                        Explorer(
+                            root, dir, filter, refresh = Triple(status.lastSync, history.size, edits), status = status, pcName = pc.name,
+                            onFilter = { filter = it }, onOpenDir = { dir = it; query = null }, onOpenFile = { open(ctx, it) },
+                            onSyncAnyway = { thread { Air.sync(ctx.applicationContext, allowMassDelete = true) } },
+                            selected = selected, onSelect = { f -> selected = if (f in selected) selected - f else selected + f },
+                            top = { UpdateCard(Updater.state) { thread { Updater.install(ctx.applicationContext) } } },
+                            columns = columns, onColumns = { columns = it; Air.setColumns(ctx, it) },
+                            query = query, onQuery = { query = it },
+                            sort = sort, onSort = { sort = it; Air.setSort(ctx, it) },
                         )
                     }
-                }
-                if (askClear) {
-                    Confirm(
-                        t("Verlauf leeren?", "Clear history?"), t("Nur die Liste wird geleert, deine Dateien bleiben unberührt.", "Only the list is cleared, your files stay untouched."),
-                        t("Leeren", "Clear"), onOk = { askClear = false; thread { Air.clearHistory(ctx.applicationContext) } }, onCancel = { askClear = false },
+
+                    Tab.History -> HistoryScreen(pc.name, status, history, keepHistory)
+                    Tab.Settings -> SettingsScreen(
+                        root, pc.name, onFolder = { picking = Pick(PickFor.AirFolder, root.takeIf { it.exists() } ?: Environment.getExternalStorageDirectory()) },
+                        onSync = refresh, syncing = refreshing,
+                        binDays = binDays, onBinDays = { d -> binDays = d; Air.setBinDays(ctx.applicationContext, d) },
+                        onUnpair = { thread { Air.unpair(ctx.applicationContext) } },
+                        version = BuildConfig.VERSION_NAME,
+                        bin = bin, onEmptyBin = { thread { Air.store(ctx.applicationContext).emptyBin() }; bin = 0 to 0L },
+                        progress = progress, onProgress = { progress = it; Air.setShowProgress(ctx, it) },
+                        history = keepHistory, onHistory = { on -> keepHistory = on; thread { Air.setKeepHistory(ctx.applicationContext, on) } },
+                        camera = camera, cameraSent = cameraSent,
+                        onCamera = {
+                            // Beim ersten Einschalten gleich die Kamera des Handys, sonst wählen
+                            val dcim = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
+                            val cam = File(dcim, "Camera")
+                            if (camera == null && cam.isDirectory && !cam.startsWith(root) && !root.startsWith(cam)) {
+                                Air.setCameraFolder(ctx, cam)
+                                camera = cam
+                                thread { Air.sync(ctx.applicationContext) }
+                            } else picking = Pick(PickFor.Camera, (camera ?: dcim).takeIf { it.isDirectory } ?: Environment.getExternalStorageDirectory())
+                        },
+                        onCameraOff = { Air.setCameraFolder(ctx, null); camera = null },
+                        always = always, onAlways = { always = it; AlwaysService.setEnabled(ctx, it) },
+                        permsMissing = grants.count { !it.done }, onPermissions = { showSetup = true },
+                        update = Updater.state, changelog = remember { Changelog.load(ctx) },
+                        onUpdate = { thread { if (Updater.infoOf(Updater.state) != null) Updater.install(ctx.applicationContext) else Updater.check(ctx.applicationContext) } },
                     )
                 }
-                if (askDelete) {
-                    val n = selected.size
-                    Confirm(
-                        t("$n ${if (n == 1) "Element" else "Elemente"} löschen?", "Delete $n ${if (n == 1) "item" else "items"}?"),
-                        if (binDays == 0) t("Ist hier nach dem Abgleich endgültig weg, am PC landet es im Windows-Papierkorb.", "Is gone for good here after syncing; on the PC it goes to the Windows recycle bin.")
-                        else t("Landet hier ${daysText(binDays)} im Papierkorb und am PC im Windows-Papierkorb.", "Stays in the recycle bin here for ${daysText(binDays)} and goes to the Windows recycle bin on the PC."),
-                        t("Löschen", "Delete"), onOk = { askDelete = false; val items = selected.toList(); edit(deletes = true) { store.delete(items) } },
-                        onCancel = { askDelete = false },
-                    )
-                }
-                if (tab == Tab.Files && selected.isNotEmpty()) SelectionBar(
-                    selected.size,
-                    onShare = { share(ctx, selected) },
-                    onCopy = { picking = Pick(PickFor.Copy, dir) },
-                    onMove = { picking = Pick(PickFor.Move, dir) },
-                    onRename = { renaming = selected.single() },
-                    onDelete = { askDelete = true },
-                ) else BottomBar(tab) { tab = it }
             }
+        }
+        if (askClear) {
+            Confirm(
+                t("Verlauf leeren?", "Clear history?"), t("Nur die Liste wird geleert, deine Dateien bleiben unberührt.", "Only the list is cleared, your files stay untouched."),
+                t("Leeren", "Clear"), onOk = { askClear = false; thread { Air.clearHistory(ctx.applicationContext) } }, onCancel = { askClear = false },
+            )
+        }
+        if (askDelete) {
+            val n = selected.size
+            Confirm(
+                t("$n ${if (n == 1) "Element" else "Elemente"} löschen?", "Delete $n ${if (n == 1) "item" else "items"}?"),
+                if (binDays == 0) t("Ist hier nach dem Abgleich endgültig weg, am PC landet es im Windows-Papierkorb.", "Is gone for good here after syncing; on the PC it goes to the Windows recycle bin.")
+                else t("Landet hier ${daysText(binDays)} im Papierkorb und am PC im Windows-Papierkorb.", "Stays in the recycle bin here for ${daysText(binDays)} and goes to the Windows recycle bin on the PC."),
+                t("Löschen", "Delete"), onOk = { askDelete = false; val items = selected.toList(); edit(deletes = true) { store.delete(items) } },
+                onCancel = { askDelete = false },
+            )
         }
         if (adding) AddSheet(
             onFiles = { adding = false; pickFiles.launch("*/*") },

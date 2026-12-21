@@ -99,11 +99,6 @@ class PhoneShots {
         paparazzi.snapshot("1") {
             Screen(Tab.Files, t("Dateien", "Files")) {
                 Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "STEFAN-PC", {}, {}, {}, {})
-                Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.BottomEnd) {
-                    Box(Modifier.size(58.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                        Icon(Ic.Plus, null, tint = Color.White, modifier = Modifier.size(28.dp))
-                    }
-                }
             }
         }
         paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_5.copy(nightMode = NightMode.NIGHT))
@@ -128,11 +123,11 @@ class PhoneShots {
                 val picked = remember { entries(dir, Filter.All).filter { it.isFile }.take(3).toSet() }
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     StatusBar()
-                    SelectionHeader(picked.size, {}, {})
                     Box(Modifier.weight(1f)) {
-                        Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "STEFAN-PC", {}, {}, {}, {}, selected = picked, columns = 1)
+                        MainFrame(Tab.Files, {}, null, { SelectionHeader(picked.size, {}, {}) }, { v -> SelectionBar(picked.size, {}, {}, {}, {}, {}, v) }) {
+                            Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "STEFAN-PC", {}, {}, {}, {}, selected = picked, columns = 1)
+                        }
                     }
-                    SelectionBar(picked.size, {}, {}, {}, {}, {})
                 }
             }
         }
@@ -184,9 +179,7 @@ class PhoneShots {
     private fun Screen(tab: Tab, title: String, content: @Composable () -> Unit) = AirTheme {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             StatusBar()
-            Header(title)
-            Box(Modifier.weight(1f)) { content() }
-            BottomBar(tab) {}
+            Box(Modifier.weight(1f)) { MainFrame(tab, {}, if (tab == Tab.Files) ({}) else null, { Header(title) }, null) { content() } }
             GestureBar(MaterialTheme.colorScheme.surface)
         }
     }
