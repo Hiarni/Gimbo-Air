@@ -12,6 +12,23 @@
 
 </div>
 
+## 1.4.0
+
+- Landscape and tablet: side bar with “+”, nothing sits under the notch or system bars anymore
+- More room used: more columns in the grid; Connect, Setup and folder picker in two columns
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | A long folder path above the files stays on one line and scrolls sideways, the current folder is always visible |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Landscape side bar: “Settings” gets smaller with large system fonts instead of being cut off |
+
+</details>
+
 ## 1.3.4
 
 - New license: GPL-3.0 (versions up to 1.3.3 stay MIT)

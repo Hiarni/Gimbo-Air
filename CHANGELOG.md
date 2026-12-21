@@ -12,6 +12,23 @@
 
 </div>
 
+## 1.4.0
+
+- Querformat und Tablet: Seitenleiste mit „+“, nichts liegt mehr unter Notch oder Systemleisten
+- Mehr Platz genutzt: mehr Spalten im Raster, Verbinden, Einrichten und Ordnerwahl zweispaltig
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Ein langer Ordnerpfad über den Dateien bleibt einzeilig und lässt sich seitlich wischen, der aktuelle Ordner ist immer zu sehen |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Seitenleiste im Querformat: „Einstellungen“ wird bei großer Systemschrift kleiner statt abgeschnitten |
+
+</details>
+
 ## 1.3.4
 
 - Neue Lizenz: GPL-3.0 (Versionen bis 1.3.3 bleiben MIT)

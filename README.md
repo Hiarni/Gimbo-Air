@@ -57,7 +57,7 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 | **Abgleich** | Ein Ordner je Seite, frei wählbar, in beide Richtungen samt Unterordnern und Löschungen, auch bei geschlossener App |
 | **Koppeln** | Wie bei Bluetooth: dieselbe Zahl an beiden Geräten bestätigen, kein Konto, kein QR-Code |
 | **Kamera-Upload** | Fotos und Videos vom Handy gehen auf Wunsch von selbst in einen eigenen PC-Ordner, nur in diese Richtung |
-| **Handy-App** | Datei-Explorer mit Suche, Vorschaubildern, Filtern, Zoom und Auswahl (teilen, kopieren, verschieben, umbenennen, löschen); „Teilen › Gimbo Air“ aus jeder App, Kachel in den Schnelleinstellungen |
+| **Handy-App** | Datei-Explorer mit Suche, Vorschaubildern, Filtern, Zoom und Auswahl (teilen, kopieren, verschieben, umbenennen, löschen); „Teilen › Gimbo Air“ aus jeder App, Kachel in den Schnelleinstellungen; hochkant, quer und auf dem Tablet |
 | **PC** | Nur ein Symbol im Infobereich mit Fortschritt und letzten Übertragungen, Rechtsklick › Senden an › Gimbo Air im Explorer |
 | **Papierkorb** | Gelöschtes bleibt auf beiden Seiten so lange wie eingestellt, von sofort bis ein Jahr |
 | **Updates** | Signiert und geprüft, am PC auf Wunsch automatisch; Changelog in beiden Apps |

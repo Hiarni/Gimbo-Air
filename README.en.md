@@ -57,7 +57,7 @@ Files go straight from device to device, with no server on the internet. Your Wi
 | **Sync** | One folder per side, free choice, both directions including subfolders and deletions, even with the app closed |
 | **Pairing** | Like Bluetooth: confirm the same number on both devices, no account, no QR code |
 | **Camera upload** | If you like, photos and videos from the phone go to a folder of their own on the PC by themselves, one way only |
-| **Phone app** | File explorer with search, thumbnails, filters, zoom and selection (share, copy, move, rename, delete); “Share › Gimbo Air” from any app, Quick Settings tile |
+| **Phone app** | File explorer with search, thumbnails, filters, zoom and selection (share, copy, move, rename, delete); “Share › Gimbo Air” from any app, Quick Settings tile; portrait, landscape and tablet |
 | **PC** | Just a tray icon with progress and recent transfers, right-click › Send to › Gimbo Air in Explorer |
 | **Recycle bin** | Deleted files stay on both sides as long as you set, from right away up to a year |
 | **Updates** | Signed and checked, automatic on the PC if you like; changelog in both apps |
