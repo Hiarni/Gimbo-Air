@@ -77,6 +77,9 @@ jobs:
           $check = Start-Process 'publish\Gimbo Air.exe' -ArgumentList '--selfcheck' -Wait -PassThru
           if ($check.ExitCode -ne 0) { throw "Selbsttest SafePath fehlgeschlagen (Ende-Code $($check.ExitCode))" }
           Copy-Item 'LICENSE' 'publish\LICENSE.txt'
+          # Portabel heißt eine einzige EXE: läge etwas daneben, bestünde der Selbsttest hier, die ZIP liefe beim Nutzer aber nicht
+          $extra = @(Get-ChildItem 'publish' | Where-Object { $_.Name -notin 'Gimbo Air.exe', 'LICENSE.txt' })
+          if ($extra.Count -gt 0) { throw "Portable Fassung ist keine einzelne EXE, daneben liegen: $($extra.Name -join ', ')" }
           Compress-Archive -Path 'publish\Gimbo Air.exe', 'publish\LICENSE.txt' -DestinationPath 'Gimbo-Air.zip' -CompressionLevel Optimal
           Get-Item 'publish\Gimbo Air.exe', 'Gimbo-Air.zip' | Format-Table Name, Length
 
