@@ -49,6 +49,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -60,6 +62,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -1362,7 +1365,11 @@ private fun NavItem(on: Boolean, ic: ImageVector, label: String, onClick: () -> 
         Box(
             Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.primary.copy(alpha = 0.14f) else Color.Transparent).padding(16.dp, 4.dp),
         ) { Icon(ic, label, tint = if (on) c.primary else c.onSurfaceVariant, modifier = Modifier.size(22.dp)) }
-        Text(label, fontSize = 11.sp, color = if (on) c.primary else c.onSurfaceVariant, maxLines = 1)
+        // Größere Systemschrift: „Einstellungen“ wird kleiner statt abgeschnitten (wie Gimbo Kalender)
+        BasicText(
+            label, maxLines = 1, style = LocalTextStyle.current.copy(color = if (on) c.primary else c.onSurfaceVariant),
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 11.sp),
+        )
     }
 }
 
