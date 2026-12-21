@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
@@ -519,17 +520,21 @@ fun Explorer(
                 }
                 Row(Modifier.padding(6.dp, 14.dp, 0.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val parts = generateSequence(dir) { if (it == root) null else it.parentFile }.toList().reversed()
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    // Langer Pfad: einzeilig und seitlich wischbar, steht am Ende, damit der aktuelle Ordner zu sehen ist
+                    val path = rememberScrollState()
+                    LaunchedEffect(dir, path.maxValue) { path.scrollTo(path.maxValue) }
+                    Row(Modifier.weight(1f).horizontalScroll(path), verticalAlignment = Alignment.CenterVertically) {
                     parts.forEachIndexed { i, p ->
                         if (i > 0) Icon(Ic.Chevron, null, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp))
                         Text(
-                            if (p == root) "Air" else p.name, fontSize = 13.sp,
+                            if (p == root) "Air" else p.name, fontSize = 13.sp, maxLines = 1, softWrap = false,
                             color = if (i == parts.lastIndex) c.onSurface else c.onSurfaceVariant,
                             fontWeight = if (i == parts.lastIndex) FontWeight.SemiBold else FontWeight.Normal,
                             modifier = Modifier.clickable { onOpenDir(p) }.padding(2.dp),
                         )
                     }
                     }
+                    Spacer(Modifier.width(8.dp))
                     // Tippen wechselt Name → Datum → Größe
                     Text(
                         "⇅ " + t(sort.de, sort.en), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.onSurface,
