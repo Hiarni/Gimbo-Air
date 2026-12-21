@@ -63,6 +63,7 @@ object Background {
     /** Nach Neustart oder Update: Rückruf neu anmelden (der Job selbst übersteht Neustarts). */
     class BootReceiver : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
+            if (!isStart(intent.action)) return // exportiert: andere Apps könnten ihn sonst beliebig oft auslösen
             if (Air.pc(ctx) != null) {
                 setup(ctx)
                 now(ctx)
@@ -114,3 +115,6 @@ class AirTile : android.service.quicksettings.TileService() {
         tile.updateTile()
     }
 }
+
+/** Nur echte Start-Signale des Systems (Neustart, App-Update) lösen den Start-Empfänger aus. */
+fun isStart(action: String?) = action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED
