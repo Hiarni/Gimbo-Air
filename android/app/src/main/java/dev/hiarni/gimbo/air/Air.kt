@@ -38,6 +38,9 @@ data class Status(
     val done: Int = 0,
     /** Downloads, die auf Platz am Handy warten. */
     val noSpace: Int = 0,
+    /** Dateien, die sich nicht übertragen ließen (z. B. am PC gesperrt oder kein Platz dort), und eine davon beim Namen. */
+    val failed: Int = 0,
+    val failedName: String = "",
 )
 
 data class HistoryItem(val name: String, val dir: Dir, val time: Long)
@@ -93,7 +96,16 @@ object Air {
     fun setSort(ctx: Context, s: Sort) = prefs(ctx).edit().putString("sort", s.name).apply()
 
     /** Wie viele Kamera-Dateien schon am PC sind (laut dem gemerkten Stand). */
-    fun cameraSent(ctx: Context) = cameraFolder(ctx)?.let { BaseFile.load(File(ctx.filesDir, "kamera.json"), it.path).size } ?: 0
+    fun cameraSent(ctx: Context): Int {
+        val pc = pc(ctx) ?: return 0
+        return cameraFolder(ctx)?.let { cameraBase(ctx, pc, it).size } ?: 0
+    }
+
+    // Stand je PC und Kamera-Ordner: läuft beim PC-Wechsel noch ein Upload zum alten, gälte sonst alles auch für den neuen als geschickt
+    private fun cameraId(pc: Pc, cam: File) = pc.fingerprint + "|" + cam.path
+
+    private fun cameraBase(ctx: Context, pc: Pc, cam: File) =
+        BaseFile.load(File(ctx.filesDir, "kamera.json"), cameraId(pc, cam), old = cam.path) // bis 1.4.0 ohne PC
 
     /** Kamera-Upload: dieser Ordner am Handy geht nur zum PC (null = aus). */
     fun cameraFolder(ctx: Context) = prefs(ctx).getString("camera", null)?.let(::File)
@@ -202,14 +214,37 @@ object Air {
     /** Im Hintergrund abgleichen lassen (Job, braucht WLAN). */
     fun syncSoon(ctx: Context) = Background.now(ctx)
 
-    /** Ein Abgleich, blockierend; false, wenn schon einer lief (dann nichts getan). */
-    fun sync(ctx: Context, allowMassDelete: Boolean = false, ownDeletes: Boolean = false): Boolean {
-        if (!running.compareAndSet(false, true)) return false
-        syncNow(ctx, allowMassDelete, ownDeletes)
+    private val again = AtomicBoolean(false)
+
+    /** Ein Abgleich, blockierend; false, wenn schon einer lief: der hängt dann noch einen an (er hat vielleicht schon den alten Ordner gelesen). */
+    fun sync(ctx: Context, allowMassDelete: Boolean = false): Boolean {
+        if (!running.compareAndSet(false, true)) {
+            again.set(true)
+            if (!running.get() && again.getAndSet(false)) return sync(ctx, allowMassDelete) // genau dazwischen fertig geworden
+            return false
+        }
+        again.set(false)
+        syncNow(ctx, allowMassDelete)
+        if (again.getAndSet(false)) sync(ctx)
         return true
     }
 
-    private fun syncNow(ctx: Context, allowMassDelete: Boolean, ownDeletes: Boolean) {
+    /** In der App gelöscht, verschoben oder umbenannt: bis zum nächsten gelungenen Abgleich merken, auch wenn der PC gerade aus ist. */
+    @Synchronized
+    fun markGone(ctx: Context, files: List<File>) {
+        val root = folder(ctx)
+        val paths = files.filter { it.startsWith(root) }.map { it.relativeTo(root).invariantSeparatorsPath }
+        prefs(ctx).edit().putStringSet("gone", gone(ctx) + paths).apply()
+    }
+
+    private fun gone(ctx: Context): Set<String> = prefs(ctx).getStringSet("gone", null)?.toSet().orEmpty()
+
+    @Synchronized
+    private fun forgetGone(ctx: Context, done: Set<String>) {
+        if (done.isNotEmpty()) prefs(ctx).edit().putStringSet("gone", gone(ctx) - done).apply()
+    }
+
+    private fun syncNow(ctx: Context, allowMassDelete: Boolean) {
         try {
             loadHistory(ctx)
             val pc = pc(ctx)
@@ -247,17 +282,20 @@ object Air {
                     }
                 }
                 var camSent = 0
-                val result = Syncer(c, store, base, Listener(ctx), more) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete, ownDeletes)
+                val listener = Listener(ctx)
+                val gone = gone(ctx)
+                val result = Syncer(c, store, base, listener, more) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete, gone)
+                forgetGone(ctx, gone)
                 // Überschneidet sich der Kamera-Ordner mit dem Air-Ordner, nicht: sonst ginge alles doppelt
                 cameraFolder(ctx)?.takeIf { hello.optBoolean("cam") && it.isDirectory && !it.startsWith(store.root) && !store.root.startsWith(it) }?.let { cam ->
-                    val f = File(ctx.filesDir, "kamera.json") // Stand je Kamera-Ordner
-                    val sent = BaseFile.load(f, cam.path).mapValuesTo(HashMap()) { Meta(it.value.size, it.value.pc) }
-                    camSent = uploadCamera(c, cam, sent, Listener(ctx)) { BaseFile.save(f, cam.path, sent.mapValues { Base(it.value.size, it.value.mtime, 0) }) }
+                    val f = File(ctx.filesDir, "kamera.json")
+                    val sent = cameraBase(ctx, pc, cam).mapValuesTo(HashMap()) { Meta(it.value.size, it.value.pc) }
+                    camSent = uploadCamera(c, cam, sent, listener) { BaseFile.save(f, cameraId(pc, cam), sent.mapValues { Base(it.value.size, it.value.mtime, 0) }) }
                 }
                 lastRev = hello.optLong("rev", -1)
                 if (binDays(ctx) == 0) store.purge(0) // „sofort“: auch was dieser Abgleich gelöscht hat
                 lastChanges = result.up + result.down + result.deleted + camSent
-                _status.update { Status(phase = Phase.Synced, held = result.held, noSpace = result.noSpace, lastSync = System.currentTimeMillis()) }
+                _status.update { Status(phase = Phase.Synced, held = result.held, noSpace = result.noSpace, lastSync = System.currentTimeMillis(), failed = listener.failed.size, failedName = listener.failed.firstOrNull().orEmpty()) }
             }
         } catch (e: IOException) {
             _status.update { it.copy(phase = Phase.Offline, current = null) } // WLAN weg o. Ä.: beim nächsten Mal weiter
@@ -299,10 +337,19 @@ object Air {
         }
     }
 
+    /** Kein Fehler: gerade geändert oder gelöscht, der nächste Abgleich nimmt die neue Fassung. */
+    private val PASSING = setOf("changed", "missing", "gone", "local: gone")
+
     /** So lange darf der PC eine Warte-Anfrage offen halten. */
     private const val WAIT_SECONDS = 240
 
     private class Listener(val ctx: Context) : SyncListener {
+        val failed = java.util.concurrent.ConcurrentLinkedQueue<String>()
+
+        override fun skipped(path: String, reason: String) {
+            if (reason !in PASSING) failed += path.substringAfterLast('/')
+        }
+
         override fun planned(transfers: Int) = _status.update { it.copy(total = transfers, done = 0) }
 
         @Volatile

@@ -297,6 +297,7 @@ fun StatusCard(pcName: String, s: Status, modifier: Modifier = Modifier.padding(
         Phase.Syncing -> Triple(if (s.current != null) progressTitle(s) else t("Abgleich läuft", "Syncing"), s.current?.let { "${it.name} · ${(it.done * 100 / maxOf(1, it.total))} %" } ?: pcName, Sky)
         Phase.Searching -> Triple(pcName, t("Suche im WLAN …", "Looking in Wi-Fi …"), Sky)
         Phase.Synced -> if (s.noSpace > 0) Triple(pcName, t("Speicher voll · ${s.noSpace} vom PC warten", "Storage full · ${s.noSpace} from PC waiting"), Coral)
+        else if (s.failed > 0) Triple(pcName, t("Verbunden · ${s.failed} nicht übertragen", "Connected · ${s.failed} not transferred"), Coral)
         else Triple(pcName, t("Verbunden · alles aktuell", "Connected · up to date"), Mint)
         Phase.Paused -> Triple(pcName, t("Am PC angehalten", "Paused on the PC"), Amber)
         Phase.Offline -> Triple(pcName, t("Nicht erreichbar", "Not reachable") + if (s.lastSync > 0) t(" · zuletzt ${fmtTime(s.lastSync)}", " · last ${fmtTime(s.lastSync)}") else "", c.onSurfaceVariant)

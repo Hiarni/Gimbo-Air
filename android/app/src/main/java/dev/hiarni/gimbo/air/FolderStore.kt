@@ -47,7 +47,7 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     override fun commitPart(path: String, key: String, expect: Meta?): Meta {
         val f = File(root, path)
         // Inzwischen am Handy geändert (oder neu): nicht wegräumen, der nächste Abgleich sieht beide Fassungen als Konflikt
-        if (f.exists() && Meta(f.length(), f.lastModified()) != expect) throw IOException("Am Handy inzwischen geändert: $path")
+        if (f.exists() && Meta(f.length(), f.lastModified()) != expect) throw Changed(path)
         if (f.exists()) trash(path)
         if (!part(path, key).renameTo(f)) throw IOException("Ablegen fehlgeschlagen: $path")
         changed(f)
@@ -60,8 +60,9 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     }
 
     /** In den Papierkorb: Name mit Zeitstempel vorn, damit [purge] alte Einträge erkennt. */
-    override fun trash(path: String) {
+    override fun trash(path: String, expect: Meta?) {
         val f = File(root, path)
+        if (expect != null && Meta(f.length(), f.lastModified()) != expect) throw Changed(path) // seit der Liste bearbeitet: Änderung schlägt Löschung
         bin.mkdirs()
         var name = path.replace('/', '_')
         // Android erlaubt 255 Bytes je Name: tiefe Pfade von vorn kürzen, der Dateiname am Ende bleibt
@@ -93,7 +94,7 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     /** Datei von außen (Teilen, „+“) in den Ordner [dir] übernehmen, ohne etwas zu überschreiben. */
     fun import(dir: File, name: String, src: InputStream): File {
         dir.mkdirs()
-        val f = free(dir, name.replace(BAD, "_").trim().ifEmpty { "Datei" })
+        val f = free(dir, safeName(name))
         val part = File(dir, ".gimbo-in-${System.nanoTime()}")
         try {
             src.use { i2 -> FileOutputStream(part).use { i2.copyTo(it, 256 * 1024) } }
@@ -105,10 +106,16 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         return f
     }
 
+    /** Fremder Name so angepasst, dass Windows und der Abgleich ihn annehmen (sonst käme die Datei nie am PC an). */
+    private fun safeName(name: String): String {
+        val n = name.replace(BAD, "_").trim().trimEnd('.', ' ').ifEmpty { "Datei" }
+        return validName(n) ?: "_$n"
+    }
+
     /** Name, den Windows und der Abgleich annehmen; sonst null. */
     fun validName(name: String): String? = name.trim().takeIf {
         it.isNotEmpty() && !BAD.containsMatchIn(it) && !it.startsWith(".gimbo") && !it.endsWith('.') && it != ".." &&
-            it.substringBefore('.').uppercase() !in RESERVED
+            it.substringBefore('.').trimEnd().uppercase() !in RESERVED
     }
 
     /** Freier Name in [dir]: „Foto.jpg“, sonst „Foto (2).jpg“ usw. (bei Ordnern ohne Endung). */
@@ -169,7 +176,7 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     fun delete(items: List<File>) = items.forEach { trash(it.relativeTo(root).invariantSeparatorsPath) }
 
     private companion object {
-        val BAD = Regex("[\\\\/:*?\"<>|]")
+        val BAD = Regex("[\\\\/:*?\"<>|\\x00-\\x1f]")
         val RESERVED = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
     }
 }

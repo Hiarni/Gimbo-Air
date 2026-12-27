@@ -43,8 +43,8 @@ sealed interface Act {
 data class Plan(val acts: List<Act>, val held: Int)
 
 /** Drei-Wege-Vergleich PC / Handy / letzter gemeinsamer Stand: eine Seite geändert → übernehmen; beide → Änderung schlägt Löschung, sonst beide Fassungen behalten. */
-/** [ownDeletes]: gerade in der App gelöscht oder verschoben, viele Löschungen am PC sind dann gewollt (vom PC weiter nur nach Rückfrage). */
-fun plan(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, Base>, allowMassDelete: Boolean = false, ownDeletes: Boolean = false): Plan {
+/** [ownDeletes]: Pfade (Dateien oder Ordner), die in der App gelöscht, verschoben oder umbenannt wurden; dass sie am PC wegfallen, ist gewollt (alles andere weiter nur nach Rückfrage). */
+fun plan(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, Base>, allowMassDelete: Boolean = false, ownDeletes: Set<String> = emptySet()): Plan {
     val acts = ArrayList<Act>()
     for (p in (remote.keys + local.keys + base.keys).toSortedSet()) {
         val r = remote[p]
@@ -61,16 +61,21 @@ fun plan(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, 
             r == null -> acts += Act.Upload(p)
             l == null -> acts += Act.Download(p)
             b == null && r.size == l.size -> acts += Act.Adopt(p) // shortcut: gleiche Größe gilt als gleich; bei Bedarf Hash vergleichen
+            // Schon übertragen, nur die Antwort ging verloren (WLAN weg, App beendet): dieselbe Fassung, kein Konflikt (2 s Spielraum für FAT)
+            r.size == l.size && abs(r.mtime - l.mtime) < 2000 -> acts += Act.Adopt(p)
             else -> acts += Act.Conflict(p)
         }
     }
     val held = when {
         allowMassDelete || base.size < 20 -> emptyList()
-        ownDeletes -> acts.filter { it is Act.DeleteLocal }
-        else -> acts.filter { it is Act.DeleteLocal || it is Act.DeleteRemote }
+        else -> acts.filter { it is Act.DeleteLocal || it is Act.DeleteRemote && !it.path.within(ownDeletes) }
     }.takeIf { it.size * 2 > base.size }.orEmpty()
     return Plan(acts - held.toSet(), held.size)
 }
+
+/** Steht der Pfad selbst oder ein Ordner darüber in [roots]? */
+private fun String.within(roots: Set<String>): Boolean =
+    roots.isNotEmpty() && (this in roots || indices.any { this[it] == '/' && substring(0, it) in roots })
 
 /** Alles, was nicht in einem der Ordner [dirs] liegt. */
 fun <T> outside(files: Map<String, T>, dirs: List<String>): Map<String, T> = files.filterKeys { p -> dirs.none { p.startsWith("$it/") } }
@@ -94,10 +99,15 @@ interface Store {
     /** Halbe Übertragung fertig: an [path] legen (alte Fassung, die [expect] sein muss, in den Papierkorb) und den neuen Stand liefern. */
     fun commitPart(path: String, key: String, expect: Meta?): Meta
     fun dropPart(path: String, key: String)
-    fun trash(path: String)
+
+    /** In den Papierkorb; mit [expect] nur diese Fassung, sonst [Changed]. */
+    fun trash(path: String, expect: Meta? = null)
 
     fun free(): Long = Long.MAX_VALUE
 }
+
+/** Die Datei am Handy ist inzwischen eine andere als in der Liste: nichts anfassen, der nächste Abgleich entscheidet neu. */
+class Changed(path: String) : java.io.IOException("Am Handy inzwischen geändert: $path")
 
 /** Conflict = beide Seiten geändert, beide Fassungen behalten (nur für den Verlauf). */
 enum class Dir { Up, Down, DeleteHere, DeletePc, Conflict }
@@ -125,7 +135,7 @@ class Syncer(
     private val del = AtomicInteger()
     private val skipped = AtomicInteger()
 
-    fun run(allowMassDelete: Boolean = false, ownDeletes: Boolean = false): SyncResult {
+    fun run(allowMassDelete: Boolean = false, ownDeletes: Set<String> = emptySet()): SyncResult {
         val remote = client.list()
         val local = store.list()
         val shut = client.unread
@@ -133,8 +143,9 @@ class Syncer(
         else plan(outside(remote, shut), outside(local, shut), outside(base, shut), allowMassDelete, ownDeletes)
         // Die Kopie „X (PC)“ ersetzt der Konflikt selbst; im selben Lauf übertragen, arbeitete sie mit veralteten Angaben. Sie kommt beim nächsten Abgleich dran
         val copies = plan.acts.filterIsInstance<Act.Conflict>().mapTo(HashSet()) { conflictName(it.path) }
-        val (all, rest) = plan.acts.filter { it is Act.Conflict || it.path !in copies }.partition { it is Act.Download || it is Act.Upload }
-        val (moves, noSpace) = fitSpace(all, remote, store.free())
+        val (all, first) = plan.acts.filter { it is Act.Conflict || it.path !in copies }.partition { it is Act.Download || it is Act.Upload }
+        val (fits, noSpace) = fitSpace(first + all, remote, store.free()) // Konflikte laden auch eine Fassung und kommen zuerst dran
+        val (moves, rest) = fits.partition { it is Act.Download || it is Act.Upload }
         listener.planned(moves.size + rest.count { it is Act.Conflict })
         try {
             for (a in rest) step(client, a, remote, local) // Löschen, Konflikte, Merken: nacheinander, vorher (macht Platz)
@@ -173,7 +184,7 @@ class Syncer(
                     up.incrementAndGet()
                 }
                 is Act.DeleteLocal -> {
-                    local(a.path) { store.trash(a.path) }
+                    local(a.path) { store.trash(a.path, local[a.path]) }
                     remember { base.remove(a.path) }
                     listener.finished(a.path, Dir.DeleteHere)
                     del.incrementAndGet()
@@ -212,6 +223,8 @@ class Syncer(
         block()
     } catch (e: RemoteError) {
         throw e
+    } catch (e: Changed) {
+        throw RemoteError("changed")
     } catch (e: java.io.IOException) {
         throw RemoteError("local: ${e.message ?: path}")
     }
@@ -231,6 +244,7 @@ class Syncer(
     private fun download(client: AirClient, remotePath: String, localPath: String, r: Meta, l: Meta?, report: Boolean = true): Meta? {
         val key = sha256Hex("$remotePath|${r.size}|${r.mtime}".toByteArray()).take(24)
         var ok = false
+        var full: java.io.IOException? = null
         val have = store.partLength(localPath, key)
         // Ziel öffnen, bevor die Datei unterwegs ist: klappt es nicht (Name zu lang), nur diese Datei auslassen, die Verbindung bleibt sauber
         try {
@@ -247,7 +261,8 @@ class Syncer(
                             n += got
                         }
                         if (n == 0) break
-                        out.write(buf, 0, n)
+                        // Schreiben am Handy gescheitert (Speicher voll, FAT32-Karte über 4 GB) ist kein Netzfehler: Rest überlesen, damit die Verbindung weiter passt
+                        if (full == null) try { out.write(buf, 0, n) } catch (e: java.io.IOException) { full = e }
                         done += n
                         listener.progress(localPath, Dir.Down, done, r.size)
                     }
@@ -263,6 +278,10 @@ class Syncer(
         if (!ok) {
             store.dropPart(localPath, key)
             return null
+        }
+        full?.let {
+            if (store.free() < SPACE_RESERVE) store.dropPart(localPath, key)
+            throw RemoteError("local: ${it.message}")
         }
         val now = local(localPath) { store.commitPart(localPath, key, l) }
         remember { base[localPath] = Base(r.size, r.mtime, now.mtime) }
@@ -285,12 +304,12 @@ class Syncer(
 /** Platz, der am Handy immer frei bleibt (Fotos, Updates, System). */
 const val SPACE_RESERVE = 200L shl 20
 
-/** Downloads, die nicht mehr in [free] passen, auslassen (sie kommen, sobald Platz ist); Uploads bleiben alle. Gibt die übrigen und die Zahl der ausgelassenen. */
+/** Downloads und Konflikte (laden die PC-Fassung), die nicht mehr in [free] passen, auslassen (sie kommen, sobald Platz ist); Uploads bleiben alle. Gibt die übrigen und die Zahl der ausgelassenen. */
 fun fitSpace(moves: List<Act>, remote: Map<String, Meta>, free: Long): Pair<List<Act>, Int> {
     var left = free - SPACE_RESERVE
     var skipped = 0
     val keep = moves.filter { a ->
-        if (a !is Act.Download) return@filter true
+        if (a !is Act.Download && a !is Act.Conflict) return@filter true
         val size = remote.getValue(a.path).size
         (size <= left).also { if (it) left -= size else skipped++ }
     }
@@ -326,11 +345,12 @@ fun uploadCamera(client: AirClient, root: File, sent: MutableMap<String, Meta>, 
 
 /** Gemerkter Stand als JSON-Datei: {"fid": Ordner-Kennung des PCs, "files": {pfad: [größe, pc, handy]}}. */
 object BaseFile {
-    fun load(f: File, fid: String): MutableMap<String, Base> {
+    /** [old] = frühere Kennung desselben Standes, gilt weiter. */
+    fun load(f: File, fid: String, old: String? = null): MutableMap<String, Base> {
         val m = HashMap<String, Base>()
         runCatching {
             val j = JSONObject(f.readText())
-            if (j.getString("fid") != fid) return m // anderer PC-Ordner: neu zusammenführen, nichts löschen
+            if (j.getString("fid").let { it != fid && it != old }) return m // anderer PC-Ordner: neu zusammenführen, nichts löschen
             val files = j.getJSONObject("files")
             for (k in files.keys()) {
                 val a = files.getJSONArray(k)

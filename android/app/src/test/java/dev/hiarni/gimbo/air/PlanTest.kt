@@ -39,10 +39,43 @@ class PlanTest {
     @Test fun eigeneLoeschungenGehenDurchVomPcNicht() {
         val base = (1..30).associate { "d$it" to b }
         val all = (1..30).associate { "d$it" to m }
-        val own = plan(all, emptyMap(), base, ownDeletes = true) // in der App 30 gelöscht: gewollt
+        val own = plan(all, emptyMap(), base, ownDeletes = all.keys) // in der App 30 gelöscht: gewollt
         assertEquals(0, own.held)
         assertEquals(30, own.acts.count { it is Act.DeleteRemote })
-        assertEquals(30, plan(emptyMap(), all, base, ownDeletes = true).held) // gleichzeitig am PC 30 weg: trotzdem nachfragen
+        assertEquals(30, plan(emptyMap(), all, base, ownDeletes = all.keys).held) // gleichzeitig am PC 30 weg: trotzdem nachfragen
+    }
+
+    @Test fun umbenannterOrdnerIstGewolltAnderesNicht() {
+        val base = (1..30).associate { "Fotos/2026/$it.jpg" to b }
+        val remote = base.mapValues { m }
+        val renamed = (1..30).associate { "Fotos neu/2026/$it.jpg" to m }
+        assertEquals(0, plan(remote, renamed, base, ownDeletes = setOf("Fotos")).held)
+        assertEquals(30, plan(remote, renamed, base, ownDeletes = setOf("Foto", "Fotos/2025", "Fotos/2026/1.jpg-x")).held) // etwas anderes gelöscht: Speicherkarte weg o. Ä.
+    }
+
+    @Test fun antwortVerlorenIstKeinKonflikt() {
+        assertEquals(listOf(Act.Adopt("f")), acts(Meta(12, 300_000), Meta(12, 301_000), b)) // schon am PC, FAT rundet
+        assertEquals(listOf(Act.Conflict("f")), acts(Meta(12, 300_000), Meta(12, 303_000), b))
+    }
+
+    @Test fun gesperrterOrdnerAmPcBleibtAussenVor() {
+        val all = mapOf("zu/a" to 1, "zu/tief/b" to 2, "zu.txt" to 3, "auf/c" to 4)
+        assertEquals(setOf("zu.txt", "auf/c"), outside(all, listOf("zu")).keys)
+    }
+
+    @Test fun pfadeVomPcBleibenImOrdner() {
+        listOf("../x", "a/../../x", "/x", "a//b", "", ".", "a/.gimbo-part-x", "a\u0000b").forEach { assertEquals(it, false, inside(it)) }
+        listOf("a/b.jpg", "..a", "a..b/c", ".nomedia").forEach { assertEquals(it, true, inside(it)) }
+    }
+
+    @Test fun kameraStandGiltNurFuerSeinenPc() {
+        val f = java.io.File.createTempFile("kamera", ".json")
+        BaseFile.save(f, "pcA|/DCIM", mapOf("1.jpg" to b))
+        assertEquals(1, BaseFile.load(f, "pcA|/DCIM", old = "/DCIM").size)
+        assertEquals(0, BaseFile.load(f, "pcB|/DCIM", old = "/DCIM").size)
+        BaseFile.save(f, "/DCIM", mapOf("1.jpg" to b)) // Stand von 1.4.0
+        assertEquals(1, BaseFile.load(f, "pcA|/DCIM", old = "/DCIM").size)
+        f.delete()
     }
 
     @Test fun speicherVoll() {
@@ -51,6 +84,7 @@ class PlanTest {
         val (keep, skipped) = fitSpace(listOf(Act.Download("a"), Act.Upload("u"), Act.Download("b"), Act.Download("c")), remote, SPACE_RESERVE + 120 * mb)
         assertEquals(listOf(Act.Download("a"), Act.Upload("u"), Act.Download("c")), keep) // b passt nicht mehr, wartet
         assertEquals(1, skipped)
+        assertEquals(1, fitSpace(listOf(Act.Conflict("b"), Act.Upload("u")), remote, SPACE_RESERVE + 120 * mb).second) // auch ein Konflikt lädt die PC-Fassung
         assertEquals(0, fitSpace(listOf(Act.Download("c")), remote, Long.MAX_VALUE).second)
     }
 

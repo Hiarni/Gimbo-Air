@@ -81,6 +81,9 @@ private class PinTrust(private val pin: String?) : X509TrustManager {
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 }
 
+/** Pfad aus der PC-Liste, der im Air-Ordner bleibt und keine eigene Hilfsdatei ist (am PC prüft das SafePath). */
+fun inside(path: String) = path.split('/').none { it.isEmpty() || it == "." || it == ".." || it.startsWith(".gimbo") || '\u0000' in it }
+
 /** „Diese Datei gab es am PC nicht“ für [AirClient.put]. */
 val NONE = Meta(-1, 0)
 
@@ -149,7 +152,7 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
         val m = HashMap<String, Meta>(files.length())
         for (i in 0 until files.length()) {
             val f = files.getJSONObject(i)
-            m[f.getString("p")] = Meta(f.getLong("s"), f.getLong("m"))
+            if (inside(f.getString("p"))) m[f.getString("p")] = Meta(f.getLong("s"), f.getLong("m"))
         }
         return m
     }

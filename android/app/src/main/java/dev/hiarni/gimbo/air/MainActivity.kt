@@ -134,6 +134,7 @@ private fun AirApp(resumed: Int) {
                         when {
                             s.held > 0 -> t("${s.held} Löschungen warten auf deine Bestätigung", "${s.held} deletions wait for your OK")
                             s.noSpace > 0 -> t("${s.noSpace} Dateien warten auf Platz am Handy", "${s.noSpace} files wait for space on the phone")
+                            s.failed > 0 -> t("Nicht übertragen: ${s.failedName}${if (s.failed > 1) " und ${s.failed - 1} weitere" else ""}", "Not transferred: ${s.failedName}${if (s.failed > 1) " and ${s.failed - 1} more" else ""}")
                             n > 0 -> t("$n ${if (n == 1) "Änderung" else "Änderungen"} abgeglichen", "$n ${if (n == 1) "change" else "changes"} synced")
                             else -> t("Alles aktuell", "Everything up to date")
                         }
@@ -164,17 +165,18 @@ private fun AirApp(resumed: Int) {
     LaunchedEffect(tab) { if (tab != Tab.Files) query = null }
     LaunchedEffect(Unit) { thread { Updater.checkIfDue(ctx.applicationContext) } }
 
-    /** Dateiaktion im Hintergrund, danach neu anzeigen und abgleichen; Fehler als kurze Meldung. */
-    fun edit(deletes: Boolean = false, block: () -> Unit) {
+    /** Dateiaktion im Hintergrund, danach neu anzeigen und abgleichen; Fehler als kurze Meldung. [gone] = was danach am alten Ort fehlt: am PC ist das gewollt, auch wenn es viel ist. */
+    fun edit(gone: List<File> = emptyList(), block: () -> Unit) {
         val app = ctx.applicationContext
         selected = emptySet()
         thread {
+            if (gone.isNotEmpty()) Air.markGone(app, gone)
             val r = runCatching(block)
             (ctx as MainActivity).runOnUiThread {
                 edits++
                 r.exceptionOrNull()?.let { Toast.makeText(ctx, t("Ging nicht: ", "Didn't work: ") + it.message, Toast.LENGTH_LONG).show() }
             }
-            Air.sync(app, ownDeletes = deletes) // selbst gelöscht: viele auf einmal am PC sind gewollt, viele vom PC nicht
+            Air.sync(app)
         }
     }
 
@@ -338,7 +340,7 @@ private fun AirApp(resumed: Int) {
                                 root = target
                             }
                             PickFor.Copy -> edit { store.copy(items, target) }
-                            PickFor.Move -> edit(deletes = true) { store.move(items, target) } // am alten Ort fehlt dann viel: gewollt
+                            PickFor.Move -> edit(gone = items) { store.move(items, target) }
                             // Nicht den ganzen Speicher und nichts, worin der Air-Ordner selbst liegt
                             PickFor.Import -> if (target == p.dir && (root.startsWith(target) || target == Environment.getExternalStorageDirectory())) {
                                 Toast.makeText(ctx, t("Diesen Ordner nicht: Darin liegt der Air-Ordner.", "Not this folder: the Air folder is inside it."), Toast.LENGTH_LONG).show()
@@ -457,7 +459,7 @@ private fun AirApp(resumed: Int) {
                 t("$n ${if (n == 1) "Element" else "Elemente"} löschen?", "Delete $n ${if (n == 1) "item" else "items"}?"),
                 if (binDays == 0) t("Ist hier nach dem Abgleich endgültig weg, am PC landet es im Windows-Papierkorb.", "Is gone for good here after syncing; on the PC it goes to the Windows recycle bin.")
                 else t("Landet hier ${daysText(binDays)} im Papierkorb und am PC im Windows-Papierkorb.", "Stays in the recycle bin here for ${daysText(binDays)} and goes to the Windows recycle bin on the PC."),
-                t("Löschen", "Delete"), onOk = { askDelete = false; val items = selected.toList(); edit(deletes = true) { store.delete(items) } },
+                t("Löschen", "Delete"), onOk = { askDelete = false; val items = selected.toList(); edit(gone = items) { store.delete(items) } },
                 onCancel = { askDelete = false },
             )
         }
@@ -470,7 +472,7 @@ private fun AirApp(resumed: Int) {
         renaming?.let { f ->
             NameDialog(
                 t("Umbenennen", "Rename"), f.name, t("Umbenennen", "Rename"), valid = { store.validName(it) != null },
-                onOk = { name -> renaming = null; edit { store.rename(f, name) } }, onCancel = { renaming = null },
+                onOk = { name -> renaming = null; edit(gone = listOf(f)) { store.rename(f, name) } }, onCancel = { renaming = null },
             )
         }
         newFolderIn?.let { d ->

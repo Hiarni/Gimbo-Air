@@ -108,6 +108,26 @@ class FolderStoreTest {
         assertTrue(runCatching { store.commitPart("y.txt", "k2", null) }.isFailure) // kein Teil da
     }
 
+    @Test fun loeschenNurDieErwarteteFassung() {
+        val f = file("z.txt", "alt")
+        val listed = store.list().getValue("z.txt")
+        f.writeText("inzwischen bearbeitet")
+        assertTrue(runCatching { store.trash("z.txt", listed) }.exceptionOrNull() is Changed)
+        assertEquals("inzwischen bearbeitet", f.readText())
+        store.trash("z.txt", store.list().getValue("z.txt"))
+        assertFalse(f.exists())
+    }
+
+    @Test fun fremdeNamenPassenFuerWindows() {
+        fun got(n: String) = store.import(root, n, "x".byteInputStream()).name
+        assertEquals("_con.txt", got("con.txt"))
+        assertEquals("Bericht", got("Bericht. "))
+        assertEquals("a_b_.txt", got("a:b\n.txt"))
+        assertEquals("_.gimbo-x", got(".gimbo-x"))
+        assertEquals("Datei", got("..."))
+        assertEquals("Foto.jpg", got("Foto.jpg"))
+    }
+
     @Test fun zeitenWieFile() {
         val times = listOf(1_734_200_000_000L, 1_734_200_000_123L, 1_734_200_001_999L, 1_734_200_002_500L)
         times.forEachIndexed { i, ms -> file("z/$i.txt").setLastModified(ms) }
