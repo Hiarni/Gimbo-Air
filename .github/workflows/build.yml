@@ -102,6 +102,43 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "ISCC scheiterte (Exit-Code $LASTEXITCODE)" }
           Get-Item 'setup-out\Gimbo-Air-Setup.exe' | Format-Table Name, Length
 
+      # Nur hier: der Rechner ist danach weg, ein echtes Gimbo Air kann nicht getroffen werden
+      - name: Installieren, starten, deinstallieren
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\Gimbo Air"
+          $exe = "$app\Gimbo Air.exe"
+          $lnk = Join-Path ([Environment]::GetFolderPath('SendTo')) 'Gimbo Air.lnk'
+          $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Gimbo Air.lnk'
+          function Get-Autostart { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).'Gimbo Air' }
+          function Get-Running { @(Get-Process 'Gimbo Air' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) }
+          function Wait-For([scriptblock]$ok, [string]$what) {
+            foreach ($i in 1..60) { if (& $ok) { return }; Start-Sleep -Milliseconds 500 }
+            throw $what
+          }
+
+          $p = Start-Process 'setup-out\Gimbo-Air-Setup.exe' -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup scheiterte (Ende-Code $($p.ExitCode))" }
+          if (-not (Test-Path $exe)) { throw 'EXE fehlt nach dem Setup' }
+          if (-not (Test-Path $menu)) { throw 'Startmenü-Eintrag fehlt nach dem Setup' }
+          if (-not (Get-Autostart)) { throw 'Autostart fehlt nach dem Setup' }
+
+          # Läuft im Infobereich weiter: genau so trifft es die Deinstallation beim Nutzer
+          Start-Process $exe -ArgumentList '--tray'
+          Wait-For { (Test-Path $lnk) -and (Get-Running).Count -gt 0 } 'Programm läuft nicht oder hat keinen Senden-an-Eintrag angelegt'
+          Set-Content "$exe.old" 'alt'
+
+          $p = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Deinstallation scheiterte (Ende-Code $($p.ExitCode))" }
+          # Das Deinstallationsprogramm löscht sich zuletzt selbst, darum kurz warten
+          Wait-For { -not (Test-Path $app) } "Programmordner bleibt liegen: $((Get-ChildItem $app -ErrorAction SilentlyContinue).Name -join ', ')"
+          if ((Get-Running).Count -gt 0) { throw 'Programm läuft nach der Deinstallation weiter' }
+          if (Test-Path $lnk) { throw 'Senden-an-Eintrag bleibt liegen' }
+          if (Test-Path $menu) { throw 'Startmenü-Eintrag bleibt liegen' }
+          if (Get-Autostart) { throw 'Autostart-Eintrag bleibt liegen' }
+          'Setup, Start und Deinstallation in Ordnung, nichts bleibt liegen'
+
       - uses: actions/upload-artifact@v7
         continue-on-error: ${{ steps.version.outputs.version == '' }}
         with:
