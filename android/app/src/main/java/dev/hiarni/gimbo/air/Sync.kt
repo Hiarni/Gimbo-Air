@@ -50,8 +50,7 @@ fun plan(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, 
         val r = remote[p]
         val l = local[p]
         val b = base[p]
-        // FAT-Laufwerke am PC speichern Ortszeit: nach der Zeitumstellung liegen alle Dateien genau 1 h daneben, geändert ist nichts
-        val rCh = if (b == null) r != null else r == null || r.size != b.size || (r.mtime != b.pc && abs(r.mtime - b.pc) != 3_600_000L)
+        val rCh = if (b == null) r != null else r == null || changed(r, b)
         val lCh = if (b == null) l != null else l == null || l.size != b.size || l.mtime != b.phone
         when {
             r == null && l == null -> if (b != null) acts += Act.Forget(p)
@@ -80,12 +79,28 @@ private fun String.within(roots: Set<String>): Boolean =
 /** Alles, was nicht in einem der Ordner [dirs] liegt. */
 fun <T> outside(files: Map<String, T>, dirs: List<String>): Map<String, T> = files.filterKeys { p -> dirs.none { p.startsWith("$it/", ignoreCase = true) } }
 
-/** Weder Windows noch der Speicher am Handy unterscheiden Groß und Klein: „IMG_1.JPG“ am PC ist „IMG_1.jpg“ am Handy, also unter dem Namen vom Handy vergleichen. */
-fun sameSpelling(remote: Map<String, Meta>, local: Map<String, Meta>): Map<String, Meta> {
+/**
+ * Weder Windows noch der Speicher am Handy unterscheiden Groß und Klein: „IMG_1.JPG“ am PC ist „IMG_1.jpg“ am Handy, also unter dem Namen vom Handy vergleichen
+ * (gibt es sie dort nicht mehr, unter dem gemerkten). Gemerktes mit alter Schreibweise zieht in [base] mit um.
+ * Ausnahme: am Handy nur groß/klein umbenannt, am PC unverändert. Das bleibt „alt löschen, neu hochladen“, sonst bekäme der PC den neuen Namen nie.
+ */
+fun sameSpelling(remote: Map<String, Meta>, local: Map<String, Meta>, base: MutableMap<String, Base>): Map<String, Meta> {
     if (remote.keys.all { it in local }) return remote
-    val names = local.keys.filter { it !in remote }.associateBy { it.lowercase() }
-    return if (names.isEmpty()) remote else remote.mapKeys { (p, _) -> if (p in local) p else names[p.lowercase()] ?: p }
+    val here = local.keys.filter { it !in remote }.associateBy { it.lowercase() }
+    val known = base.keys.filter { it !in remote }.associateBy { it.lowercase() }
+    return remote.mapKeys { (p, r) ->
+        if (p in local) return@mapKeys p
+        val low = p.lowercase()
+        val b = if (p in base) p else known[low]
+        val l = here[low] ?: return@mapKeys b ?: p
+        if (b == p && !changed(r, base.getValue(p))) return@mapKeys p
+        if (b != null && b != l && b !in local) base[l] = base.remove(b)!!
+        l
+    }
 }
+
+/** FAT-Laufwerke am PC speichern Ortszeit: nach der Zeitumstellung liegen alle Dateien genau 1 h daneben, geändert ist nichts. */
+private fun changed(r: Meta, b: Base) = r.size != b.size || (r.mtime != b.pc && abs(r.mtime - b.pc) != 3_600_000L)
 
 /** Von den in der App gelöschten Pfaden [gone] die, die am PC noch fehlen müssen: hier weg, im gemerkten Stand noch da (abgelehnt oder während des Abgleichs gelöscht). */
 fun stillGone(gone: Set<String>, base: Set<String>, exists: (String) -> Boolean): Set<String> {
@@ -153,7 +168,7 @@ class Syncer(
     fun run(allowMassDelete: Boolean = false, ownDeletes: Set<String> = emptySet()): SyncResult {
         val listed = client.list()
         val local = store.list()
-        val remote = sameSpelling(listed, local)
+        val remote = sameSpelling(listed, local, base)
         val shut = client.unread
         val plan = if (shut.isEmpty()) plan(remote, local, base, allowMassDelete, ownDeletes)
         else plan(outside(remote, shut), outside(local, shut), outside(base, shut), allowMassDelete, ownDeletes)

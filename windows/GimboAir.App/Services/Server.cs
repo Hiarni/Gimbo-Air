@@ -379,7 +379,7 @@ public sealed class Server : IDisposable
         catch (Exception e)
         {
             // Gesperrt oder kein Leserecht ist nicht „weg“: das Handy nennt solche Dateien beim Namen
-            await Reply(s, new { ok = false, error = e is FileNotFoundException or DirectoryNotFoundException ? "missing" : "busy" });
+            await Reply(s, new { ok = false, error = e is FileNotFoundException or DirectoryNotFoundException && Directory.Exists(Root) ? "missing" : "busy" });
             return;
         }
         await using (fs)

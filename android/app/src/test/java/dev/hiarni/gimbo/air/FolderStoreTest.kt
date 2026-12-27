@@ -161,25 +161,30 @@ class FolderStoreTest {
         assertEquals(setOf("Fotos/echt.jpg"), store.list().keys)
     }
 
-    /** Air-Ordner außerhalb der App umbenannt: der alte Stand darf nicht gegen den leeren neuen Ordner verglichen werden. */
-    @Test fun umbenannterOrdnerVergisstDenStand() {
-        val base = File(root.parentFile, root.name + "-base.json").apply { writeText("{}") }
+    /** Air-Ordner außerhalb der App umbenannt: der alte Stand darf nie gegen den leeren neuen Ordner verglichen werden, egal wer ihn anlegt und wann. */
+    @Test fun umbenannterOrdnerHatNeueKennung() {
+        val weg = File(root.parentFile, root.name + "-alt")
         try {
-            assertTrue(store.ready(base))
-            assertTrue(base.exists())
-            root.deleteRecursively()
-            assertTrue(runCatching { store.appendPart("a.txt", "k") }.isFailure) // mitten im Abgleich: nicht nebenbei neu anlegen
+            file("a.txt")
+            val first = store.open()!!
+            assertEquals(first, FolderStore(root).open())
+            assertEquals(setOf("a.txt"), store.list().keys) // die Kennung selbst zählt nicht
+            // Mitten im Abgleich weg: keine leere Liste, nichts nebenbei neu anlegen
+            assertTrue(root.renameTo(weg))
+            assertTrue(runCatching { store.list() }.isFailure)
+            assertTrue(runCatching { store.appendPart("b.txt", "k") }.isFailure)
             assertFalse(root.exists())
-            assertTrue(store.ready(base))
-            assertTrue(root.isDirectory)
-            assertFalse(base.exists())
-            // Nicht anlegbar (Speicherkarte weg): Stand bleibt
-            base.writeText("{}")
-            val belegt = file("belegt")
-            assertFalse(FolderStore(File(belegt, "Air")).ready(base))
-            assertTrue(base.exists())
+            // Die App legt ihn über „Neuer Ordner“ neu an, während der alte Abgleich noch läuft
+            File(root, "Neu").mkdirs()
+            assertTrue(runCatching { store.list() }.isFailure)
+            assertTrue(first != FolderStore(root).open())
+            // Zurückbenannt: wieder derselbe
+            root.deleteRecursively()
+            assertTrue(weg.renameTo(root))
+            assertEquals(first, FolderStore(root).open())
+            assertEquals(null, FolderStore(File(file("belegt"), "Air")).open()) // Speicherkarte weg
         } finally {
-            base.delete()
+            weg.deleteRecursively()
         }
     }
 

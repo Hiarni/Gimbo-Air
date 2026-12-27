@@ -147,9 +147,7 @@ object Air {
 
     fun store(ctx: Context) = FolderStore(folder(ctx)) { f ->
         MediaScannerConnection.scanFile(ctx.applicationContext, arrayOf(f.path), null, null) // Galerie und andere Apps sehen es sofort
-    }.also { it.ready(baseFile(ctx)) } // vor jedem Zugriff: legte erst das Hinzufügen den fehlenden Ordner an, gälte der alte Stand noch
-
-    private fun baseFile(ctx: Context) = File(ctx.filesDir, "base.json")
+    }
 
     fun deviceName(ctx: Context): String =
         Settings.Global.getString(ctx.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() } ?: Build.MODEL
@@ -276,11 +274,13 @@ object Air {
                     prefs(ctx).edit().putString("name", hello.getString("name")).apply()
                 }
                 val store = store(ctx)
-                val baseFile = baseFile(ctx)
-                if (!store.ready(baseFile)) return _status.update { it.copy(phase = Phase.NoFolder) }
+                val known = store.root.isDirectory
+                val mark = store.open() ?: return _status.update { it.copy(phase = Phase.NoFolder) }
                 store.purge(binDays(ctx))
-                val fid = hello.getString("fid") + "|" + store.root.path // anderer Ordner auf einer Seite: neu zusammenführen
-                val base = BaseFile.load(baseFile, fid)
+                val old = hello.getString("fid") + "|" + store.root.path // so bis 1.4.0
+                val fid = "$old|$mark" // anderer Ordner auf einer Seite: neu zusammenführen
+                val baseFile = File(ctx.filesDir, "base.json")
+                val base = BaseFile.load(baseFile, fid, old.takeIf { known })
                 _status.update { it.copy(phase = Phase.Syncing) }
                 val more = {
                     (connect(ctx, pc) ?: throw IOException("PC weg")).apply {

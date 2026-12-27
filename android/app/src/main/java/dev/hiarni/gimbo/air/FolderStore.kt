@@ -21,21 +21,30 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
 
     /** Räumt nebenbei halbe Übertragungen weg, die seit einer Woche liegen (spart einen zweiten Durchlauf). */
     override fun list(): Map<String, Meta> {
+        if (!root.isDirectory) throw IOException("Air-Ordner fehlt") // nie eine leere Liste: der PC löschte sonst alles
         val week = System.currentTimeMillis() - 7 * 86_400_000L
-        return scan(root, ".gimbo") { file, attrs ->
+        val files = scan(root, ".gimbo") { file, attrs ->
             if (file.fileName.toString().let { it.startsWith(".gimbo-part-") || it.startsWith(".gimbo-in-") } && attrs.lastModifiedTime().toMillis() < week) runCatching { Files.delete(file) }
         }.filterKeys { p -> p.split('/').none(::ignored) }
+        // Karte ausgeworfen oder Ordner umbenannt, während gelesen wurde
+        if (!root.isDirectory || opened.let { it != null && it != mark() }) throw IOException("Air-Ordner gewechselt")
+        return files
     }
 
+    private val markFile = File(root, ".gimbo-ordner")
+    private var opened: String? = null
+
+    private fun mark() = runCatching { markFile.readText() }.getOrDefault("")
+
     /**
-     * Ordner da oder jetzt angelegt? Wurde er außerhalb der App umbenannt oder gelöscht, gilt der gemerkte Stand [base] nicht mehr:
-     * sonst sähe der leere neue Ordner aus wie „alles gelöscht“, und der PC räumte alles weg. So kommt vom PC alles neu.
+     * Kennung dieses Ordners (legt ihn bei Bedarf an), null = geht nicht, z. B. Speicherkarte nicht da. Gehört zur Kennung des gemerkten Standes:
+     * Wird der Ordner außerhalb der App umbenannt oder gelöscht und (egal von wem) neu angelegt, fehlt sie, und beide Seiten werden neu zusammengeführt.
+     * Sonst sähe der leere neue Ordner aus wie „alles gelöscht“, und der PC räumte alles weg.
      */
-    fun ready(base: File): Boolean {
-        if (root.isDirectory) return true
-        if (!root.mkdirs()) return false // z. B. Speicherkarte gerade nicht da: Stand behalten
-        base.delete()
-        return true
+    fun open(): String? {
+        if (!root.isDirectory && !root.mkdirs()) return null
+        if (mark().isEmpty()) runCatching { markFile.writeText(java.util.UUID.randomUUID().toString()) } // Speicher ganz voll: ohne Kennung weiter wie früher
+        return mark().also { opened = it }
     }
 
     override fun free() = root.usableSpace
@@ -50,7 +59,7 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     override fun partLength(path: String, key: String) = part(path, key).length()
 
     override fun appendPart(path: String, key: String): OutputStream {
-        if (!root.isDirectory) throw IOException("Air-Ordner fehlt") // mitten im Abgleich umbenannt: nicht nebenbei neu anlegen, siehe ready
+        if (!root.isDirectory) throw IOException("Air-Ordner fehlt") // mitten im Abgleich umbenannt: nicht nebenbei neu anlegen
         val p = part(path, key)
         p.parentFile?.mkdirs()
         return FileOutputStream(p, true)

@@ -194,6 +194,11 @@ class LiveTest {
         repeat(2) { sync() }
         assertEquals("Handy", File(pcDir, "bild.jpg").readText())
         assertEquals(content(pcDir), content(phoneDir))
+        // Am Handy nur groß/klein umbenannt: der PC zeigt den neuen Namen
+        assertTrue(File(phoneDir, "offen.txt").renameTo(File(phoneDir, "Offen.txt")))
+        sync()
+        assertTrue("Offen.txt" in pcDir.list()!!)
+        assertEquals(content(pcDir), content(phoneDir))
         // Air-Ordner am PC weg (Stick abgezogen): eine Löschung gilt nicht als erledigt
         AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
             c.hello(token)
@@ -201,6 +206,7 @@ class LiveTest {
             assertTrue(pcDir.renameTo(weg))
             try {
                 assertEquals("busy", (runCatching { c.delete("bild.jpg", null) }.exceptionOrNull() as RemoteError).code)
+                assertEquals("busy", (runCatching { c.get("bild.jpg", 0) { _, _ -> } }.exceptionOrNull() as RemoteError).code)
             } finally {
                 assertTrue(weg.renameTo(pcDir))
             }

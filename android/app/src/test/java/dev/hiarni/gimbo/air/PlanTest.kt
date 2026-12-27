@@ -29,10 +29,23 @@ class PlanTest {
 
     /** „IMG_1.JPG“ am PC und „IMG_1.jpg“ am Handy sind dieselbe Datei. */
     @Test fun grossUndKleinGeschrieben() {
-        val local = mapOf("Fotos/IMG_1.jpg" to m, "gleich.txt" to m)
-        assertEquals(setOf("Fotos/IMG_1.jpg", "gleich.txt", "Neu.txt"), sameSpelling(mapOf("fotos/IMG_1.JPG" to m, "gleich.txt" to m, "Neu.txt" to m), local).keys)
-        // Am PC umbenannt (nur Groß/Klein): nichts löschen, nichts laden
-        assertEquals(emptyList<Act>(), plan(sameSpelling(mapOf("BILD.jpg" to m), mapOf("Bild.jpg" to m)), mapOf("Bild.jpg" to m), mapOf("Bild.jpg" to b)).acts)
+        fun acts(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, Base>): List<Act> {
+            val bs = HashMap(base)
+            return plan(sameSpelling(remote, local, bs), local, bs).acts
+        }
+        val neu = Meta(11, 500)
+        // Erstes Treffen: gleich groß übernehmen, sonst Konflikt; ganz Neues bleibt neu
+        assertEquals(listOf(Act.Adopt("Fotos/a.jpg")), acts(mapOf("fotos/A.JPG" to m), mapOf("Fotos/a.jpg" to m), emptyMap()))
+        assertEquals(listOf(Act.Conflict("a.jpg")), acts(mapOf("A.JPG" to neu), mapOf("a.jpg" to m), emptyMap()))
+        assertEquals(listOf(Act.Download("Neu.txt")), acts(mapOf("Neu.txt" to m), emptyMap(), emptyMap()))
+        // Danach steht im Stand der Name vom Handy: unverändert, geändert, auf einer Seite gelöscht
+        assertEquals(emptyList<Act>(), acts(mapOf("A.JPG" to m), mapOf("a.jpg" to m), mapOf("a.jpg" to b)))
+        assertEquals(listOf(Act.Download("a.jpg")), acts(mapOf("A.JPG" to neu), mapOf("a.jpg" to m), mapOf("a.jpg" to b)))
+        assertEquals(listOf(Act.DeleteRemote("a.jpg")), acts(mapOf("A.JPG" to m), emptyMap(), mapOf("a.jpg" to b)))
+        assertEquals(listOf(Act.DeleteLocal("a.jpg")), acts(emptyMap(), mapOf("a.jpg" to m), mapOf("a.jpg" to b)))
+        // Am Handy nur groß/klein umbenannt: der PC bekommt den neuen Namen; hat er die Datei inzwischen geändert, kommt erst die Änderung
+        assertEquals(setOf(Act.DeleteRemote("a.jpg"), Act.Upload("A.jpg")), acts(mapOf("a.jpg" to m), mapOf("A.jpg" to m), mapOf("a.jpg" to b)).toSet())
+        assertEquals(listOf(Act.Download("A.jpg")), acts(mapOf("a.jpg" to neu), mapOf("A.jpg" to m), mapOf("a.jpg" to b)))
         assertEquals(setOf("x"), outside(mapOf("zu/a" to 1, "x" to 1), listOf("Zu")).keys)
     }
 
