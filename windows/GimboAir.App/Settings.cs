@@ -53,14 +53,26 @@ public sealed class Settings
 
     public static Settings Load()
     {
-        try
-        {
-            return JsonSerializer.Deserialize<Settings>(System.IO.File.ReadAllText(File)) ?? new();
-        }
-        catch
-        {
-            return new(); // keine oder kaputte Datei: Standardwerte
-        }
+        for (var i = 0; ; i++)
+            try
+            {
+                return JsonSerializer.Deserialize<Settings>(System.IO.File.ReadAllText(File)) ?? new();
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return new(); // erster Start: Standardwerte
+            }
+            catch (Exception e) when (i < 20 && e is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(100); // gerade gesperrt (Sicherung, Virenscanner): sonst wären beim nächsten Speichern alle Kopplungen weg
+            }
+            catch
+            {
+                // Kaputte Datei: Standardwerte, die alte zum Nachsehen aufheben
+                try { System.IO.File.Copy(File, File + ".kaputt", true); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                return new();
+            }
     }
 
     public void Save()

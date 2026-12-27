@@ -161,7 +161,9 @@ public sealed class Server : IDisposable
         Task<string?>? next = null; // beim Koppeln schon begonnenes Lesen der nächsten Zeile
         while (true)
         {
-            var line = await (next ?? ReadLine(input));
+            // Ohne Anmeldung nicht ewig offen halten (nach dem Koppeln länger: am Handy vergleicht noch jemand die Zahl)
+            var read = next ?? ReadLine(input);
+            var line = dev != null ? await read : await read.WaitAsync(TimeSpan.FromSeconds(next != null ? 300 : 30));
             next = null;
             if (line == null) return;
             var req = JsonNode.Parse(line)?.AsObject() ?? throw new InvalidDataException();

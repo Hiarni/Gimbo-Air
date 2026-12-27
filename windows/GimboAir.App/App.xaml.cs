@@ -205,11 +205,11 @@ public partial class App : Application
         UpdateChanged?.Invoke();
         if (!automatic || Update == null || !Settings.AutoUpdate || Dev) return;
         while (Activity.Current() != null) await Task.Delay(TimeSpan.FromMinutes(1)); // nie mitten in einer Übertragung
-        await InstallUpdate();
+        await InstallUpdate(automatic: true);
     }
 
     /// <summary>Laden, prüfen, EXE tauschen und neu starten. Schlägt etwas fehl, bleibt die laufende Fassung unverändert.</summary>
-    public async Task InstallUpdate()
+    public async Task InstallUpdate(bool automatic = false)
     {
         if (Update is not { } r || Environment.ProcessPath is not { } exe || Updating) return;
         Updating = true;
@@ -217,6 +217,7 @@ public partial class App : Application
         try
         {
             var fresh = await AppUpdate.PrepareAsync(Http, r, exe);
+            while (automatic && Activity.Current() != null) await Task.Delay(TimeSpan.FromSeconds(5)); // hat beim Laden eine Übertragung begonnen
             AppUpdate.Swap(exe, fresh);
             Process.Start(new ProcessStartInfo(exe, "--tray --nach-update") { UseShellExecute = false });
             Quit();

@@ -136,7 +136,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v5  # v6: neue Gradle-Nutzungsbedingungen
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c  # v5.0.2; v6: neue Gradle-Nutzungsbedingungen
 
       # Der Ende-zu-Ende-Test gegen einen echten PC läuft nur lokal
       - name: Tests

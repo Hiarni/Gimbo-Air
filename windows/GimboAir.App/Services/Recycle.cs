@@ -117,7 +117,7 @@ public static class Recycle
             }
             if (Days == 0) // „sofort“: gar nicht erst aufbewahren
             {
-                System.IO.File.Delete(path);
+                Wipe(path);
                 return !System.IO.File.Exists(path);
             }
             Directory.CreateDirectory(bin);
@@ -130,6 +130,14 @@ public static class Recycle
         {
             return false;
         }
+    }
+
+    /// <summary>Endgültig löschen, auch schreibgeschützte Dateien (Windows weigert sich sonst, sie blieben für immer im Papierkorb).</summary>
+    private static void Wipe(string path)
+    {
+        var a = System.IO.File.GetAttributes(path);
+        if (a.HasFlag(FileAttributes.ReadOnly)) System.IO.File.SetAttributes(path, a & ~FileAttributes.ReadOnly);
+        System.IO.File.Delete(path);
     }
 
     private static IEnumerable<FileInfo> BinFiles(string root)
@@ -146,7 +154,7 @@ public static class Recycle
         foreach (var root in roots)
             foreach (var f in BinFiles(root)) // Name beginnt mit dem Zeitpunkt
                 if (long.TryParse(f.Name.Split('-')[0], out var t) && t <= old)
-                    try { f.Delete(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                    try { Wipe(f.FullName); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Anzahl und Größe im eigenen Papierkorb (Air- und Kamera-Ordner).</summary>
@@ -160,7 +168,7 @@ public static class Recycle
     {
         foreach (var root in roots)
             foreach (var f in BinFiles(root))
-                try { f.Delete(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                try { Wipe(f.FullName); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Wirft, wenn der eigene Papierkorb eine Datei aus einem tiefen Pfad nicht aufnimmt (läuft mit --selfcheck).</summary>
@@ -194,6 +202,7 @@ public static class Recycle
             Days = 0;
             var now = Path.Combine(root, "weg.txt");
             System.IO.File.WriteAllText(now, "x");
+            System.IO.File.SetAttributes(now, FileAttributes.ReadOnly);
             if (!ToOwnBin(root, now) || System.IO.File.Exists(now) || Stats(root).Count != 0) throw new InvalidOperationException("Recycle: sofort löschen");
         }
         finally
