@@ -26,6 +26,8 @@ public static class Activity
     private static readonly List<Transfer> Items = [];
     public static string? LastDevice { get; private set; }
     public static DateTime? LastSeen { get; private set; }
+    /// <summary>Handy gerade da? Seine Warte-Anfrage bleibt bis 4 min offen, erst danach meldet es sich wieder.</summary>
+    public static bool Connected => LastSeen is { } t && DateTime.Now - t < TimeSpan.FromMinutes(5);
     public static long Rev;
 
     public static void Seen(string device)

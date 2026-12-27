@@ -64,12 +64,14 @@ public partial class ProgressToast : TrayPane
     private void Fill(Transfer t, bool finished)
     {
         var (glyph, color, what) = Look(t.Dir);
+        var stopped = finished && t.Done < t.Total; // WLAN weg mitten in der Datei
+        finished &= !stopped;
         SetBubble(KindIcon, finished ? "" : glyph, finished ? Mint : color);
         var n = Volatile.Read(ref Activity.Finished) - _batchStart;
-        Head.Text = finished ? L.T("Gimbo Air · fertig", "Gimbo Air · done") : $"Gimbo Air · {what}";
+        Head.Text = finished ? L.T("Gimbo Air · fertig", "Gimbo Air · done") : stopped ? L.T("Gimbo Air · unterbrochen", "Gimbo Air · interrupted") : $"Gimbo Air · {what}";
         Info.Text = finished
             ? L.T($"{n} {(n == 1 ? "Datei" : "Dateien")} übertragen", $"{n} {(n == 1 ? "file" : "files")} transferred")
-            : $"{t.Name} · {t.Percent:0} %" + (t.BytesPerSecond > 0 ? $" · {Activity.Size(t.BytesPerSecond)}/s" : "") + (n > 0 ? L.T($" · {n} fertig", $" · {n} done") : "");
+            : $"{t.Name} · {t.Percent:0} %" + (!stopped && t.BytesPerSecond > 0 ? $" · {Activity.Size(t.BytesPerSecond)}/s" : "") + (n > 0 ? L.T($" · {n} fertig", $" · {n} done") : "");
         SetBar(Bar, finished ? 100 : t.Percent);
     }
 

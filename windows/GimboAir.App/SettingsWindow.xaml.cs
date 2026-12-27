@@ -230,19 +230,24 @@ public partial class SettingsWindow : Window
     private string[] BinRoots => [App.Settings.Folder, App.Settings.CameraFolder];
 
     /// <summary>Inhalt des eigenen Papierkorbs; der Windows-Papierkorb gehört Windows.</summary>
-    private void ShowBin()
+    private async void ShowBin()
     {
-        var (n, bytes) = Recycle.Stats(BinRoots);
+        var d = Recycle.Days;
+        BinDaysSub.Text = d == 0
+            ? L.T("Gelöschtes ist sofort endgültig weg, auch auf USB-Sticks", "Deleted files are gone for good right away, also on USB sticks")
+            : L.T($"Gelöschtes bleibt {DaysText(d)}, dann ist es endgültig weg", $"Deleted files stay {DaysText(d)}, then they're gone for good");
+        BinEmpty.IsEnabled = BinOpen.IsEnabled = false;
+        var roots = BinRoots;
+        var (n, bytes) = await Task.Run(() => Recycle.Stats(roots)); // Netzlaufwerk nicht da: Windows wartet lange, das Fenster nicht
+        _binned = n;
         BinSub.Text = (n == 0 ? L.T("Leer", "Empty") : L.T($"{n} {(n == 1 ? "Datei" : "Dateien")} · {Activity.Size(bytes)}", $"{n} {(n == 1 ? "file" : "files")} · {Activity.Size(bytes)}"))
             + L.T(" · für USB-Sticks, Netzlaufwerke und sehr große Dateien, sonst der Windows-Papierkorb",
                   " · for USB sticks, network drives and very large files, otherwise the Windows recycle bin");
         BinEmpty.IsEnabled = n > 0;
         BinOpen.IsEnabled = n > 0;
-        var d = Recycle.Days;
-        BinDaysSub.Text = d == 0
-            ? L.T("Gelöschtes ist sofort endgültig weg, auch auf USB-Sticks", "Deleted files are gone for good right away, also on USB sticks")
-            : L.T($"Gelöschtes bleibt {DaysText(d)}, dann ist es endgültig weg", $"Deleted files stay {DaysText(d)}, then they're gone for good");
     }
+
+    private int _binned;
 
     private void OnBinDays(object sender, SelectionChangedEventArgs e)
     {
@@ -259,12 +264,14 @@ public partial class SettingsWindow : Window
         if (bin != null) System.Diagnostics.Process.Start("explorer.exe", $"\"{bin}\"");
     }
 
-    private void OnBinEmpty(object sender, RoutedEventArgs e)
+    private async void OnBinEmpty(object sender, RoutedEventArgs e)
     {
-        var (n, _) = Recycle.Stats(BinRoots);
+        var n = _binned;
         if (MessageBox.Show(this, L.T($"{n} {(n == 1 ? "Datei" : "Dateien")} endgültig löschen? Das lässt sich nicht rückgängig machen.", $"Delete {n} {(n == 1 ? "file" : "files")} for good? This can't be undone."),
                 "Gimbo Air", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        Recycle.Empty(BinRoots);
+        var roots = BinRoots;
+        BinEmpty.IsEnabled = false;
+        await Task.Run(() => Recycle.Empty(roots));
         ShowBin();
     }
 }

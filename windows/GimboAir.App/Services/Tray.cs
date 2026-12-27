@@ -40,7 +40,7 @@ public sealed class Tray : IDisposable
 
     private void SetTip()
     {
-        var s = App.Settings.Paused ? 3 : Activity.Current() != null ? 2 : Activity.LastSeen is { } at && DateTime.Now - at < TimeSpan.FromMinutes(5) ? 1 : 0;
+        var s = App.Settings.Paused ? 3 : Activity.Current() != null ? 2 : Activity.Connected ? 1 : 0;
         if (s != _state) _icon.Icon = _states[_state = s];
         var t = "Gimbo Air" + (App.Settings.Paused ? L.T(" · angehalten", " · paused")
             : Activity.LastDevice is { } d && Activity.LastSeen is { } seen ? $" · {d} · {seen:t}" : "")

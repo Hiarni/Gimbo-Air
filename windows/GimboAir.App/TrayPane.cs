@@ -94,7 +94,7 @@ public class TrayPane : Window
     public static (string Text, Color Dot) State()
     {
         var s = App.Settings;
-        var recent = Activity.LastSeen is { } t && DateTime.Now - t < TimeSpan.FromMinutes(1);
+        var recent = Activity.Connected;
         var text = s.Paused ? L.T("angehalten", "paused")
             : Activity.Current() != null ? L.T("überträgt", "transferring")
             : recent ? L.T("verbunden", "connected")
