@@ -143,6 +143,28 @@ class LiveTest {
         }
         assertFalse(File(pcDir.parentFile, "raus.txt").exists())
 
+        // Am PC seit der Liste geändert (oder neu dazugekommen): weder ersetzen noch löschen, klein wie groß; unverändert geht beides
+        AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+            c.hello(token)
+            val f = File(pcDir, "stand.txt").apply { writeText("alt") }
+            val listed = c.list().getValue("stand.txt")
+            f.writeText("neu am PC")
+            for (size in listOf(5L, 2L shl 20)) for (expect in listOf(listed, NONE)) {
+                assertEquals("changed", (runCatching { c.put("stand.txt", Meta(size, 1000), { ByteArray(size.toInt()).inputStream() }, expect = expect) }.exceptionOrNull() as RemoteError).code)
+            }
+            assertEquals("changed", (runCatching { c.delete("stand.txt", listed) }.exceptionOrNull() as RemoteError).code)
+            assertEquals("neu am PC", f.readText())
+            c.put("stand.txt", Meta(5, 1000), { "Handy".byteInputStream() }, expect = c.list().getValue("stand.txt"))
+            assertEquals("Handy", f.readText())
+            c.delete("stand.txt", c.list().getValue("stand.txt"))
+            assertFalse(f.exists())
+            // Am PC liegt eine Datei, wo das Handy einen Ordner hat: nur diese Datei fällt aus, die Verbindung bleibt
+            File(pcDir, "ordner").writeText("Datei")
+            for (size in listOf(5L, 2L shl 20)) assertEquals("busy", (runCatching { c.put("ordner/b.jpg", Meta(size, 1000), { ByteArray(size.toInt()).inputStream() }) }.exceptionOrNull() as RemoteError).code)
+            assertTrue(c.list().isNotEmpty())
+            File(pcDir, "ordner").delete()
+        }
+
         // 6. Sehr lange Namen kommen an (die halbe Datei am PC heißt nach einem kurzen Hash), klein und groß.
         // Eine Datei, die der PC nicht ablegen kann (dort liegt ein Ordner gleichen Namens), hält den Rest nicht auf
         val lang = File(phoneDir, "L".repeat(240) + ".txt").apply { writeText("lang") }

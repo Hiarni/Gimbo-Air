@@ -164,7 +164,7 @@ class Syncer(
             when (a) {
                 is Act.Download -> if (download(c, a.path, a.path, remote.getValue(a.path), local[a.path]) != null) down.incrementAndGet()
                 is Act.Upload -> {
-                    upload(c, a.path, local.getValue(a.path))
+                    upload(c, a.path, local.getValue(a.path), remote[a.path])
                     up.incrementAndGet()
                 }
                 is Act.DeleteLocal -> {
@@ -174,7 +174,7 @@ class Syncer(
                     del.incrementAndGet()
                 }
                 is Act.DeleteRemote -> {
-                    c.delete(a.path)
+                    c.delete(a.path, remote[a.path])
                     remember { base.remove(a.path) }
                     listener.finished(a.path, Dir.DeletePc)
                     del.incrementAndGet()
@@ -184,10 +184,10 @@ class Syncer(
                     // Im Verlauf nur eine Zeile „Konflikt“, nicht vier Übertragungen
                     val got = download(c, a.path, copy, remote.getValue(a.path), local[copy], report = false) // Kopie vom letzten Konflikt wird ersetzt
                     if (got != null) {
-                        upload(c, copy, got, report = false)
+                        upload(c, copy, got, remote[copy], report = false)
                         // PC-Fassung ist als Kopie gesichert: scheitert das Hochladen, nächstes Mal nur noch das statt jedes Mal einer neuen Kopie
                         remember { base[a.path] = Base(remote.getValue(a.path).size, remote.getValue(a.path).mtime, -1) }
-                        upload(c, a.path, local.getValue(a.path), report = false)
+                        upload(c, a.path, local.getValue(a.path), remote[a.path], report = false)
                         down.incrementAndGet()
                         up.addAndGet(2)
                         listener.finished(a.path, Dir.Conflict)
@@ -265,9 +265,10 @@ class Syncer(
         return now
     }
 
-    private fun upload(client: AirClient, path: String, l: Meta, report: Boolean = true) {
+    /** [r] = Fassung am PC laut Liste; ist sie inzwischen anders, bleibt sie, und der nächste Abgleich sieht den Konflikt. */
+    private fun upload(client: AirClient, path: String, l: Meta, r: Meta?, report: Boolean = true) {
         val m = try {
-            client.put(path, l, { offset -> store.read(path, offset) }, progress = { done -> listener.progress(path, Dir.Up, done, l.size) })
+            client.put(path, l, { offset -> store.read(path, offset) }, progress = { done -> listener.progress(path, Dir.Up, done, l.size) }, expect = r ?: NONE)
         } catch (e: java.io.FileNotFoundException) {
             throw RemoteError("local: gone") // seit der Liste am Handy gelöscht: nur diese Datei, kein Netzfehler
         }

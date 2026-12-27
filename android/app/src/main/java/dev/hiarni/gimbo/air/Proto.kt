@@ -81,6 +81,9 @@ private class PinTrust(private val pin: String?) : X509TrustManager {
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 }
 
+/** „Diese Datei gab es am PC nicht“ für [AirClient.put]. */
+val NONE = Meta(-1, 0)
+
 class RemoteError(val code: String) : IOException(code)
 
 /** Bis zu dieser Größe geht eine Datei ohne Rückfrage nach dem Stand einer halben Übertragung hoch. */
@@ -158,9 +161,11 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
 
     /** Datei hochladen, gibt die neue Zeit am PC zurück. [to] = "cam": Kamera-Ordner des PCs (nur wenn hello „cam“ meldet). */
     /** [was]: zuletzt geschickte Fassung; der PC ersetzt genau die statt eines anderen Fotos mit gleichem Namen. */
-    fun put(path: String, meta: Meta, open: (Long) -> InputStream, progress: (Long) -> Unit = {}, to: String? = null, was: Meta? = null): Long {
+    /** [expect]: Fassung am PC laut Liste ([NONE] = gab es nicht); ist dort inzwischen eine andere, kommt „changed“ und nichts wird ersetzt. */
+    fun put(path: String, meta: Meta, open: (Long) -> InputStream, progress: (Long) -> Unit = {}, to: String? = null, was: Meta? = null, expect: Meta? = null): Long {
         val req = JSONObject().put("op", "put").put("p", path).put("s", meta.size).put("m", meta.mtime).putOpt("to", to)
         if (was != null) req.put("ws", was.size).put("wm", was.mtime)
+        if (expect != null) req.put("es", expect.size).put("em", expect.mtime)
         val now = quickPut && meta.size < QUICK_PUT // klein: gleich alles senden, Fortsetzen lohnt nicht
         // Erst öffnen, dann anfragen: fehlt die Datei inzwischen, ist noch nichts gesendet und die Verbindung bleibt brauchbar
         val src = open(0)
@@ -193,8 +198,11 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
         return check(readLine()).getLong("m")
     }
 
-    fun delete(path: String) {
-        call(JSONObject().put("op", "del").put("p", path))
+    /** [expect] wie bei [put]: am PC inzwischen geändert, dann bleibt die Datei. */
+    fun delete(path: String, expect: Meta? = null) {
+        val req = JSONObject().put("op", "del").put("p", path)
+        if (expect != null) req.put("es", expect.size).put("em", expect.mtime)
+        call(req)
     }
 
     fun send(req: JSONObject) {

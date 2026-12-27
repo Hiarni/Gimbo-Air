@@ -374,6 +374,11 @@ public sealed class Server : IDisposable
             File.SetLastWriteTimeUtc(img, t);
             if (!Same(img, 1, t.AddSeconds(1)) || !Same(img, 1, t.AddHours(1)) || Same(img, 1, t.AddMinutes(5)) || Same(img, 2, t))
                 throw new InvalidOperationException("Same");
+            // Nur die Fassung aus der Liste ersetzen oder löschen; ohne Angabe (alte App) wie früher
+            var em = new DateTimeOffset(File.GetLastWriteTimeUtc(img)).ToUnixTimeMilliseconds();
+            if (Changed(img, new JsonObject { ["es"] = 1L, ["em"] = em }) || Changed(img, []) || Changed(img + "x", new JsonObject { ["es"] = 1L, ["em"] = 1L })
+                || !Changed(img, new JsonObject { ["es"] = 1L, ["em"] = em + 1 }) || !Changed(img, new JsonObject { ["es"] = -1L, ["em"] = 0L }))
+                throw new InvalidOperationException("Changed");
             // Verlauf: eine lange Übertragung bleibt drin, auch wenn danach 40 kurze fertig werden
             var big = Activity.Add("gross.mp4", Direction.FromPhone, 100);
             for (var i = 0; i < 40; i++) Activity.Add($"f{i}.jpg", Direction.FromPhone, 0);
@@ -401,35 +406,72 @@ public sealed class Server : IDisposable
             await Reply(s, new { ok = false, error = "path" });
             return;
         }
+        if (!cam && Changed(full, req)) // gleich zu Beginn: nicht erst ein großes Video schicken lassen
+        {
+            if (now) await Skip(input, size);
+            await Reply(s, new { ok = false, error = "changed" });
+            return;
+        }
         var dir = Path.GetDirectoryName(full)!;
-        Directory.CreateDirectory(dir);
         // Größe, Zeit und Name als kurzer Hash im Namen (wie am Handy, sonst über 255 Zeichen): fortgesetzt wird nur dieselbe Fassung
         var key = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{size}|{m}|{Path.GetFileName(full)}"));
         var part = Path.Combine(dir, $"{SafePath.Own}-part-{Convert.ToHexString(key)[..24]}");
         // Möglichst wenige Dateisystem-Aufrufe je Datei (jeder kostet, mit Virenscanner erst recht): bei vielen kleinen Dateien zählt das
         var big = size >= 1 << 20;
-        FileStream fs;
+        FileStream? fs = null;
+        long have;
         try
         {
+            Directory.CreateDirectory(dir);
             fs = new FileStream(part, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1 << 16);
+            have = now ? 0 : Math.Min(fs.Length, size);
+            if (big) File.SetAttributes(part, FileAttributes.Hidden); // dauert länger: im Explorer unsichtbar, bis sie fertig ist
+            fs.SetLength(have);
+            fs.Position = have;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) // z. B. Name zu lang: nur diese Datei auslassen
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) // z. B. Name zu lang, kein Schreibrecht, Laufwerk weg: nur diese Datei auslassen
         {
+            if (fs != null) await fs.DisposeAsync();
             if (now) await Skip(input, size);
             await Reply(s, new { ok = false, error = "busy" });
             return;
         }
-        Transfer t;
-        await using (fs)
+        if (big && !Fits(full, size, size - have))
         {
-            var have = now ? 0 : Math.Min(fs.Length, size);
+            await fs.DisposeAsync();
+            if (have == 0) TryDelete(part);
+            await Reply(s, new { ok = false, error = "space" });
+            return;
+        }
+        var t = Activity.Add(Path.GetFileName(full), Direction.FromPhone, size, have);
+        Exception? bad = null; // Schreiben am PC gescheitert (Laufwerk voll, abgezogen): kein Netzfehler
+        try
+        {
             if (!now) await Reply(s, new { ok = true, o = have });
-            if (big) File.SetAttributes(part, FileAttributes.Hidden); // dauert länger: im Explorer unsichtbar, bis sie fertig ist
-            fs.SetLength(have);
-            fs.Position = have;
-            await Copy(input, fs, size - have, t = Activity.Add(Path.GetFileName(full), Direction.FromPhone, size, have));
-            await fs.FlushAsync();
-            File.SetLastWriteTimeUtc(fs.SafeFileHandle, m > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime : DateTime.UtcNow);
+            bad = await Copy(input, fs, size - have, t, keepReading: true);
+            if (bad == null)
+            {
+                await fs.FlushAsync();
+                File.SetLastWriteTimeUtc(fs.SafeFileHandle, m > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime : DateTime.UtcNow);
+            }
+        }
+        catch (Exception e) when (t.Done >= size && e is IOException or UnauthorizedAccessException or ArgumentException) // alles gelesen: es lag am Schreiben
+        {
+            bad = e;
+            Interlocked.Decrement(ref Activity.Finished);
+        }
+        finally
+        {
+            t.Ended = true;
+            try { await fs.DisposeAsync(); }
+            catch (IOException e) { bad ??= e; }
+        }
+        if (bad != null)
+        {
+            Activity.Remove(t);
+            TryDelete(part);
+            await Reply(s, new { ok = false, error = "space" });
+            return;
         }
         var known = false;
         try
@@ -451,6 +493,14 @@ public sealed class Server : IDisposable
             if (known) File.Delete(part);
             else
             {
+                if (!cam && Changed(full, req)) // während der Übertragung am PC gespeichert: beide Fassungen behalten, der nächste Abgleich sieht den Konflikt
+                {
+                    File.Delete(part);
+                    Activity.Remove(t);
+                    Interlocked.Decrement(ref Activity.Finished);
+                    await Reply(s, new { ok = false, error = "changed" });
+                    return;
+                }
                 if (File.Exists(full) && !Recycle.File(root, full)) throw new IOException(); // alte Fassung nie endgültig löschen: lieber später noch einmal
                 File.Move(part, full, true);
             }
@@ -472,6 +522,11 @@ public sealed class Server : IDisposable
         var full = SafePath.Resolve(Root, (string?)req["p"]);
         if (full != null && File.Exists(full))
         {
+            if (Changed(full, req))
+            {
+                await Reply(s, new { ok = false, error = "changed" });
+                return;
+            }
             if (!Recycle.File(Root, full)) // z. B. am PC offen: nicht als gelöscht melden, das Handy versucht es später noch einmal
             {
                 await Reply(s, new { ok = false, error = "busy" });
@@ -483,6 +538,37 @@ public sealed class Server : IDisposable
         await Reply(s, new { ok = true });
     }
 
+    /// <summary>
+    /// Ist die Datei am PC eine andere als die, die das Handy laut Liste ersetzen oder löschen will (es/em, -1 = gab es nicht)? Apps vor 1.5.0 schicken das nicht.
+    /// </summary>
+    internal static bool Changed(string full, JsonObject req)
+    {
+        if ((long?)req["es"] is not { } es) return false;
+        var f = new FileInfo(full);
+        if (!f.Exists) return false; // inzwischen weg: nichts, was verloren gehen könnte
+        return f.Length != es || new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds() != ((long?)req["em"] ?? 0);
+    }
+
+    /// <summary>Passt die Datei noch auf das Laufwerk? Vorher fragen statt jedes Mal bis zur Grenze übertragen (FAT32: höchstens 4 GB je Datei).</summary>
+    private static bool Fits(string full, long size, long missing)
+    {
+        try
+        {
+            var d = new DriveInfo(Path.GetPathRoot(full)!);
+            return d.AvailableFreeSpace >= missing && (size <= uint.MaxValue || d.DriveFormat != "FAT32");
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return true; // z. B. Netzpfad ohne Buchstaben: einfach versuchen
+        }
+    }
+
+    private static void TryDelete(string f)
+    {
+        try { File.Delete(f); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // räumt CleanParts nach einer Woche weg
+    }
+
     private static async Task Skip(Stream from, long count)
     {
         if (count is < 0 or > 1 << 20) throw new IOException("put"); // so viel schickt das Handy nie ohne Rückfrage: Verbindung beenden
@@ -490,8 +576,11 @@ public sealed class Server : IDisposable
         await from.ReadExactlyAsync(buf);
     }
 
-    private static async Task Copy(Stream from, Stream to, long count, Transfer t)
+    /// <param name="keepReading">Scheitert das Schreiben, den Rest trotzdem lesen, damit die Verbindung weiter passt.</param>
+    /// <returns>Der Schreibfehler, sonst null.</returns>
+    private static async Task<Exception?> Copy(Stream from, Stream to, long count, Transfer t, bool keepReading = false)
     {
+        Exception? bad = null;
         var buf = ArrayPool<byte>.Shared.Rent(256 * 1024);
         try
         {
@@ -499,14 +588,22 @@ public sealed class Server : IDisposable
             {
                 var n = await from.ReadAsync(buf.AsMemory(0, (int)Math.Min(buf.Length, count)));
                 if (n == 0) throw new EndOfStreamException();
-                await to.WriteAsync(buf.AsMemory(0, n));
+                try
+                {
+                    if (bad == null) await to.WriteAsync(buf.AsMemory(0, n));
+                }
+                catch (Exception e) when (keepReading && e is IOException or UnauthorizedAccessException)
+                {
+                    bad = e;
+                }
                 count -= n;
                 Interlocked.Add(ref t.Done, n);
             }
+            return bad;
         }
         finally
         {
-            if (t.Done >= t.Total) Interlocked.Increment(ref Activity.Finished);
+            if (bad == null && t.Done >= t.Total) Interlocked.Increment(ref Activity.Finished);
             t.Ended = true; // auch bei Abbruch: sonst bliebe der Fortschritt ewig stehen
             ArrayPool<byte>.Shared.Return(buf);
         }
