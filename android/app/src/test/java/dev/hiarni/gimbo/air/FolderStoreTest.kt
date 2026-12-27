@@ -156,6 +156,33 @@ class FolderStoreTest {
         assertEquals(1_000_000_000, File(root, "b/alt.txt").lastModified())
     }
 
+    @Test fun hilfsdateienBleibenAussenVor() {
+        listOf("desktop.ini", "Fotos/Thumbs.db", "Fotos/~\$Brief.docx", ".DS_Store", "Fotos/echt.jpg").forEach { file(it) }
+        assertEquals(setOf("Fotos/echt.jpg"), store.list().keys)
+    }
+
+    /** Air-Ordner außerhalb der App umbenannt: der alte Stand darf nicht gegen den leeren neuen Ordner verglichen werden. */
+    @Test fun umbenannterOrdnerVergisstDenStand() {
+        val base = File(root.parentFile, root.name + "-base.json").apply { writeText("{}") }
+        try {
+            assertTrue(store.ready(base))
+            assertTrue(base.exists())
+            root.deleteRecursively()
+            assertTrue(runCatching { store.appendPart("a.txt", "k") }.isFailure) // mitten im Abgleich: nicht nebenbei neu anlegen
+            assertFalse(root.exists())
+            assertTrue(store.ready(base))
+            assertTrue(root.isDirectory)
+            assertFalse(base.exists())
+            // Nicht anlegbar (Speicherkarte weg): Stand bleibt
+            base.writeText("{}")
+            val belegt = file("belegt")
+            assertFalse(FolderStore(File(belegt, "Air")).ready(base))
+            assertTrue(base.exists())
+        } finally {
+            base.delete()
+        }
+    }
+
     @Test fun nurFremdeInhalteAnnehmen() {
         val own = "dev.hiarni.gimbo.air"
         assertTrue(shareable("content", "com.android.providers.media", own))

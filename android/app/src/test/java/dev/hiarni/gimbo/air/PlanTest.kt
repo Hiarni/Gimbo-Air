@@ -27,6 +27,22 @@ class PlanTest {
     @Test fun erstesTreffenGleich() = assertEquals(listOf(Act.Adopt("f")), acts(Meta(10, 5), Meta(10, 9), null))
     @Test fun erstesTreffenVerschieden() = assertEquals(listOf(Act.Conflict("f")), acts(Meta(10, 5), Meta(11, 9), null))
 
+    /** „IMG_1.JPG“ am PC und „IMG_1.jpg“ am Handy sind dieselbe Datei. */
+    @Test fun grossUndKleinGeschrieben() {
+        val local = mapOf("Fotos/IMG_1.jpg" to m, "gleich.txt" to m)
+        assertEquals(setOf("Fotos/IMG_1.jpg", "gleich.txt", "Neu.txt"), sameSpelling(mapOf("fotos/IMG_1.JPG" to m, "gleich.txt" to m, "Neu.txt" to m), local).keys)
+        // Am PC umbenannt (nur Groß/Klein): nichts löschen, nichts laden
+        assertEquals(emptyList<Act>(), plan(sameSpelling(mapOf("BILD.jpg" to m), mapOf("Bild.jpg" to m)), mapOf("Bild.jpg" to m), mapOf("Bild.jpg" to b)).acts)
+        assertEquals(setOf("x"), outside(mapOf("zu/a" to 1, "x" to 1), listOf("Zu")).keys)
+    }
+
+    /** In der App gelöscht: erst vergessen, wenn es auch am PC weg ist. */
+    @Test fun eigeneLoeschungBleibtGemerkt() {
+        val gone = setOf("Ordner", "fertig.txt", "wieder.txt", "offen.txt")
+        assertEquals(setOf("Ordner", "offen.txt"), stillGone(gone, setOf("Ordner/tief/a.jpg", "wieder.txt", "offen.txt")) { it == "wieder.txt" })
+        assertEquals(emptySet<String>(), stillGone(gone, setOf("Ordner 2/a.jpg")) { false })
+    }
+
     @Test fun pcOrdnerPloetzlichLeer() {
         val base = (1..30).associate { "d$it" to b }
         val local = (1..30).associate { "d$it" to m }

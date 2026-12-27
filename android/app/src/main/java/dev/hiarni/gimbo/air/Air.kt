@@ -147,7 +147,9 @@ object Air {
 
     fun store(ctx: Context) = FolderStore(folder(ctx)) { f ->
         MediaScannerConnection.scanFile(ctx.applicationContext, arrayOf(f.path), null, null) // Galerie und andere Apps sehen es sofort
-    }
+    }.also { it.ready(baseFile(ctx)) } // vor jedem Zugriff: legte erst das Hinzufügen den fehlenden Ordner an, gälte der alte Stand noch
+
+    private fun baseFile(ctx: Context) = File(ctx.filesDir, "base.json")
 
     fun deviceName(ctx: Context): String =
         Settings.Global.getString(ctx.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() } ?: Build.MODEL
@@ -216,15 +218,19 @@ object Air {
 
     private val again = AtomicBoolean(false)
 
+    /** „Trotzdem abgleichen“ getippt, während einer lief: gilt für den angehängten. */
+    private val allowNext = AtomicBoolean(false)
+
     /** Ein Abgleich, blockierend; false, wenn schon einer lief: der hängt dann noch einen an (er hat vielleicht schon den alten Ordner gelesen). */
     fun sync(ctx: Context, allowMassDelete: Boolean = false): Boolean {
         if (!running.compareAndSet(false, true)) {
+            if (allowMassDelete) allowNext.set(true)
             again.set(true)
-            if (!running.get() && again.getAndSet(false)) return sync(ctx, allowMassDelete) // genau dazwischen fertig geworden
+            if (!running.get() && again.getAndSet(false)) return sync(ctx) // genau dazwischen fertig geworden
             return false
         }
         again.set(false)
-        syncNow(ctx, allowMassDelete)
+        syncNow(ctx, allowNext.getAndSet(false) || allowMassDelete)
         if (again.getAndSet(false)) sync(ctx)
         return true
     }
@@ -270,10 +276,10 @@ object Air {
                     prefs(ctx).edit().putString("name", hello.getString("name")).apply()
                 }
                 val store = store(ctx)
-                store.root.mkdirs()
+                val baseFile = baseFile(ctx)
+                if (!store.ready(baseFile)) return _status.update { it.copy(phase = Phase.NoFolder) }
                 store.purge(binDays(ctx))
                 val fid = hello.getString("fid") + "|" + store.root.path // anderer Ordner auf einer Seite: neu zusammenführen
-                val baseFile = File(ctx.filesDir, "base.json")
                 val base = BaseFile.load(baseFile, fid)
                 _status.update { it.copy(phase = Phase.Syncing) }
                 val more = {
@@ -285,7 +291,7 @@ object Air {
                 val listener = Listener(ctx)
                 val gone = gone(ctx)
                 val result = Syncer(c, store, base, listener, more) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete, gone)
-                forgetGone(ctx, gone)
+                forgetGone(ctx, gone - stillGone(gone, base.keys) { File(store.root, it).exists() })
                 // Überschneidet sich der Kamera-Ordner mit dem Air-Ordner, nicht: sonst ginge alles doppelt
                 cameraFolder(ctx)?.takeIf { hello.optBoolean("cam") && it.isDirectory && !it.startsWith(store.root) && !store.root.startsWith(it) }?.let { cam ->
                     val f = File(ctx.filesDir, "kamera.json")

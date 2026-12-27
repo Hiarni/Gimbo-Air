@@ -24,7 +24,18 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         val week = System.currentTimeMillis() - 7 * 86_400_000L
         return scan(root, ".gimbo") { file, attrs ->
             if (file.fileName.toString().let { it.startsWith(".gimbo-part-") || it.startsWith(".gimbo-in-") } && attrs.lastModifiedTime().toMillis() < week) runCatching { Files.delete(file) }
-        }
+        }.filterKeys { p -> p.split('/').none(::ignored) }
+    }
+
+    /**
+     * Ordner da oder jetzt angelegt? Wurde er außerhalb der App umbenannt oder gelöscht, gilt der gemerkte Stand [base] nicht mehr:
+     * sonst sähe der leere neue Ordner aus wie „alles gelöscht“, und der PC räumte alles weg. So kommt vom PC alles neu.
+     */
+    fun ready(base: File): Boolean {
+        if (root.isDirectory) return true
+        if (!root.mkdirs()) return false // z. B. Speicherkarte gerade nicht da: Stand behalten
+        base.delete()
+        return true
     }
 
     override fun free() = root.usableSpace
@@ -39,6 +50,7 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     override fun partLength(path: String, key: String) = part(path, key).length()
 
     override fun appendPart(path: String, key: String): OutputStream {
+        if (!root.isDirectory) throw IOException("Air-Ordner fehlt") // mitten im Abgleich umbenannt: nicht nebenbei neu anlegen, siehe ready
         val p = part(path, key)
         p.parentFile?.mkdirs()
         return FileOutputStream(p, true)
@@ -185,6 +197,11 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         val RESERVED = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
     }
 }
+
+private val JUNK = setOf("desktop.ini", "thumbs.db", ".ds_store")
+
+/** Hilfsdateien von Windows, macOS und Office: gleicht der PC nie ab (dort SafePath.Ignored), also hier auch nicht. */
+fun ignored(name: String): Boolean = name.startsWith("~$") || name.lowercase() in JUNK
 
 /** Ohne das, was in einem ebenfalls gewählten Ordner liegt (Suche › „Alle“ liefert beides): es geht mit dem Ordner mit. */
 fun outermost(items: Collection<File>): List<File> {

@@ -70,10 +70,11 @@ class LiveTest {
         }
 
         val log = ArrayList<String>()
-        fun sync(force: Boolean = false): SyncResult = AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+        /** [before] läuft nach der Liste des PCs, vor dem Übertragen. */
+        fun sync(force: Boolean = false, before: () -> Unit = {}): SyncResult = AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
             val fid = c.hello(token).getString("fid")
             val base = BaseFile.load(baseFile, fid)
-            Syncer(c, store, base, object : SyncListener {
+            Syncer(c, object : Store by store { override fun list() = store.list().also { before() } }, base, object : SyncListener {
                 override fun skipped(path: String, reason: String) {
                     synchronized(log) { log += "$path: $reason" }
                 }
@@ -164,6 +165,49 @@ class LiveTest {
             assertTrue(c.list().isNotEmpty())
             File(pcDir, "ordner").delete()
         }
+
+        // Am PC geändert, während der Abgleich schon läuft: weder ersetzen noch löschen; am PC gesperrt: beim Namen genannt; ohne Leserecht: nichts anfassen
+        for (n in listOf("lauf1.txt", "lauf2.txt", "zu/drin.txt")) File(pcDir, n).apply { parentFile!!.mkdirs() }.writeText("alt")
+        sync()
+        File(phoneDir, "lauf1.txt").writeText("Handy neu")
+        File(phoneDir, "lauf2.txt").delete()
+        val offen = File(pcDir, "offen.txt").apply { writeText("gesperrt") }
+        log.clear()
+        lateinit var lock: java.nio.channels.FileChannel
+        // exklusiv öffnen (ohne Freigabe), wie Outlook oder eine Datenbank
+        lock = java.nio.channels.FileChannel.open(offen.toPath(), java.nio.file.StandardOpenOption.READ, com.sun.nio.file.ExtendedOpenOption.NOSHARE_READ, com.sun.nio.file.ExtendedOpenOption.NOSHARE_WRITE, com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE)
+        fun icacls(vararg a: String) = assertEquals(0, ProcessBuilder("icacls", File(pcDir, "zu").path, *a).redirectErrorStream(true).start().also { it.inputStream.readBytes() }.waitFor())
+        icacls("/deny", "*S-1-1-0:(RD)")
+        try {
+            sync(before = { for (n in listOf("lauf1.txt", "lauf2.txt")) File(pcDir, n).writeText("am PC weitergeschrieben") })
+        } finally {
+            icacls("/remove:d", "*S-1-1-0")
+            lock.close()
+        }
+        assertEquals("am PC weitergeschrieben", File(pcDir, "lauf1.txt").readText())
+        assertEquals("am PC weitergeschrieben", File(pcDir, "lauf2.txt").readText())
+        assertEquals("alt", File(phoneDir, "zu/drin.txt").readText())
+        assertEquals(setOf("lauf1.txt: changed", "lauf2.txt: changed", "offen.txt: busy"), log.toSet())
+        // Nur Groß/Klein verschieden: dieselbe Datei, beide Fassungen bleiben
+        File(pcDir, "Bild.JPG").writeText("PC")
+        File(phoneDir, "bild.jpg").writeText("Handy")
+        repeat(2) { sync() }
+        assertEquals("Handy", File(pcDir, "bild.jpg").readText())
+        assertEquals(content(pcDir), content(phoneDir))
+        // Air-Ordner am PC weg (Stick abgezogen): eine Löschung gilt nicht als erledigt
+        AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+            c.hello(token)
+            val weg = File(pcDir.parentFile, pcDir.name + "-weg")
+            assertTrue(pcDir.renameTo(weg))
+            try {
+                assertEquals("busy", (runCatching { c.delete("bild.jpg", null) }.exceptionOrNull() as RemoteError).code)
+            } finally {
+                assertTrue(weg.renameTo(pcDir))
+            }
+        }
+        for (n in listOf("lauf1.txt", "lauf2.txt", "offen.txt", "bild.jpg", "bild (PC).jpg", "zu/drin.txt")) File(pcDir, n).delete()
+        repeat(2) { sync() }
+        log.clear()
 
         // 6. Sehr lange Namen kommen an (die halbe Datei am PC heißt nach einem kurzen Hash), klein und groß.
         // Eine Datei, die der PC nicht ablegen kann (dort liegt ein Ordner gleichen Namens), hält den Rest nicht auf

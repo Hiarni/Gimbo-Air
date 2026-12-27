@@ -107,6 +107,7 @@ class AirTile : android.service.quicksettings.TileService() {
             !ready -> t("Erst in der App einrichten", "Set up in the app first")
             s.phase == Phase.Syncing -> t("Gleicht ab …", "Syncing …")
             s.phase == Phase.Synced && s.noSpace > 0 -> t("Speicher voll", "Storage full")
+            s.phase == Phase.Synced && s.failed > 0 -> t("${s.failed} nicht übertragen", "${s.failed} not transferred")
             s.phase == Phase.Synced -> t("Alles aktuell", "Up to date")
             s.phase == Phase.Offline -> t("Nicht erreichbar", "Not reachable")
             s.phase == Phase.Paused -> t("Am PC angehalten", "Paused on the PC")

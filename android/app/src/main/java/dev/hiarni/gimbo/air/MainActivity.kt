@@ -179,6 +179,7 @@ private fun AirApp(resumed: Int) {
         thread {
             if (gone.isNotEmpty()) Air.markGone(app, gone)
             val r = runCatching(block)
+            if (gone.isNotEmpty()) Air.markGone(app, gone) // ein Abgleich, der gerade lief, hat sie womöglich schon abgehakt
             (ctx as MainActivity).runOnUiThread {
                 edits++
                 r.exceptionOrNull()?.let { Toast.makeText(ctx, t("Ging nicht: ", "Didn't work: ") + it.message, Toast.LENGTH_LONG).show() }
@@ -249,30 +250,40 @@ private fun AirApp(resumed: Int) {
     }
 
     fun choose(found: FoundPc) {
-        pairToken = Air.newToken()
+        if (pair !is PairStep.Found) return // Doppeltipp: der erste Versuch läuft schon
+        pair = PairStep.Searching
+        val token = Air.newToken()
+        pairToken = token
         thread {
+            fun fail(text: String) { if (pairToken == token) pair = PairStep.Failed(text) } // inzwischen abgebrochen: nichts mehr anzeigen
             val cl = runCatching { AirClient.connect(found.host, found.port, null) }.getOrNull()
             if (cl == null || cl.fingerprint != found.fingerprint) {
                 cl?.close()
-                pair = PairStep.Failed(t("Der PC antwortet nicht.", "The PC doesn't answer."))
+                fail(t("Der PC antwortet nicht.", "The PC doesn't answer."))
                 return@thread
             }
             val nonce = try {
-                cl.pairStart(Air.deviceName(ctx), pairToken)
-            } catch (e: java.io.IOException) {
+                cl.pairStart(Air.deviceName(ctx), token)
+            } catch (e: Exception) { // Netz weg, abgelehnt oder unlesbare Antwort
                 cl.close()
-                pair = PairStep.Failed(when ((e as? RemoteError)?.code) {
+                fail(when ((e as? RemoteError)?.code) {
                     "token" -> t("Bitte zuerst Gimbo Air am PC aktualisieren.", "Please update Gimbo Air on the PC first.") // vor 1.5.0
                     "busy" -> t("Am PC läuft gerade ein anderes Koppeln.", "The PC is busy pairing right now.")
                     else -> t("Der PC antwortet nicht.", "The PC doesn't answer.")
                 })
                 return@thread
             }
+            if (pairToken != token) {
+                cl.close()
+                return@thread
+            }
             pairClient = cl
-            pair = PairStep.Code(found, pairCode(cl.fingerprint, pairToken, nonce), null, false)
-            val ok = runCatching { cl.pairFinish(pairToken) }.isSuccess
+            pair = PairStep.Code(found, pairCode(cl.fingerprint, token, nonce), null, false)
+            val ok = runCatching { cl.pairFinish(token) }.isSuccess
+            if (pairToken != token) return@thread
             val now = pair as? PairStep.Code ?: return@thread // inzwischen abgebrochen
             if (!ok) {
+                cl.close()
                 pair = PairStep.Failed(t("Am PC abgelehnt oder keine Antwort.", "Declined on the PC or no answer."))
                 return@thread
             }
@@ -286,6 +297,7 @@ private fun AirApp(resumed: Int) {
         val cl = pairClient
         val wasAllowed = (pair as? PairStep.Code)?.pcAllowed == true
         val token = pairToken
+        pairToken = "" // ein Versuch, der noch läuft, hört auf
         pairClient = null
         pair = PairStep.Start
         thread {

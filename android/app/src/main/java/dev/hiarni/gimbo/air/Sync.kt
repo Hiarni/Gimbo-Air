@@ -78,7 +78,22 @@ private fun String.within(roots: Set<String>): Boolean =
     roots.isNotEmpty() && (this in roots || indices.any { this[it] == '/' && substring(0, it) in roots })
 
 /** Alles, was nicht in einem der Ordner [dirs] liegt. */
-fun <T> outside(files: Map<String, T>, dirs: List<String>): Map<String, T> = files.filterKeys { p -> dirs.none { p.startsWith("$it/") } }
+fun <T> outside(files: Map<String, T>, dirs: List<String>): Map<String, T> = files.filterKeys { p -> dirs.none { p.startsWith("$it/", ignoreCase = true) } }
+
+/** Weder Windows noch der Speicher am Handy unterscheiden Groß und Klein: „IMG_1.JPG“ am PC ist „IMG_1.jpg“ am Handy, also unter dem Namen vom Handy vergleichen. */
+fun sameSpelling(remote: Map<String, Meta>, local: Map<String, Meta>): Map<String, Meta> {
+    if (remote.keys.all { it in local }) return remote
+    val names = local.keys.filter { it !in remote }.associateBy { it.lowercase() }
+    return if (names.isEmpty()) remote else remote.mapKeys { (p, _) -> if (p in local) p else names[p.lowercase()] ?: p }
+}
+
+/** Von den in der App gelöschten Pfaden [gone] die, die am PC noch fehlen müssen: hier weg, im gemerkten Stand noch da (abgelehnt oder während des Abgleichs gelöscht). */
+fun stillGone(gone: Set<String>, base: Set<String>, exists: (String) -> Boolean): Set<String> {
+    if (gone.isEmpty()) return gone
+    val known = HashSet<String>()
+    for (p in base) { known += p; p.forEachIndexed { i, ch -> if (ch == '/') known += p.substring(0, i) } }
+    return gone.filterTo(HashSet()) { it in known && !exists(it) }
+}
 
 /** „Urlaub/Foto.jpg“ → „Urlaub/Foto (PC).jpg“ für die PC-Fassung bei einem Konflikt. */
 fun conflictName(path: String): String {
@@ -136,8 +151,9 @@ class Syncer(
     private val skipped = AtomicInteger()
 
     fun run(allowMassDelete: Boolean = false, ownDeletes: Set<String> = emptySet()): SyncResult {
-        val remote = client.list()
+        val listed = client.list()
         val local = store.list()
+        val remote = sameSpelling(listed, local)
         val shut = client.unread
         val plan = if (shut.isEmpty()) plan(remote, local, base, allowMassDelete, ownDeletes)
         else plan(outside(remote, shut), outside(local, shut), outside(base, shut), allowMassDelete, ownDeletes)
