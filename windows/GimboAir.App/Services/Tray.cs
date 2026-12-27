@@ -94,9 +94,14 @@ public sealed class Tray : IDisposable
 
     public static void OpenFolder()
     {
-        Directory.CreateDirectory(App.Settings.Folder);
-        Process.Start(new ProcessStartInfo(App.Settings.Folder) { UseShellExecute = true });
+        if (Directory.Exists(App.Settings.Folder)) Process.Start(new ProcessStartInfo(App.Settings.Folder) { UseShellExecute = true });
+        else TellMissing(App.Settings.Folder);
     }
+
+    /// <summary>Fehlenden Air-Ordner nie leer anlegen: das Handy hielte alles darin für gelöscht.</summary>
+    public static void TellMissing(string folder) => System.Windows.MessageBox.Show(
+        L.T($"Der Air-Ordner ist nicht da:\n{folder}\n\nLaufwerk anstecken oder in den Einstellungen einen anderen Ordner wählen.",
+            $"The Air folder is missing:\n{folder}\n\nConnect the drive or choose another folder in the settings."), "Gimbo Air");
 
     public void Dispose()
     {

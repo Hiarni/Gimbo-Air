@@ -78,7 +78,9 @@ public partial class App : Application
 #endif
         if (e.Args.FirstOrDefault() == "--send") // Explorer › Senden an › Gimbo Air: kopieren und gleich wieder beenden
         {
-            Recycle.CopyInto(e.Args.Skip(1), Settings.Load().Folder);
+            var to = Settings.Load().Folder;
+            if (Directory.Exists(to)) Recycle.CopyInto(e.Args.Skip(1), to);
+            else Tray.TellMissing(to);
             Shutdown();
             return;
         }
@@ -90,15 +92,19 @@ public partial class App : Application
             return;
         }
         _single.OnShow(() => Dispatcher.Invoke(ShowSettings));
+        var first = Settings.FirstStart;
         Settings = Settings.Load();
-        try
-        {
-            Directory.CreateDirectory(Settings.Folder);
-        }
-        catch
-        {
-            // Laufwerk fehlt gerade: der Server meldet es dem Handy, die Einstellungen zeigen den Ordner trotzdem
-        }
+        // Nur beim allerersten Start anlegen: fehlt der Ordner später (umbenannt, Laufwerk weg), sähe ein leerer für das Handy aus wie „alles gelöscht“
+        if (first)
+            try
+            {
+                Directory.CreateDirectory(Settings.Folder);
+                Settings.Save();
+            }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException)
+            {
+                // z. B. Dokumente umgeleitet und nicht erreichbar: in den Einstellungen einen anderen wählen
+            }
         var cert = Cert.LoadOrCreate();
         _server = new Server(cert, (name, code, gone) => Dispatcher.InvokeAsync(() => PairWindow.Ask(name, code, gone)).Task.Unwrap());
         _discovery = new Discovery(_server.Port, Cert.Fingerprint(cert));

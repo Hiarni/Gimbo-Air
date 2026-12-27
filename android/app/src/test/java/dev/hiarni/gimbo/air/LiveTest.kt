@@ -190,6 +190,22 @@ class LiveTest {
         sync(force = true)
         assertFalse(File(phoneDir, "viele/1.txt").exists())
 
+        // Air-Ordner am PC umbenannt: „nofolder“ statt leerer Liste, nichts wird leer neu angelegt; wieder da, wird er auch wieder beobachtet
+        AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+            c.hello(token)
+            val away = File(pcDir.parentFile, "air-weg")
+            assertTrue(pcDir.renameTo(away))
+            assertEquals("nofolder", (runCatching { c.list() }.exceptionOrNull() as RemoteError).code)
+            assertTrue(runCatching { c.put("a/x.txt", Meta(1, 1000), { "x".byteInputStream() }) }.exceptionOrNull() is RemoteError)
+            assertFalse(pcDir.exists())
+            assertTrue(away.renameTo(pcDir))
+            c.list()
+            val rev = c.call(JSONObject().put("op", "rev")).getLong("rev")
+            File(pcDir, "wieder.txt").writeText("x")
+            assertTrue(c.call(JSONObject().put("op", "wait").put("rev", rev).put("max", 10)).getLong("rev") != rev)
+            File(pcDir, "wieder.txt").delete()
+        }
+
         // 8. Kamera-Upload: nur zum PC in dessen Kamera-Ordner (nie in den Air-Ordner), versteckte halbe Fotos nicht,
         //    ein zweites Mal schickt nichts, am Handy gelöscht bleibt am PC
         System.getProperty("gimbo.camdir")?.let { camDir ->
@@ -230,10 +246,15 @@ class LiveTest {
             cam.deleteRecursively()
         }
 
-        // Entkoppeln
-        AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
-            c.hello(token)
-            assertTrue(c.call(JSONObject().put("op", "unpair")).getBoolean("ok"))
+        // Entkoppeln gilt sofort, auch für eine schon offene Verbindung
+        AirClient.connect(pc.host, pc.port, pc.fingerprint).use { open ->
+            open.hello(token)
+            open.list()
+            AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+                c.hello(token)
+                assertTrue(c.call(JSONObject().put("op", "unpair")).getBoolean("ok"))
+            }
+            assertTrue(runCatching { open.list() }.isFailure)
         }
         println("Übersprungen: $log")
         phoneDir.deleteRecursively()

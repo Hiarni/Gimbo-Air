@@ -48,6 +48,9 @@ public sealed class Settings
     public int BinDays { get; set; } = 30;
     public List<Device> Devices { get; set; } = [];
 
+    /// <summary>Noch nie gestartet (oder zurückgesetzt).</summary>
+    public static bool FirstStart => !System.IO.File.Exists(File);
+
     public static Settings Load()
     {
         try

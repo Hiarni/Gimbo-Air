@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -51,11 +51,28 @@ public sealed class Server : IDisposable
     /// <summary>Jede Änderung im Ordner erhöht die Revision; eine wartende Anfrage des Handys („wait“) erfährt das sofort.</summary>
     public void Watch()
     {
+        lock (_watchLock) StartWatch();
+        Interlocked.Increment(ref Activity.Rev);
+    }
+
+    /// <summary>USB-Stick oder Netzlaufwerk war weg und ist wieder da: Windows beobachtet dann nicht von selbst weiter.</summary>
+    private void Heal()
+    {
+        if (_watcher is { EnableRaisingEvents: true } || !Directory.Exists(Root)) return;
+        lock (_watchLock)
+            if (_watcher is { EnableRaisingEvents: true } || !StartWatch()) return;
+        Interlocked.Increment(ref Activity.Rev);
+    }
+
+    private readonly Lock _watchLock = new();
+
+    private bool StartWatch()
+    {
         _watcher?.Dispose();
         _watcher = null;
         try
         {
-            Directory.CreateDirectory(Root);
+            // Fehlenden Ordner nicht anlegen: leer angelegt sähe er für das Handy aus wie „alles gelöscht“
             _watcher = new FileSystemWatcher(Root)
             {
                 IncludeSubdirectories = true,
@@ -77,12 +94,14 @@ public sealed class Server : IDisposable
             _watcher.Renamed += (_, e) => { if (!Own(e.Name) || !Own(e.OldName)) Interlocked.Increment(ref Activity.Rev); };
             _watcher.Error += (_, _) => Interlocked.Increment(ref Activity.Rev);
             _watcher.EnableRaisingEvents = true;
+            return true;
         }
         catch
         {
-            // Ordner nicht erreichbar (z. B. Laufwerk fehlt): list meldet das dem Handy
+            _watcher?.Dispose();
+            _watcher = null;
+            return false; // Ordner nicht erreichbar (z. B. Laufwerk fehlt): list meldet das dem Handy
         }
-        Interlocked.Increment(ref Activity.Rev);
     }
 
     private async Task AcceptLoop()
@@ -94,9 +113,14 @@ public sealed class Server : IDisposable
             {
                 c = await _listener.AcceptTcpClientAsync(_cts.Token);
             }
+            catch (SocketException) when (!_cts.IsCancellationRequested) // Gegenstelle schon wieder weg o. Ä.: nur diese Verbindung, weiter annehmen
+            {
+                await Task.Delay(100);
+                continue;
+            }
             catch
             {
-                break;
+                break; // Programm endet
             }
             _ = Task.Run(async () =>
             {
@@ -133,6 +157,7 @@ public sealed class Server : IDisposable
         await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = _cert }, auth.Token);
         var input = new BufferedStream(ssl, 64 * 1024);
         Device? dev = null;
+        var fid = "";
         Task<string?>? next = null; // beim Koppeln schon begonnenes Lesen der nächsten Zeile
         while (true)
         {
@@ -159,12 +184,16 @@ public sealed class Server : IDisposable
                     await Reply(ssl, new { ok = false, error = "paused" });
                     return;
                 }
-                lock (Settings.Lock) dev.LastSeen = DateTime.Now;
+                lock (Settings.Lock)
+                {
+                    dev.LastSeen = DateTime.Now;
+                    fid = App.Settings.FolderId;
+                }
                 Activity.Seen(dev.Name);
-                await Reply(ssl, new { ok = true, name = Environment.MachineName, fid = App.Settings.FolderId, rev = Interlocked.Read(ref Activity.Rev), wait = true, now = true, cam = !SafePath.Overlap(Root, App.Settings.CameraFolder) });
+                await Reply(ssl, new { ok = true, name = Environment.MachineName, fid, rev = Interlocked.Read(ref Activity.Rev), wait = true, now = true, cam = !SafePath.Overlap(Root, App.Settings.CameraFolder) });
                 continue;
             }
-            if (dev == null) return;
+            if (dev == null || !MayGoOn(dev, fid, op)) return;
             switch (op)
             {
                 case "rev":
@@ -176,6 +205,7 @@ public sealed class Server : IDisposable
                     await Reply(ssl, new { rev = await WaitForChange((long?)req["rev"] ?? -1, (int?)req["max"] ?? 20), paused = App.Settings.Paused });
                     break;
                 case "list":
+                    Heal();
                     await List(ssl);
                     break;
                 case "get":
@@ -198,13 +228,24 @@ public sealed class Server : IDisposable
         }
     }
 
+    /// <summary>Entkoppelt, angehalten oder anderer Ordner gewählt: gilt ab der nächsten Datei, nicht erst ab der nächsten Verbindung.</summary>
+    private static bool MayGoOn(Device dev, string fid, string? op)
+    {
+        lock (Settings.Lock)
+            return App.Settings.Devices.Contains(dev) && (op is "rev" or "wait" or "unpair" || !App.Settings.Paused && App.Settings.FolderId == fid);
+    }
+
     /// <summary>Antwortet, sobald sich im Ordner etwas getan hat und 0,5 s Ruhe ist (eine Kopie vieler Dateien = ein Abgleich).</summary>
     /// <param name="max">Höchstens so viele Sekunden offen halten; neue Apps schicken 240 (schont den Akku), alte nichts (20).</param>
     private async Task<long> WaitForChange(long since, int max)
     {
         var until = DateTime.UtcNow.AddSeconds(Math.Clamp(max, 1, 300));
         long rev;
-        while ((rev = Interlocked.Read(ref Activity.Rev)) == since && DateTime.UtcNow < until) await Task.Delay(100, _cts.Token);
+        for (var i = 1; (rev = Interlocked.Read(ref Activity.Rev)) == since && DateTime.UtcNow < until; i++)
+        {
+            await Task.Delay(100, _cts.Token);
+            if (i % 50 == 0) Heal();
+        }
         if (rev == since) return rev;
         for (var quiet = 0; quiet < 4 && DateTime.UtcNow < until.AddSeconds(5);)
         {
@@ -279,16 +320,38 @@ public sealed class Server : IDisposable
             await Reply(s, new { ok = false, error = "nofolder" }); // nie eine leere Liste melden, sonst löscht das Handy alles
             return;
         }
-        var files = new List<object>();
-        // Versteckte Dateien gehören dazu (sonst löscht das Handy sie, sobald man am PC einen Ordner versteckt); Systemdateien nicht
-        var opt = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System };
-        foreach (var f in new DirectoryInfo(Root).EnumerateFiles("*", opt))
-        {
-            var rel = SafePath.Relative(Root, f.FullName);
-            if (rel.Split('/').Any(SafePath.Ignored)) continue;
-            files.Add(new { p = rel, s = f.Length, m = new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds() });
-        }
-        await Reply(s, new { ok = true, files });
+        var (files, unread) = Scan(Root);
+        if (unread.Contains("")) await Reply(s, new { ok = false, error = "nofolder" });
+        else await Reply(s, new { ok = true, files, unread });
+    }
+
+    internal sealed record Entry(string p, long s, long m);
+
+    /// <summary>
+    /// Alle Dateien und die Ordner, die sich nicht (ganz) lesen ließen ("" = der Air-Ordner selbst): das Handy lässt darin alles, wie es ist, statt es für gelöscht zu halten.
+    /// Versteckte Dateien gehören dazu (sonst löscht das Handy sie, sobald man am PC einen Ordner versteckt); Systemdateien nicht.
+    /// </summary>
+    internal static (List<Entry> Files, List<string> Unread) Scan(string root)
+    {
+        var files = new List<Entry>();
+        var unread = new List<string>();
+        var opt = new EnumerationOptions { IgnoreInaccessible = false, AttributesToSkip = FileAttributes.System };
+        var open = new Stack<DirectoryInfo>([new DirectoryInfo(root)]);
+        while (open.TryPop(out var dir))
+            try
+            {
+                foreach (var e in dir.EnumerateFileSystemInfos("*", opt))
+                {
+                    if (SafePath.Ignored(e.Name)) continue;
+                    if (e is FileInfo f) files.Add(new(SafePath.Relative(root, f.FullName), f.Length, new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds()));
+                    else open.Push((DirectoryInfo)e);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                unread.Add(dir.FullName.Length <= root.Length ? "" : SafePath.Relative(root, dir.FullName));
+            }
+        return (files, unread);
     }
 
     private static async Task Get(Stream s, JsonObject req)
@@ -379,6 +442,19 @@ public sealed class Server : IDisposable
             if (Changed(img, new JsonObject { ["es"] = 1L, ["em"] = em }) || Changed(img, []) || Changed(img + "x", new JsonObject { ["es"] = 1L, ["em"] = 1L })
                 || !Changed(img, new JsonObject { ["es"] = 1L, ["em"] = em + 1 }) || !Changed(img, new JsonObject { ["es"] = -1L, ["em"] = 0L }))
                 throw new InvalidOperationException("Changed");
+            // Ordner ohne Leserecht: gemeldet statt still ausgelassen (das Handy hielte den Inhalt sonst für gelöscht)
+            var shut = Directory.CreateDirectory(Path.Combine(root, "a", "zu"));
+            File.WriteAllText(Path.Combine(shut.FullName, "drin.txt"), "x");
+            var deny = new System.Security.AccessControl.FileSystemAccessRule(System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+                System.Security.AccessControl.FileSystemRights.ListDirectory, System.Security.AccessControl.AccessControlType.Deny);
+            var acl = shut.GetAccessControl();
+            acl.AddAccessRule(deny);
+            shut.SetAccessControl(acl);
+            var (seen, unread) = Scan(root);
+            acl.RemoveAccessRule(deny);
+            shut.SetAccessControl(acl);
+            if (!unread.SequenceEqual(["a/zu"]) || seen.All(f => f.p != "a/alt.mp4") || seen.Any(f => f.p.Contains("part"))) throw new InvalidOperationException("Scan: " + string.Join(", ", unread));
+            if (Scan(root).Files.All(f => f.p != "a/zu/drin.txt") || !Scan(root + "-fehlt").Unread.SequenceEqual([""])) throw new InvalidOperationException("Scan");
             // Verlauf: eine lange Übertragung bleibt drin, auch wenn danach 40 kurze fertig werden
             var big = Activity.Add("gross.mp4", Direction.FromPhone, 100);
             for (var i = 0; i < 40; i++) Activity.Add($"f{i}.jpg", Direction.FromPhone, 0);
@@ -422,6 +498,7 @@ public sealed class Server : IDisposable
         long have;
         try
         {
+            if (!cam && !Directory.Exists(root)) throw new DirectoryNotFoundException(); // Air-Ordner gerade verschwunden: nicht mit einer einzigen Datei neu anlegen
             Directory.CreateDirectory(dir);
             fs = new FileStream(part, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1 << 16);
             have = now ? 0 : Math.Min(fs.Length, size);

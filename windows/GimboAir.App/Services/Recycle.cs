@@ -46,7 +46,7 @@ public static class Recycle
 
     public static bool File(string root, string path)
     {
-        if (!HasRecycleBin(path) || !Fits(path)) return ToOwnBin(root, path);
+        if (path.Length >= 260 || !HasRecycleBin(path) || !Fits(path)) return ToOwnBin(root, path); // so lange Pfade kann der Windows-Papierkorb nicht
         var op = new SHFILEOPSTRUCT
         {
             wFunc = FO_DELETE,
@@ -174,6 +174,12 @@ public static class Recycle
             System.IO.File.WriteAllText(deep, "x");
             if (!ToOwnBin(root, deep) || System.IO.File.Exists(deep) || Directory.GetFiles(Path.Combine(root, OwnBin)).Length != 1)
                 throw new InvalidOperationException("Recycle: eigener Papierkorb nimmt eine Datei aus einem tiefen Pfad nicht auf");
+
+            // Ab 260 Zeichen kann der Windows-Papierkorb nicht mehr: auch auf festen Laufwerken der eigene
+            Directory.CreateDirectory(Path.GetDirectoryName(deep)!);
+            System.IO.File.WriteAllText(deep, "x");
+            if (deep.Length < 260 || !File(root, deep) || System.IO.File.Exists(deep) || Directory.GetFiles(Path.Combine(root, OwnBin)).Length != 2)
+                throw new InvalidOperationException("Recycle: Pfad ab 260 Zeichen");
 
             // Aufbewahren: 8 Tage alt geht bei 7 Tagen weg, 6 Tage alt bleibt; Leeren räumt den Rest; „sofort“ bewahrt nichts auf
             var bin = Path.Combine(root, OwnBin);

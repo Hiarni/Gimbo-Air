@@ -138,8 +138,14 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
     /** PC nimmt kleine Dateien ohne vorherige Rückfrage an (spart je Datei einmal hin und zurück). */
     private var quickPut = false
 
+    /** Ordner, die der PC beim letzten [list] nicht lesen konnte (kein Zugriff): fehlt etwas darin, heißt das nicht „gelöscht“. */
+    var unread = emptyList<String>()
+        private set
+
     fun list(): Map<String, Meta> {
-        val files = call(JSONObject().put("op", "list")).getJSONArray("files")
+        val j = call(JSONObject().put("op", "list"))
+        val files = j.getJSONArray("files")
+        unread = j.optJSONArray("unread")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()
         val m = HashMap<String, Meta>(files.length())
         for (i in 0 until files.length()) {
             val f = files.getJSONObject(i)

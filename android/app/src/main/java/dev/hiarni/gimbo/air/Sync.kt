@@ -72,6 +72,9 @@ fun plan(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, 
     return Plan(acts - held.toSet(), held.size)
 }
 
+/** Alles, was nicht in einem der Ordner [dirs] liegt. */
+fun <T> outside(files: Map<String, T>, dirs: List<String>): Map<String, T> = files.filterKeys { p -> dirs.none { p.startsWith("$it/") } }
+
 /** „Urlaub/Foto.jpg“ → „Urlaub/Foto (PC).jpg“ für die PC-Fassung bei einem Konflikt. */
 fun conflictName(path: String): String {
     val slash = path.lastIndexOf('/') + 1
@@ -125,7 +128,9 @@ class Syncer(
     fun run(allowMassDelete: Boolean = false, ownDeletes: Boolean = false): SyncResult {
         val remote = client.list()
         val local = store.list()
-        val plan = plan(remote, local, base, allowMassDelete, ownDeletes)
+        val shut = client.unread
+        val plan = if (shut.isEmpty()) plan(remote, local, base, allowMassDelete, ownDeletes)
+        else plan(outside(remote, shut), outside(local, shut), outside(base, shut), allowMassDelete, ownDeletes)
         // Die Kopie „X (PC)“ ersetzt der Konflikt selbst; im selben Lauf übertragen, arbeitete sie mit veralteten Angaben. Sie kommt beim nächsten Abgleich dran
         val copies = plan.acts.filterIsInstance<Act.Conflict>().mapTo(HashSet()) { conflictName(it.path) }
         val (all, rest) = plan.acts.filter { it is Act.Conflict || it.path !in copies }.partition { it is Act.Download || it is Act.Upload }
