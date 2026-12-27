@@ -55,7 +55,7 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 | Bereich | Was es tut |
 |---|---|
 | **Abgleich** | Ein Ordner je Seite, frei wählbar, in beide Richtungen samt Unterordnern und Löschungen, auch bei geschlossener App |
-| **Koppeln** | Wie bei Bluetooth: dieselbe Zahl an beiden Geräten bestätigen, kein Konto, kein QR-Code |
+| **Koppeln** | Wie bei Bluetooth: dieselbe Zahl an beiden Geräten bestätigen, kein Konto, kein QR-Code; Handy und PC brauchen dafür beide die aktuelle Version |
 | **Kamera-Upload** | Fotos und Videos vom Handy gehen auf Wunsch von selbst in einen eigenen PC-Ordner, nur in diese Richtung |
 | **Handy-App** | Datei-Explorer mit Suche, Vorschaubildern, Filtern, Zoom und Auswahl (teilen, kopieren, verschieben, umbenennen, löschen); „Teilen › Gimbo Air“ aus jeder App, Kachel in den Schnelleinstellungen; hochkant, quer und auf dem Tablet |
 | **PC** | Nur ein Symbol im Infobereich mit Fortschritt und letzten Übertragungen, Rechtsklick › Senden an › Gimbo Air im Explorer |
@@ -73,7 +73,7 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 ## Darauf ist Verlass
 
 - Verschlüsselt (TLS), nur gekoppelte Geräte, keine Cloud.
-- Ändern sich beide Seiten gleichzeitig, bleiben beide Fassungen. Fehlen auf einmal sehr viele Dateien, fragt die App vor dem Löschen.
+- Ändern sich beide Seiten gleichzeitig, bleiben beide Fassungen. Fehlen auf einmal sehr viele Dateien, fragt die App vor dem Löschen. Ist ein Ordner umbenannt, gesperrt oder gerade nicht da, wird auf der anderen Seite nichts gelöscht.
 - Updates werden erst nach Prüfung von Prüfsumme und Signatur installiert, nie mitten in einer Übertragung.
 - Kein Konto, keine Telemetrie. Verbindet sich nur mit GitHub (Updates); die Dateien selbst bleiben in deinem WLAN.
 

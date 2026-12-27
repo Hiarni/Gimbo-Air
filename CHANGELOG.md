@@ -12,6 +12,66 @@
 
 </div>
 
+## 1.5.0
+
+- Koppeln ist sicherer: Die Vergleichszahl schützt auch vor einem Gerät, das sich im WLAN dazwischenschaltet. Neu koppeln geht nur, wenn Handy und PC beide aktuell sind; bestehende Kopplungen bleiben
+- Fehlende, umbenannte oder gesperrte Ordner löschen auf der anderen Seite nichts mehr
+- Was sich nicht übertragen ließ, wird genannt, statt dass „alles aktuell“ dasteht
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-44.svg" alt="44 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Koppeln-14B8A6?style=flat-square" alt="Koppeln"></picture> | Das Koppel-Fenster am PC lässt nicht mehr mit der Eingabetaste zu |
+| <picture><img src="https://img.shields.io/badge/Koppeln-14B8A6?style=flat-square" alt="Koppeln"></picture> | Am Handy abgebrochen: Das Fenster am PC schließt sich, und der nächste Versuch klappt gleich |
+| <picture><img src="https://img.shields.io/badge/Koppeln-14B8A6?style=flat-square" alt="Koppeln"></picture> | Entkoppeln, Anhalten und Ordnerwechsel am PC gelten sofort, auch mitten in einem Abgleich |
+| <picture><img src="https://img.shields.io/badge/Koppeln-14B8A6?style=flat-square" alt="Koppeln"></picture> | Handy beim Koppeln aus dem WLAN: das Fenster am PC schließt nach 25 Sekunden |
+| <picture><img src="https://img.shields.io/badge/Koppeln-14B8A6?style=flat-square" alt="Koppeln"></picture> | Doppelt auf den PC getippt: das Koppeln läuft trotzdem weiter |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Am PC gespeichert, während das Handy noch andere Dateien schickt: Beide Fassungen bleiben, statt dass die vom PC im Papierkorb landet |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Eine Datei, die der PC nicht ablegen kann (Laufwerk voll, über 4 GB auf einem FAT32-Stick, kein Schreibrecht), hält den Abgleich nicht mehr auf |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Air-Ordner am PC umbenannt oder Laufwerk nicht da: Er wird nicht mehr leer neu angelegt, das Handy behält alle Dateien |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Ein Unterordner, den Windows gerade nicht lesen lässt, gilt am Handy nicht mehr als gelöscht |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | USB-Stick oder Netzlaufwerk wieder angesteckt: Änderungen kommen wieder sofort am Handy an |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Dateien mit sehr langem Pfad (ab 260 Zeichen) lassen sich vom Handy aus löschen und ersetzen |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Eine abgebrochene Verbindung kann den PC nicht mehr unerreichbar machen |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Viele Dateien unterwegs gelöscht oder einen großen Ordner umbenannt: Der PC übernimmt es später ohne Rückfrage |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Am PC gelöscht, am Handy im selben Moment bearbeitet: Die bearbeitete Datei bleibt |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Große Datei auf beiden Seiten geändert und am Handy zu wenig Platz: Alles andere wird trotzdem abgeglichen |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | WLAN bricht genau nach dem Übertragen ab: keine doppelte Datei „(PC)“ mit gleichem Inhalt mehr |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Dateien, die sich nicht übertragen lassen, werden mit Namen genannt statt „Alles aktuell“; unzulässige Namen werden beim Hinzufügen angepasst |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Ordner während eines Abgleichs gewechselt: Der neue wird gleich danach abgeglichen |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Dateien, die am PC gerade gesperrt sind, werden am Handy beim Namen genannt statt „alles aktuell“ |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Anderer Ordner gewählt, während ein Netzlaufwerk nicht antwortet: am Handy wird nichts gelöscht |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Air-Ordner am Handy umbenannt oder gelöscht: am PC bleibt alles, das Handy lädt es neu |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Namen, die sich nur in Groß- und Kleinschreibung unterscheiden, werden abgeglichen |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Hilfsdateien wie Thumbs.db oder desktop.ini am Handy werden still ausgelassen |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | „Trotzdem abgleichen“ wirkt auch, wenn gerade ein Abgleich läuft |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Datei am Handy gelöscht, die am PC anders groß- und kleingeschrieben ist: sie kommt nicht mehr zurück |
+| <picture><img src="https://img.shields.io/badge/Kamera--Upload-F59E0B?style=flat-square" alt="Kamera-Upload"></picture> | PC gewechselt, während noch Fotos hochgeladen werden: Der neue PC bekommt trotzdem alle |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Drehen und Wechsel zwischen Hell und Dunkel behalten Ordner, Auswahl und ein laufendes Koppeln |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Über „+“ hinzugefügte Dateien sind sofort zu sehen, auch ohne PC; klappt etwas nicht, steht es da |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Ordner öffnen immer oben, zurück geht es an die alte Stelle |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Sehr viele Dateien auf einmal teilen beendet die App nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Suche › „Alle“ › Löschen oder Verschieben klappt auch, wenn ein Ordner und Dateien darin gewählt sind |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Bricht das Kopieren ab (Speicher voll), geht keine halbe Datei mehr an den PC |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Kachel und Benachrichtigung sagen, wenn Dateien nicht übertragen wurden |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Querformat auf schmalen Handys: „Löschen“ und „Einstellungen“ sind nicht mehr abgeschnitten |
+| <picture><img src="https://img.shields.io/badge/Teilen-EC4899?style=flat-square" alt="Teilen"></picture> | Geteilte Links mit Vorschaubild kommen als Link an, nicht nur als Bild |
+| <picture><img src="https://img.shields.io/badge/Teilen-EC4899?style=flat-square" alt="Teilen"></picture> | Andere Apps können über „Teilen“ keine privaten Daten von Gimbo Air mehr abgreifen |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Das Fenster am Symbol zeigt „verbunden“, solange das Handy wirklich da ist |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Abgebrochene Übertragungen heißen im Fortschritt „unterbrochen“ statt „fertig“ |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Die Einstellungen am PC öffnen sofort, auch wenn ein Netzlaufwerk gerade nicht da ist |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Deinstallieren beendet Gimbo Air und entfernt auch den Eintrag „Senden an“ |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Ist die Einstellungsdatei beim Start kurz gesperrt, gehen Kopplungen und Ordner nicht mehr verloren |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Automatische Updates warten auch dann, wenn während des Ladens eine Übertragung beginnt |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Schreibgeschützte Dateien verschwinden jetzt auch aus dem Papierkorb von Gimbo Air |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | „Ändern“ öffnet die Ordnerauswahl auch, wenn das bisherige Netzlaufwerk nicht da ist |
+
+</details>
+
 ## 1.4.0
 
 - Querformat und Tablet: Seitenleiste mit „+“, nichts liegt mehr unter Notch oder Systemleisten

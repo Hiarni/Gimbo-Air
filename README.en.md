@@ -55,7 +55,7 @@ Files go straight from device to device, with no server on the internet. Your Wi
 | Area | What it does |
 |---|---|
 | **Sync** | One folder per side, free choice, both directions including subfolders and deletions, even with the app closed |
-| **Pairing** | Like Bluetooth: confirm the same number on both devices, no account, no QR code |
+| **Pairing** | Like Bluetooth: confirm the same number on both devices, no account, no QR code; both phone and PC need the current version for it |
 | **Camera upload** | If you like, photos and videos from the phone go to a folder of their own on the PC by themselves, one way only |
 | **Phone app** | File explorer with search, thumbnails, filters, zoom and selection (share, copy, move, rename, delete); “Share › Gimbo Air” from any app, Quick Settings tile; portrait, landscape and tablet |
 | **PC** | Just a tray icon with progress and recent transfers, right-click › Send to › Gimbo Air in Explorer |
@@ -73,7 +73,7 @@ Files go straight from device to device, with no server on the internet. Your Wi
 ## You can rely on
 
 - Encrypted (TLS), paired devices only, no cloud.
-- If both sides change at once, both versions are kept. If very many files vanish at once, the app asks before deleting.
+- If both sides change at once, both versions are kept. If very many files vanish at once, the app asks before deleting. If a folder is renamed, locked or currently missing, nothing is deleted on the other side.
 - Updates are installed only after checking checksum and signature, never in the middle of a transfer.
 - No account, no telemetry. Only connects to GitHub (updates); the files themselves stay in your Wi-Fi.
 

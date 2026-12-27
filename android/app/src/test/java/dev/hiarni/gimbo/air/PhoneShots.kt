@@ -98,7 +98,7 @@ class PhoneShots {
         val synced = Status(phase = Phase.Synced, lastSync = now)
         paparazzi.snapshot("1") {
             Screen(Tab.Files, t("Dateien", "Files")) {
-                Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "STEFAN-PC", {}, {}, {}, {})
+                Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "HOME-PC", {}, {}, {}, {})
             }
         }
         paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_5.copy(nightMode = NightMode.NIGHT))
@@ -106,7 +106,7 @@ class PhoneShots {
             Screen(Tab.History, t("Verlauf", "History")) {
                 val busy = Status(phase = Phase.Syncing, current = Progress("Drohnenflug_4K.mp4", Dir.Up, 61, 100), total = 12, done = 2)
                 HistoryScreen(
-                    "STEFAN-PC", busy,
+                    "HOME-PC", busy,
                     listOf(
                         HistoryItem("Rechnung_Dezember.pdf", Dir.Down, now - 60_000),
                         HistoryItem("IMG_2041.heic", Dir.Up, now - 600_000),
@@ -125,7 +125,7 @@ class PhoneShots {
                     StatusBar()
                     Box(Modifier.weight(1f)) {
                         MainFrame(Tab.Files, {}, null, { SelectionHeader(picked.size, {}, {}) }, { v -> SelectionBar(picked.size, {}, {}, {}, {}, {}, v) }) {
-                            Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "STEFAN-PC", {}, {}, {}, {}, selected = picked, columns = 1)
+                            Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "HOME-PC", {}, {}, {}, {}, selected = picked, columns = 1)
                         }
                     }
                 }
@@ -135,7 +135,7 @@ class PhoneShots {
         paparazzi.snapshot("4") {
             Screen(Tab.Settings, t("Einstellungen", "Settings")) {
                 SettingsScreen(
-                    File("\u2215storage\u2215emulated\u22150\u2215Gimbo Air") /* Divisionsstrich: java.io.File macht am PC aus / sonst \ */, "STEFAN-PC", {}, {}, {}, "1.4.0",
+                    File("\u2215storage\u2215emulated\u22150\u2215Gimbo Air") /* Divisionsstrich: java.io.File macht am PC aus / sonst \ */, "HOME-PC", {}, {}, {}, "1.5.0",
                     3 to 18_400_000L, {}, true, {}, update = UpdateState.UpToDate,
                 )
             }

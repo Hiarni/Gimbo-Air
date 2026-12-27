@@ -12,6 +12,66 @@
 
 </div>
 
+## 1.5.0
+
+- Pairing is safer: the comparison number also protects against a device sitting in between on the Wi-Fi. New pairing needs both phone and PC up to date; existing pairings stay
+- Missing, renamed or locked folders no longer delete anything on the other side
+- What couldn't be transferred is named instead of showing “up to date”
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-44.svg" alt="44 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Pairing-14B8A6?style=flat-square" alt="Pairing"></picture> | The pairing window on the PC no longer allows with the Enter key |
+| <picture><img src="https://img.shields.io/badge/Pairing-14B8A6?style=flat-square" alt="Pairing"></picture> | Cancelled on the phone: the PC window closes and the next try works right away |
+| <picture><img src="https://img.shields.io/badge/Pairing-14B8A6?style=flat-square" alt="Pairing"></picture> | Unpairing, pausing and changing the folder on the PC take effect right away, even during a sync |
+| <picture><img src="https://img.shields.io/badge/Pairing-14B8A6?style=flat-square" alt="Pairing"></picture> | Phone leaves the Wi-Fi while pairing: the window on the PC closes after 25 seconds |
+| <picture><img src="https://img.shields.io/badge/Pairing-14B8A6?style=flat-square" alt="Pairing"></picture> | Tapping the PC twice no longer breaks pairing |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Saved on the PC while the phone is still sending other files: both versions stay instead of the PC one going to the recycle bin |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | A file the PC can't store (drive full, over 4 GB on a FAT32 stick, no write access) no longer stops the sync |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Air folder on the PC renamed or drive missing: it is no longer created empty, the phone keeps all files |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | A subfolder Windows can't read right now no longer counts as deleted on the phone |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | USB stick or network drive reconnected: changes reach the phone right away again |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Files with a very long path (260 characters or more) can be deleted and replaced from the phone |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | A dropped connection can no longer make the PC unreachable |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Many files deleted on the go or a big folder renamed: the PC follows later without asking |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Deleted on the PC, edited on the phone at the same moment: the edited file stays |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Big file changed on both sides and too little space on the phone: everything else still syncs |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Wi-Fi drops right after a transfer: no more duplicate “(PC)” file with the same content |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Files that can't be transferred are named instead of “Everything up to date”; invalid names are adjusted when adding |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Folder changed during a sync: the new one syncs right after |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Files locked on the PC are named on the phone instead of “up to date” |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Choosing another folder while a network drive isn't responding: nothing gets deleted on the phone |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Air folder renamed or deleted on the phone: everything stays on the PC and the phone loads it again |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Names that differ only in upper and lower case are synced |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Helper files such as Thumbs.db or desktop.ini on the phone are quietly skipped |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | “Sync anyway” also works while a sync is running |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | File deleted on the phone whose name has different upper and lower case on the PC: it no longer comes back |
+| <picture><img src="https://img.shields.io/badge/Camera_upload-F59E0B?style=flat-square" alt="Camera upload"></picture> | PC changed while photos are still uploading: the new PC still gets all of them |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Rotating and switching between light and dark keep the folder, selection and a running pairing |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Files added with “+” show right away, even without the PC; if something fails, it tells you |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Folders always open at the top, going back returns to where you were |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Sharing very many files at once no longer closes the app |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Search › “All” › delete or move also works when a folder and files inside it are selected |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | If copying fails (storage full), no partial file goes to the PC anymore |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Tile and notification tell you when files weren't transferred |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Landscape on narrow phones: “Delete” and “Settings” are no longer cut off |
+| <picture><img src="https://img.shields.io/badge/Sharing-EC4899?style=flat-square" alt="Sharing"></picture> | Shared links with a preview picture arrive as a link, not just the picture |
+| <picture><img src="https://img.shields.io/badge/Sharing-EC4899?style=flat-square" alt="Sharing"></picture> | Other apps can no longer get private Gimbo Air data through “Share” |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | The window at the tray icon shows “connected” as long as the phone is really there |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Interrupted transfers show “interrupted” instead of “done” in the progress window |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | The PC settings open right away even if a network drive is missing |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Uninstalling closes Gimbo Air and also removes the “Send to” entry |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | If the settings file is briefly locked at startup, pairings and folders are no longer lost |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Automatic updates also wait if a transfer starts while downloading |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Read-only files are now removed from the Gimbo Air recycle bin too |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | “Change” opens the folder picker even if the previous network drive is missing |
+
+</details>
+
 ## 1.4.0
 
 - Landscape and tablet: side bar with “+”, nothing sits under the notch or system bars anymore
