@@ -68,9 +68,11 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     override fun commitPart(path: String, key: String, expect: Meta?): Meta {
         val f = File(root, path)
         // Inzwischen am Handy geändert (oder neu): nicht wegräumen, der nächste Abgleich sieht beide Fassungen als Konflikt
-        if (f.exists() && Meta(f.length(), f.lastModified()) != expect) throw Changed(path)
-        if (f.exists()) trash(path)
-        if (!part(path, key).renameTo(f)) throw IOException("Ablegen fehlgeschlagen: $path")
+        synchronized(NAMES) {
+            if (f.exists() && Meta(f.length(), f.lastModified()) != expect) throw Changed(path)
+            if (f.exists()) trash(path)
+            if (!part(path, key).renameTo(f)) throw IOException("Ablegen fehlgeschlagen: $path")
+        }
         changed(f)
         return Meta(f.length(), f.lastModified())
     }
@@ -115,18 +117,18 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     /** Datei von außen (Teilen, „+“) in den Ordner [dir] übernehmen, ohne etwas zu überschreiben. */
     fun import(dir: File, name: String, src: InputStream): File {
         dir.mkdirs()
-        val f = free(dir, safeName(name))
-        place(src, f)
-        changed(f)
-        return f
+        return place(src, dir) { free(dir, safeName(name)) }.also(changed)
     }
 
-    /** Erst unter eigenem Namen schreiben, dann umbenennen: bricht es ab (Speicher voll, App beendet), geht keine halbe Datei an den PC. */
-    private fun place(src: InputStream, to: File) {
-        val part = File(to.parentFile, ".gimbo-in-${System.nanoTime()}")
+    /**
+     * Erst unter eigenem Namen in [dir] schreiben, dann umbenennen: bricht es ab (Speicher voll, App beendet), geht keine halbe Datei an den PC.
+     * [to] wählt den Namen erst nach dem Schreiben: ein großes Video braucht lange, inzwischen kann eine gleichnamige Datei angekommen sein.
+     */
+    private fun place(src: InputStream, dir: File, to: () -> File): File {
+        val part = File(dir, ".gimbo-in-${java.util.UUID.randomUUID()}")
         try {
             src.use { i2 -> FileOutputStream(part).use { i2.copyTo(it, 256 * 1024) } }
-            if (!part.renameTo(to)) throw IOException("Ablegen fehlgeschlagen: ${to.name}")
+            return synchronized(NAMES) { to().also { if (!part.renameTo(it)) throw IOException("Ablegen fehlgeschlagen: ${it.name}") } }
         } finally {
             part.delete()
         }
@@ -159,8 +161,10 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         val n = validName(name) ?: throw IOException("Name")
         if (n == f.name) return f
         val to = File(f.parentFile, n)
-        if (to.exists() && !to.path.equals(f.path, ignoreCase = true)) throw IOException("Gibt es schon")
-        if (!f.renameTo(to)) throw IOException("Umbenennen fehlgeschlagen")
+        synchronized(NAMES) {
+            if (to.exists() && !to.path.equals(f.path, ignoreCase = true)) throw IOException("Gibt es schon")
+            if (!f.renameTo(to)) throw IOException("Umbenennen fehlgeschlagen")
+        }
         changed(f)
         changed(to)
         return to
@@ -175,12 +179,19 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     /** Dateien und Ordner (mit allem darin) nach [dir] kopieren, ohne etwas zu überschreiben; auch von außerhalb des Air-Ordners. */
     fun copy(items: List<File>, dir: File) = outermost(items).forEach { f ->
         if (f.isDirectory && dir.startsWith(f)) throw IOException("Ordner in sich selbst")
-        val to = free(dir, f.name, f.isDirectory)
+        if (!f.isDirectory) {
+            dir.mkdirs()
+            val t = place(FileInputStream(f), dir) { free(dir, f.name) }
+            t.setLastModified(f.lastModified())
+            changed(t)
+            return@forEach
+        }
+        val to = synchronized(NAMES) { free(dir, f.name, folder = true).also { it.mkdirs() } }
         f.walkTopDown().onEnter { !it.name.startsWith(".gimbo") }.forEach { s ->
             val t = File(to, s.relativeTo(f).path)
             if (s.isDirectory) t.mkdirs() else if (!s.name.startsWith(".gimbo")) {
                 t.parentFile?.mkdirs()
-                place(FileInputStream(s), t)
+                place(FileInputStream(s), t.parentFile!!) { t }
                 t.setLastModified(s.lastModified())
                 changed(t)
             }
@@ -192,8 +203,7 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         if (f.parentFile == dir) return@forEach
         if (f.isDirectory && dir.startsWith(f)) throw IOException("Ordner in sich selbst")
         dir.mkdirs()
-        val to = free(dir, f.name, f.isDirectory)
-        if (!f.renameTo(to)) throw IOException("Verschieben fehlgeschlagen: ${f.name}")
+        val to = synchronized(NAMES) { free(dir, f.name, f.isDirectory).also { if (!f.renameTo(it)) throw IOException("Verschieben fehlgeschlagen: ${f.name}") } }
         changed(f)
         changed(to)
     }
@@ -202,6 +212,8 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     fun delete(items: List<File>) = outermost(items).forEach { trash(it.relativeTo(root).invariantSeparatorsPath) }
 
     private companion object {
+        /** Namen prüfen und belegen in einem Schritt: renameTo ersetzt auf Android ohne Nachfrage. Gemeinsam, weil jede Übernahme ihren eigenen [FolderStore] hat. */
+        val NAMES = Any()
         val BAD = Regex("[\\\\/:*?\"<>|\\x00-\\x1f]")
         val RESERVED = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
     }

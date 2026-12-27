@@ -138,6 +138,24 @@ class FolderStoreTest {
         assertEquals(3, store.list().size) // nur noch die Kopien
     }
 
+    /** Während ein großes Video noch kopiert, kommt eine andere Datei gleichen Namens: beide bleiben. */
+    @Test fun gleicherNameWaehrendDesKopierens() {
+        val langsam = object : java.io.InputStream() {
+            var n = 0
+            override fun read(): Int {
+                if (n == 0) FolderStore(root).import(root, "video.mp4", "zweites".byteInputStream())
+                return if (n < 6) "erstes"[n++].code else -1
+            }
+        }
+        store.import(root, "video.mp4", langsam)
+        assertEquals("zweites", File(root, "video.mp4").readText())
+        assertEquals("erstes", File(root, "video (2).mp4").readText())
+        // Kopieren geht denselben Weg
+        val ziel = File(root, "Ziel").apply { mkdirs() }
+        repeat(2) { store.copy(listOf(File(root, "video.mp4")), ziel) }
+        assertEquals(setOf("video.mp4", "video (2).mp4"), ziel.list()!!.toSet())
+    }
+
     @Test fun abgebrochenesHinzufuegenHinterlaesstNichts() {
         val kaputt = object : java.io.InputStream() {
             var n = 0
