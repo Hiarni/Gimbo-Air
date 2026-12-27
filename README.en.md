@@ -40,7 +40,7 @@ Files go straight from device to device, with no server on the internet. Your Wi
 
 - **Up to 8 files at once**, large ones resume where they stopped after an interruption.
 - **Right away instead of every few minutes:** with “Always connected” a change reaches the other device in a moment.
-- **Huge folders in the blink of an eye:** 20,000 files read in 0.07 instead of 9 seconds.
+- **Huge folders in the blink of an eye:** 20,000 files read in under one second instead of about 10 (compared on a PC).
 - **No battery hog:** the PC speaks up when something happens, otherwise a sign of life every 4 minutes. Without Wi-Fi the app stays completely quiet.
 
 | 1500 photos of 40 KB each | One after the other | Gimbo Air | |

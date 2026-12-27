@@ -40,7 +40,7 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 
 - **Bis zu 8 Dateien gleichzeitig**, große laufen nach einem Abbruch an der Stelle weiter.
 - **Sofort statt alle paar Minuten:** Mit „Immer verbunden“ ist eine Änderung nach einem Augenblick auf dem anderen Gerät.
-- **Riesige Ordner in einem Wimpernschlag:** 20.000 Dateien in 0,07 statt 9 Sekunden eingelesen.
+- **Riesige Ordner in einem Wimpernschlag:** 20.000 Dateien in unter einer statt rund 10 Sekunden eingelesen (Vergleich am PC gemessen).
 - **Kein Akkufresser:** Der PC meldet sich, wenn sich etwas tut, sonst alle 4 Minuten ein Lebenszeichen. Ohne WLAN bleibt die App ganz still.
 
 | 1500 Fotos zu je 40 KB | Eine nach der anderen | Gimbo Air | |
