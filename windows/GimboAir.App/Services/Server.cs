@@ -139,6 +139,13 @@ public sealed class Server : IDisposable
         }
     }
 
+    private static void KeepAlive(TcpClient client, int time, int interval, int retries)
+    {
+        client.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, time);
+        client.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, interval);
+        client.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, retries);
+    }
+
     private async Task Handle(TcpClient client)
     {
         client.NoDelay = true;
@@ -146,9 +153,7 @@ public sealed class Server : IDisposable
         try
         {
             client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
-            client.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 60);
-            client.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 10);
-            client.Client.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 6);
+            KeepAlive(client, 60, 10, 6);
         }
         catch (SocketException) { } // Windows 10 vor 1709 kennt die Zeiten nicht: dann eben mit den Standardwerten
         await using var ssl = new SslStream(client.GetStream(), false);
@@ -170,7 +175,7 @@ public sealed class Server : IDisposable
             var op = (string?)req["op"];
             if (op == "pair")
             {
-                next = await Pair(ssl, input, req);
+                next = await Pair(client, ssl, input, req);
                 continue;
             }
             if (op == "hello")
@@ -195,7 +200,7 @@ public sealed class Server : IDisposable
                 await Reply(ssl, new { ok = true, name = Environment.MachineName, fid, rev = Interlocked.Read(ref Activity.Rev), wait = true, now = true, cam = !SafePath.Overlap(Root, App.Settings.CameraFolder) });
                 continue;
             }
-            if (dev == null || !MayGoOn(dev, fid, op)) return;
+            if (dev == null || !MayGoOn(App.Settings, dev, fid, op)) return;
             switch (op)
             {
                 case "rev":
@@ -208,7 +213,7 @@ public sealed class Server : IDisposable
                     break;
                 case "list":
                     Heal();
-                    await List(ssl);
+                    if (!await List(ssl, () => MayGoOn(App.Settings, dev, fid, op))) return;
                     break;
                 case "get":
                     await Get(ssl, req);
@@ -231,10 +236,10 @@ public sealed class Server : IDisposable
     }
 
     /// <summary>Entkoppelt, angehalten oder anderer Ordner gewählt: gilt ab der nächsten Datei, nicht erst ab der nächsten Verbindung.</summary>
-    private static bool MayGoOn(Device dev, string fid, string? op)
+    internal static bool MayGoOn(Settings set, Device dev, string fid, string? op)
     {
         lock (Settings.Lock)
-            return App.Settings.Devices.Contains(dev) && (op is "rev" or "wait" or "unpair" || !App.Settings.Paused && App.Settings.FolderId == fid);
+            return set.Devices.Contains(dev) && (op is "rev" or "wait" or "unpair" || !set.Paused && set.FolderId == fid);
     }
 
     /// <summary>Antwortet, sobald sich im Ordner etwas getan hat und 0,5 s Ruhe ist (eine Kopie vieler Dateien = ein Abgleich).</summary>
@@ -266,7 +271,7 @@ public sealed class Server : IDisposable
     /// Wer dazwischen sitzt, muss sich so festlegen, bevor er die Zahl der anderen Seite treffen kann.
     /// </summary>
     /// <returns>Die schon begonnene nächste Zeile (sie verrät während der Rückfrage, ob das Handy noch da ist).</returns>
-    private async Task<Task<string?>?> Pair(Stream s, Stream input, JsonObject req)
+    private async Task<Task<string?>?> Pair(TcpClient client, Stream s, Stream input, JsonObject req)
     {
         var name = ((string?)req["name"] ?? "Handy").Trim();
         if (name.Length > 60) name = name[..60];
@@ -292,6 +297,7 @@ public sealed class Server : IDisposable
             token = (string?)JsonNode.Parse(line ?? "{}")?["token"] ?? "";
             if (token.Length is < 32 or > 200 || !Settings.Hash(token).Equals(commit, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("token");
             next = ReadLine(input);
+            try { KeepAlive(client, 10, 5, 3); } catch (SocketException) { } // WLAN weg, während jemand vergleicht: Fenster nach 25 s zu statt erst nach 2 min
             using var gone = new CancellationTokenSource();
             var ask = _askPair(name, Cert.PairCode(_fp, token, nonce), gone.Token);
             if (await Task.WhenAny(ask, next) == ask) ok = await ask && !next.IsCompleted;
@@ -311,20 +317,25 @@ public sealed class Server : IDisposable
             }
             App.Settings.Save();
         }
+        try { KeepAlive(client, 60, 10, 6); } catch (SocketException) { }
         await Reply(s, ok ? new { ok = true, name = Environment.MachineName } : (object)new { ok = false, error = "denied" });
         return next;
     }
 
-    private static async Task List(Stream s)
+    /// <param name="still">Gilt der Ordner noch? Ein totes Netzlaufwerk lässt lange warten; wird inzwischen ein anderer gewählt, passte dessen Liste nicht zum Stand am Handy.</param>
+    private static async Task<bool> List(Stream s, Func<bool> still)
     {
-        if (!Directory.Exists(Root))
+        var root = Root;
+        if (!Directory.Exists(root))
         {
             await Reply(s, new { ok = false, error = "nofolder" }); // nie eine leere Liste melden, sonst löscht das Handy alles
-            return;
+            return true;
         }
-        var (files, unread) = Scan(Root);
+        var (files, unread) = Scan(root);
+        if (!still()) return false;
         if (unread.Contains("")) await Reply(s, new { ok = false, error = "nofolder" });
         else await Reply(s, new { ok = true, files, unread });
+        return true;
     }
 
     internal sealed record Entry(string p, long s, long m);
@@ -365,9 +376,10 @@ public sealed class Server : IDisposable
             if (full == null) throw new FileNotFoundException();
             fs = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan);
         }
-        catch
+        catch (Exception e)
         {
-            await Reply(s, new { ok = false, error = "missing" });
+            // Gesperrt oder kein Leserecht ist nicht „weg“: das Handy nennt solche Dateien beim Namen
+            await Reply(s, new { ok = false, error = e is FileNotFoundException or DirectoryNotFoundException ? "missing" : "busy" });
             return;
         }
         await using (fs)
@@ -444,6 +456,19 @@ public sealed class Server : IDisposable
             if (Changed(img, new JsonObject { ["es"] = 1L, ["em"] = em }) || Changed(img, []) || Changed(img + "x", new JsonObject { ["es"] = 1L, ["em"] = 1L })
                 || !Changed(img, new JsonObject { ["es"] = 1L, ["em"] = em + 1 }) || !Changed(img, new JsonObject { ["es"] = -1L, ["em"] = 0L }))
                 throw new InvalidOperationException("Changed");
+            // Anhalten, Ordnerwechsel und Entkoppeln gelten auch für offene Verbindungen
+            var set = new Settings { FolderId = "f" };
+            var own = new Device { Name = "x" };
+            set.Devices.Add(own);
+            var go = MayGoOn(set, own, "f", "list") && !MayGoOn(set, own, "alt", "del") && !MayGoOn(set, new Device { Name = "y" }, "f", "rev");
+            set.Paused = true;
+            if (!go || MayGoOn(set, own, "f", "put") || !MayGoOn(set, own, "f", "wait")) throw new InvalidOperationException("MayGoOn");
+            // Einstellungsdatei beim Start kurz gesperrt: warten statt Kopplungen zu vergessen
+            var saved = Path.Combine(root, "settings.json");
+            File.WriteAllText(saved, System.Text.Json.JsonSerializer.Serialize(set));
+            var held = new FileStream(saved, FileMode.Open, FileAccess.Read, FileShare.None);
+            _ = Task.Delay(300).ContinueWith(_ => held.Dispose());
+            if (Settings.Load(saved).Devices.Count != 1) throw new InvalidOperationException("Settings.Load");
             // Ordner ohne Leserecht: gemeldet statt still ausgelassen (das Handy hielte den Inhalt sonst für gelöscht)
             var shut = Directory.CreateDirectory(Path.Combine(root, "a", "zu"));
             File.WriteAllText(Path.Combine(shut.FullName, "drin.txt"), "x");
@@ -599,6 +624,11 @@ public sealed class Server : IDisposable
     private static async Task Del(Stream s, JsonObject req)
     {
         var full = SafePath.Resolve(Root, (string?)req["p"]);
+        if (!Directory.Exists(Root)) // Stick abgezogen: nicht gelöscht, nur gerade nicht da
+        {
+            await Reply(s, new { ok = false, error = "busy" });
+            return;
+        }
         if (full != null && File.Exists(full))
         {
             if (Changed(full, req))

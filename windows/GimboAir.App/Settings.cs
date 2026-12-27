@@ -51,12 +51,14 @@ public sealed class Settings
     /// <summary>Noch nie gestartet (oder zurückgesetzt).</summary>
     public static bool FirstStart => !System.IO.File.Exists(File);
 
-    public static Settings Load()
+    public static Settings Load() => Load(File);
+
+    internal static Settings Load(string file)
     {
         for (var i = 0; ; i++)
             try
             {
-                return JsonSerializer.Deserialize<Settings>(System.IO.File.ReadAllText(File)) ?? new();
+                return JsonSerializer.Deserialize<Settings>(System.IO.File.ReadAllText(file)) ?? new();
             }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
             {
@@ -69,7 +71,7 @@ public sealed class Settings
             catch
             {
                 // Kaputte Datei: Standardwerte, die alte zum Nachsehen aufheben
-                try { System.IO.File.Copy(File, File + ".kaputt", true); }
+                try { System.IO.File.Copy(file, file + ".kaputt", true); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
                 return new();
             }

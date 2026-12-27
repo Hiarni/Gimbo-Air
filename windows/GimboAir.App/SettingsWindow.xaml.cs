@@ -175,9 +175,12 @@ public partial class SettingsWindow : Window
         }
     }
 
+    /// <summary>Windows wirft bei einem Netzpfad, der gerade nicht da ist: dann an der gewohnten Stelle öffnen.</summary>
+    private static string Start(string folder) => Directory.Exists(folder) ? folder : "";
+
     private void OnChangeFolder(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFolderDialog { InitialDirectory = App.Settings.Folder, Title = L.T("Air-Ordner wählen", "Choose Air folder") };
+        var dlg = new OpenFolderDialog { InitialDirectory = Start(App.Settings.Folder), Title = L.T("Air-Ordner wählen", "Choose Air folder") };
         if (dlg.ShowDialog(this) != true) return;
         if (SafePath.Overlap(dlg.FolderName, App.Settings.CameraFolder))
         {
@@ -191,7 +194,7 @@ public partial class SettingsWindow : Window
 
     private void OnChangeCamera(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFolderDialog { InitialDirectory = App.Settings.CameraFolder, Title = L.T("Ordner für Kamera-Uploads wählen", "Choose folder for camera uploads") };
+        var dlg = new OpenFolderDialog { InitialDirectory = Start(App.Settings.CameraFolder), Title = L.T("Ordner für Kamera-Uploads wählen", "Choose folder for camera uploads") };
         if (dlg.ShowDialog(this) != true) return;
         // Im Air-Ordner käme jedes Foto als Kopie zurück aufs Handy
         if (SafePath.Overlap(App.Settings.Folder, dlg.FolderName))
