@@ -29,11 +29,11 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
-        <!-- Drehen und Hell/Dunkel ohne Neuaufbau: sonst wären Ordner, Auswahl und ein laufendes Koppeln weg -->
+        <!-- Drehen, Hell/Dunkel und Schriftgröße ohne Neuaufbau: sonst wären Ordner, Auswahl und ein laufendes Koppeln weg. Sprache fehlt mit Absicht: die Texte müssen neu gelesen werden -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboard|keyboardHidden|navigation|density"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboard|keyboardHidden|navigation|touchscreen|density|fontScale|fontWeightAdjustment|colorMode"
             android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -41,11 +41,12 @@
             </intent-filter>
         </activity>
 
-        <!-- „Teilen › Gimbo Air“: ohne eigenes Fenster; kein noHistory, sonst endet sie (und das Leserecht) beim Wegwechseln mitten im Kopieren -->
+        <!-- „Teilen › Gimbo Air“: ohne eigenes Fenster; kein noHistory, sonst endet sie (und das Leserecht) beim Wegwechseln mitten im Kopieren.
+             Nie neu aufbauen (z. B. Tastatur verbunden, Sprache geändert): sonst kopierte sie alles ein zweites Mal -->
         <activity
             android:name=".ShareActivity"
             android:exported="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboardHidden|density"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|keyboard|keyboardHidden|navigation|touchscreen|density|fontScale|fontWeightAdjustment|colorMode|locale|layoutDirection|mcc|mnc"
             android:excludeFromRecents="true"
             android:label="@string/app_name"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
