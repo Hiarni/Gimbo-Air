@@ -18,15 +18,15 @@ public sealed class Server : IDisposable
 
     private readonly X509Certificate2 _cert;
     private readonly string _fp;
-    private readonly Func<string, string, Task<bool>> _askPair;
+    private readonly Func<string, string, CancellationToken, Task<bool>> _askPair;
     private readonly CancellationTokenSource _cts = new();
     private readonly TcpListener _listener;
     private FileSystemWatcher? _watcher;
 
     public int Port { get; }
 
-    /// <param name="askPair">Fragt am PC nach (Gerätename, Zahl), ob gekoppelt werden darf.</param>
-    public Server(X509Certificate2 cert, Func<string, string, Task<bool>> askPair)
+    /// <param name="askPair">Fragt am PC nach (Gerätename, Zahl), ob gekoppelt werden darf; das Signal schließt die Frage, wenn das Handy weg ist.</param>
+    public Server(X509Certificate2 cert, Func<string, string, CancellationToken, Task<bool>> askPair)
     {
         _cert = cert;
         _fp = Cert.Fingerprint(cert);
@@ -133,15 +133,17 @@ public sealed class Server : IDisposable
         await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = _cert }, auth.Token);
         var input = new BufferedStream(ssl, 64 * 1024);
         Device? dev = null;
+        Task<string?>? next = null; // beim Koppeln schon begonnenes Lesen der nächsten Zeile
         while (true)
         {
-            var line = await ReadLine(input);
+            var line = await (next ?? ReadLine(input));
+            next = null;
             if (line == null) return;
             var req = JsonNode.Parse(line)?.AsObject() ?? throw new InvalidDataException();
             var op = (string?)req["op"];
             if (op == "pair")
             {
-                await Pair(ssl, req);
+                next = await Pair(ssl, input, req);
                 continue;
             }
             if (op == "hello")
@@ -216,29 +218,46 @@ public sealed class Server : IDisposable
 
     private int _pairing;
 
-    private async Task Pair(Stream s, JsonObject req)
+    /// <summary>
+    /// Zwei Schritte: das Handy schickt den Hash seines Schlüssels, der PC antwortet mit Zufall, erst dann kommt der Schlüssel. Aus allem zusammen entsteht die Zahl.
+    /// Wer dazwischen sitzt, muss sich so festlegen, bevor er die Zahl der anderen Seite treffen kann.
+    /// </summary>
+    /// <returns>Die schon begonnene nächste Zeile (sie verrät während der Rückfrage, ob das Handy noch da ist).</returns>
+    private async Task<Task<string?>?> Pair(Stream s, Stream input, JsonObject req)
     {
         var name = ((string?)req["name"] ?? "Handy").Trim();
         if (name.Length > 60) name = name[..60];
-        var token = (string?)req["token"];
-        if (token is not { Length: >= 32 and <= 200 })
+        if ((string?)req["commit"] is not { Length: 64 } commit) // App vor 1.5.0: ohne Festlegung wird nicht mehr gekoppelt
         {
-            await Reply(s, new { ok = false, error = "token" });
-            return;
+            await Reply(s, new { ok = false, error = "old" });
+            return null;
         }
         // Nur ein Koppel-Fenster zur Zeit: sonst öffnet jedes Gerät im WLAN mit vielen Anfragen viele Fenster, und ein falscher Klick koppelt es
         if (Interlocked.CompareExchange(ref _pairing, 1, 0) != 0)
         {
             await Reply(s, new { ok = false, error = "busy" });
-            return;
+            return null;
         }
-        bool ok;
+        var ok = false;
+        string token;
+        Task<string?> next;
         try
         {
-            ok = await _askPair(name, Cert.PairCode(_fp, token));
+            var nonce = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+            await Reply(s, new { ok = true, nonce });
+            var line = await ReadLine(input).WaitAsync(TimeSpan.FromSeconds(15), _cts.Token);
+            token = (string?)JsonNode.Parse(line ?? "{}")?["token"] ?? "";
+            if (token.Length is < 32 or > 200 || !Settings.Hash(token).Equals(commit, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("token");
+            next = ReadLine(input);
+            using var gone = new CancellationTokenSource();
+            var ask = _askPair(name, Cert.PairCode(_fp, token, nonce), gone.Token);
+            if (await Task.WhenAny(ask, next) == ask) ok = await ask && !next.IsCompleted;
+            else gone.Cancel(); // Handy hat abgebrochen: Fenster zu, nichts speichern
         }
         finally
         {
+            // Jeder Versuch ohne Kopplung kostet eine Sekunde: sonst ließe sich der erste Schritt so lange wiederholen, bis der Zufall passt
+            if (!ok) await Task.Delay(1000);
             Interlocked.Exchange(ref _pairing, 0);
         }
         if (ok)
@@ -250,6 +269,7 @@ public sealed class Server : IDisposable
             App.Settings.Save();
         }
         await Reply(s, ok ? new { ok = true, name = Environment.MachineName } : (object)new { ok = false, error = "denied" });
+        return next;
     }
 
     private static async Task List(Stream s)

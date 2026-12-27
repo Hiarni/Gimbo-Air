@@ -10,8 +10,8 @@
                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         <TextBlock x:Name="Code" FontSize="40" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,18,0,22" />
         <UniformGrid Columns="2">
-            <Button x:Name="No" Margin="0,0,6,0" HorizontalAlignment="Stretch" Click="OnNo" />
-            <Button x:Name="Yes" Margin="6,0,0,0" HorizontalAlignment="Stretch" Style="{DynamicResource AccentButtonStyle}" Click="OnYes" IsDefault="True" />
+            <Button x:Name="No" Margin="0,0,6,0" HorizontalAlignment="Stretch" Click="OnNo" IsCancel="True" />
+            <Button x:Name="Yes" Margin="6,0,0,0" HorizontalAlignment="Stretch" Style="{DynamicResource AccentButtonStyle}" Click="OnYes" />
         </UniformGrid>
     </StackPanel>
 </Window>

@@ -37,7 +37,16 @@ class LiveTest {
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
         AirClient.connect(pc.host, pc.port, null).use { c ->
             assertEquals(pc.fingerprint, c.fingerprint)
-            assertTrue(c.call(JSONObject().put("op", "pair").put("name", "Testhandy").put("token", token)).getBoolean("ok"))
+            // Ohne Festlegung (alte App oder jemand dazwischen) und mit einem anderen Schlüssel als festgelegt: nicht gekoppelt
+            assertEquals("old", (runCatching { c.call(JSONObject().put("op", "pair").put("name", "Alt").put("token", token)) }.exceptionOrNull() as RemoteError).code)
+            c.pairStart("Testhandy", token)
+            assertTrue(runCatching { c.pairFinish("y".repeat(43)) }.isFailure)
+        }
+        Thread.sleep(1200) // nach einem Fehlversuch nimmt der PC erst nach einer Sekunde den nächsten an
+        AirClient.connect(pc.host, pc.port, null).use { c ->
+            val first = c.pairStart("Testhandy", token)
+            assertEquals(32, first.length)
+            c.pairFinish(token)
         }
         // Fremder Fingerabdruck: keine Verbindung; fremder Schlüssel: abgewiesen
         assertTrue(runCatching { AirClient.connect(pc.host, pc.port, "00".repeat(32)) }.isFailure)

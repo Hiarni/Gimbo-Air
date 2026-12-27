@@ -244,9 +244,20 @@ private fun AirApp(resumed: Int) {
                 pair = PairStep.Failed(t("Der PC antwortet nicht.", "The PC doesn't answer."))
                 return@thread
             }
+            val nonce = try {
+                cl.pairStart(Air.deviceName(ctx), pairToken)
+            } catch (e: java.io.IOException) {
+                cl.close()
+                pair = PairStep.Failed(when ((e as? RemoteError)?.code) {
+                    "token" -> t("Bitte zuerst Gimbo Air am PC aktualisieren.", "Please update Gimbo Air on the PC first.") // vor 1.5.0
+                    "busy" -> t("Am PC läuft gerade ein anderes Koppeln.", "The PC is busy pairing right now.")
+                    else -> t("Der PC antwortet nicht.", "The PC doesn't answer.")
+                })
+                return@thread
+            }
             pairClient = cl
-            pair = PairStep.Code(found, pairCode(cl.fingerprint, pairToken), null, false)
-            val ok = Air.requestPair(ctx, cl, pairToken)
+            pair = PairStep.Code(found, pairCode(cl.fingerprint, pairToken, nonce), null, false)
+            val ok = runCatching { cl.pairFinish(pairToken) }.isSuccess
             val now = pair as? PairStep.Code ?: return@thread // inzwischen abgebrochen
             if (!ok) {
                 pair = PairStep.Failed(t("Am PC abgelehnt oder keine Antwort.", "Declined on the PC or no answer."))

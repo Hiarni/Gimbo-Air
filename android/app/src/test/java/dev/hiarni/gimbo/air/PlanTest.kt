@@ -60,5 +60,5 @@ class PlanTest {
         assertEquals("datei.tar (PC).gz", conflictName("datei.tar.gz"))
     }
 
-    @Test fun koppelZahlWieAmPc() = assertEquals(7, pairCode("ab".repeat(32), "x".repeat(40)).length)
+    @Test fun koppelZahlWieAmPc() = assertEquals(7, pairCode("ab".repeat(32), "x".repeat(40), "00".repeat(16)).length)
 }

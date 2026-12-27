@@ -22,15 +22,18 @@ public partial class PairWindow : Window
         timer.Start();
     }
 
-    public static Task<bool> Ask(string device, string code)
+    /// <param name="gone">Handy hat abgebrochen oder ist weg: Fenster schließen.</param>
+    public static Task<bool> Ask(string device, string code, CancellationToken gone)
     {
 #if DEBUG
         // Für den Test ohne Handy (AirClientTest): Koppeln ohne Rückfrage
         if (Environment.GetEnvironmentVariable("GIMBO_AIR_AUTOPAIR") == "1") return Task.FromResult(true);
 #endif
         var w = new PairWindow(device, code);
+        // Kein Knopf reagiert auf die Eingabetaste: wer gerade tippt, wenn das Fenster kommt, soll nicht aus Versehen zulassen
         w.Show();
         w.Activate();
+        gone.Register(() => w.Dispatcher.BeginInvoke(w.Close));
         return w._result.Task;
     }
 

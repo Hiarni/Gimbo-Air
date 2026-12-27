@@ -28,9 +28,9 @@ const val UDP_PORT = 47821
 
 fun sha256Hex(b: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
-/** Vergleichszahl beim Koppeln; muss genau wie am PC (Cert.PairCode) gerechnet werden. */
-fun pairCode(fingerprint: String, token: String): String {
-    val h = MessageDigest.getInstance("SHA-256").digest("$fingerprint:$token".toByteArray())
+/** Vergleichszahl beim Koppeln; muss genau wie am PC (Cert.PairCode) gerechnet werden. [nonce] = Zufall vom PC aus [AirClient.pairStart]. */
+fun pairCode(fingerprint: String, token: String, nonce: String): String {
+    val h = MessageDigest.getInstance("SHA-256").digest("$fingerprint:$token:$nonce".toByteArray())
     val n = (((h[0].toLong() and 0xff) shl 24) or ((h[1].toLong() and 0xff) shl 16) or ((h[2].toLong() and 0xff) shl 8) or (h[3].toLong() and 0xff)) % 1_000_000
     return "%06d".format(n).let { it.substring(0, 3) + " " + it.substring(3) }
 }
@@ -121,6 +121,16 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
     }
 
     fun hello(token: String): JSONObject = call(JSONObject().put("op", "hello").put("token", token)).also { quickPut = it.optBoolean("now") }
+
+    /** Koppeln, Schritt 1: nur den Hash von [token] schicken (Festlegung), der PC antwortet mit Zufall für [pairCode]. */
+    fun pairStart(device: String, token: String): String =
+        call(JSONObject().put("op", "pair").put("name", device).put("commit", sha256Hex(token.toByteArray()))).getString("nonce")
+
+    /** Koppeln, Schritt 2: [token] aufdecken; blockiert, bis am PC jemand klickt. */
+    fun pairFinish(token: String) {
+        sock.soTimeout = 150_000
+        call(JSONObject().put("token", token))
+    }
 
     /** PC nimmt kleine Dateien ohne vorherige Rückfrage an (spart je Datei einmal hin und zurück). */
     private var quickPut = false

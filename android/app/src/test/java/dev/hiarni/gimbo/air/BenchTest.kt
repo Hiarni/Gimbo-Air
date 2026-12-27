@@ -70,7 +70,8 @@ class BenchTest {
         val pcDir = File(System.getProperty("gimbo.pcdir")!!).apply { listFiles()?.forEach { it.deleteRecursively() } } // nur leeren: der PC überwacht den Ordner selbst
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
         val fp = AirClient.connect(host, port, null).use { c ->
-            c.call(JSONObject().put("op", "pair").put("name", "Messhandy").put("token", token))
+            c.pairStart("Messhandy", token)
+            c.pairFinish(token)
             c.fingerprint
         }
 

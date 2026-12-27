@@ -29,11 +29,20 @@ public static class Cert
 
     public static string Fingerprint(X509Certificate2 cert) => Convert.ToHexStringLower(SHA256.HashData(cert.RawData));
 
-    /// <summary>Zahl zum Vergleichen beim Koppeln; das Handy rechnet sie gleich aus dem Fingerabdruck, den es sieht: sitzt jemand dazwischen, passen die Zahlen nicht.</summary>
-    public static string PairCode(string fingerprint, string token)
+    /// <summary>
+    /// Zahl zum Vergleichen beim Koppeln; das Handy rechnet sie gleich aus dem Fingerabdruck, den es sieht: sitzt jemand dazwischen, passen die Zahlen nicht.
+    /// Der Zufall des PCs kommt erst, nachdem sich das Handy auf seinen Schlüssel festgelegt hat: sonst ließe sich ein Schlüssel suchen, der dieselbe Zahl ergibt.
+    /// </summary>
+    public static string PairCode(string fingerprint, string token, string nonce)
     {
-        var h = SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint + ":" + token));
+        var h = SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint + ":" + token + ":" + nonce));
         var n = (((uint)h[0] << 24) | ((uint)h[1] << 16) | ((uint)h[2] << 8) | h[3]) % 1_000_000;
         return n.ToString("000000").Insert(3, " ");
+    }
+
+    /// <summary>Wirft, wenn die Zahl anders gerechnet wird als am Handy (dort prüft PairTest dieselben Werte; läuft mit --selfcheck).</summary>
+    public static void SelfCheck()
+    {
+        if (PairCode("ab12", "schluessel", "zufall") != "313 372") throw new InvalidOperationException("PairCode");
     }
 }

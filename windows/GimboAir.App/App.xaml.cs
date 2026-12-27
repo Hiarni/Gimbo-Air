@@ -59,6 +59,7 @@ public partial class App : Application
         {
             try
             {
+                Cert.SelfCheck();
                 SafePath.SelfCheck();
                 Recycle.SelfCheck();
                 Server.SelfCheck();
@@ -99,7 +100,7 @@ public partial class App : Application
             // Laufwerk fehlt gerade: der Server meldet es dem Handy, die Einstellungen zeigen den Ordner trotzdem
         }
         var cert = Cert.LoadOrCreate();
-        _server = new Server(cert, (name, code) => Dispatcher.InvokeAsync(() => PairWindow.Ask(name, code)).Task.Unwrap());
+        _server = new Server(cert, (name, code, gone) => Dispatcher.InvokeAsync(() => PairWindow.Ask(name, code, gone)).Task.Unwrap());
         _discovery = new Discovery(_server.Port, Cert.Fingerprint(cert));
         _tray = new Tray();
         _progress.Tick += (_, _) => ProgressToast.Tick();

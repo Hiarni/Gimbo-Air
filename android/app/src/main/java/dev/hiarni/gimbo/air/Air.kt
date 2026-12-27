@@ -156,13 +156,7 @@ object Air {
 
     fun newToken(): String = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
 
-    /** Am PC nachfragen (blockiert, bis der PC antwortet); true = der PC hat zugelassen. Gespeichert wird erst mit [confirmPair]. */
-    fun requestPair(ctx: Context, client: AirClient, token: String): Boolean = runCatching {
-        client.soTimeout(150_000)
-        client.call(JSONObject().put("op", "pair").put("name", deviceName(ctx)).put("token", token))
-        true
-    }.getOrDefault(false)
-
+    /** Erst speichern, wenn beide Seiten die Zahl bestätigt haben. */
     fun confirmPair(ctx: Context, found: FoundPc, token: String) {
         savePc(ctx, Pc(found.name, found.fingerprint, found.host, found.port, token))
         File(ctx.filesDir, "base.json").delete()
