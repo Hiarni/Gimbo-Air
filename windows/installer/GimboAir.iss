@@ -85,10 +85,11 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Gimbo Air"; Flags: uninsdeletevalue
 
 [UninstallDelete]
-; Legt das Programm selbst an: Senden-an-Eintrag und die beim Update getauschte EXE
+; Legt das Programm selbst an: Senden-an-Eintrag, die beim Update getauschte EXE und ein halber Update-Download
 Type: files; Name: "{usersendto}\Gimbo Air.lnk"
 Type: files; Name: "{app}\{#AppExe}.old"
 Type: files; Name: "{app}\{#AppExe}.new"
+Type: files; Name: "{app}\.gimbo-update-*"
 
 [Code]
 { Laufende Prozesse, deren EXE in Dir liegt, als Argumente fuer taskkill; eine portable Kopie an anderem Ort zaehlt nicht (wie Gimbo Converter) }
