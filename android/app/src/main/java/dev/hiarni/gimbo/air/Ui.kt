@@ -105,6 +105,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -156,6 +157,10 @@ fun isWide(): Boolean = windowDp().let { (w, h) -> w >= 840 || w >= 600 && w > h
 /** Wenig Höhe (Handy quer): Titel und Symbole kleiner, damit der Inhalt Platz hat. */
 @Composable
 fun isLow(): Boolean = windowDp().second < 480
+
+/** Schmales Handy quer: senkrechte Leisten enger, sonst passt der unterste Knopf nicht mehr hin. */
+@Composable
+private fun isTight(): Boolean = windowDp().second < 380
 
 /** Systemleisten und Kamera-Aussparung (Notch), ohne Tastatur; im Querformat liegen sie seitlich. */
 val Safe: WindowInsets @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
@@ -700,6 +705,7 @@ fun SelectionHeader(count: Int, onClose: () -> Unit, onAll: () -> Unit) {
 @Composable
 fun SelectionBar(count: Int, onShare: () -> Unit, onCopy: () -> Unit, onMove: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, vertical: Boolean = false) {
     val c = MaterialTheme.colorScheme
+    val tight = vertical && isTight()
     val buttons = @Composable {
         for ((ic, label, action) in listOf(
             Triple(Ic.Share, t("Teilen", "Share"), onShare),
@@ -716,14 +722,14 @@ fun SelectionBar(count: Int, onShare: () -> Unit, onCopy: () -> Unit, onMove: ()
                 val tint = if (!enabled) c.background.copy(alpha = 0.35f) else if (ic == Ic.Trash) Coral else c.background
                 Icon(ic, label, tint = tint, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.height(4.dp))
-                Text(label, fontSize = 10.5.sp, color = if (enabled) c.background else c.background.copy(alpha = 0.35f))
+                Text(label, fontSize = 10.5.sp, lineHeight = if (tight) 13.sp else TextUnit.Unspecified, color = if (enabled) c.background else c.background.copy(alpha = 0.35f))
             }
         }
     }
     if (vertical) Column(
         Modifier.fillMaxHeight().clip(RoundedCornerShape(26.dp, 0.dp, 0.dp, 26.dp)).background(c.onBackground)
-            .windowInsetsPadding(Safe.only(WindowInsetsSides.End + WindowInsetsSides.Bottom)).padding(6.dp, 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+            .windowInsetsPadding(Safe.only(WindowInsetsSides.End + WindowInsetsSides.Bottom)).verticalScroll(rememberScrollState()).padding(6.dp, if (tight) 6.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (tight) 2.dp else 14.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
     ) { buttons() }
     else Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp, 26.dp, 0.dp, 0.dp)).background(c.onBackground)
@@ -1397,14 +1403,14 @@ fun SideBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: (() -> Unit)?) = Row(Modifier
     val c = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxHeight().background(c.surface).windowInsetsPadding(Safe.only(WindowInsetsSides.Start + WindowInsetsSides.Bottom))
-            .width(96.dp).padding(vertical = 14.dp),
+            .width(96.dp).padding(vertical = if (isTight()) 8.dp else 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (onAdd != null) AddButton(onAdd) else Spacer(Modifier.height(58.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (isTight()) 4.dp else 10.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
             for ((tb, ic, label) in tabs) NavItem(tb == tab, ic, label) { onTab(tb) }
         }
-        Spacer(Modifier.height(58.dp))
+        if (!isTight()) Spacer(Modifier.height(58.dp))
     }
     Box(Modifier.fillMaxHeight().width(1.dp).background(c.outlineVariant))
 }
