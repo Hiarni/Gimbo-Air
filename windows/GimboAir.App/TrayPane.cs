@@ -76,7 +76,7 @@ public class TrayPane : Window
     {
         var area = SystemParameters.WorkArea; // über der Taskleiste, rechts unten wie die Windows-Flyouts
         Left = area.Right - ActualWidth - 12;
-        Top = area.Bottom - ActualHeight - 12;
+        Top = Math.Max(area.Top, area.Bottom - ActualHeight - 12); // 1280 × 720 bei 150 %: nicht über den oberen Rand
     }
 
     /// <summary>Links oberhalb des Mauszeigers (Bildschirmpixel), im Arbeitsbereich.</summary>

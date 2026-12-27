@@ -62,6 +62,7 @@ public partial class SettingsWindow : Window
         ShowDevices();
         ShowUpdate();
         BuildChangelog();
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width - 40); // z. B. 1920 × 1080 bei 200 %: 960 breit
         MaxHeight = SystemParameters.WorkArea.Height - 40; // kleiner Bildschirm: lieber blättern als darüber hinaus
         App.UpdateChanged += OnUpdateChanged;
         Closed += (_, _) => App.UpdateChanged -= OnUpdateChanged;
