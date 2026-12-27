@@ -36,6 +36,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +60,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent { AirTheme { AirApp(resumed.intValue) } }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        enableEdgeToEdge() // Hell/Dunkel gewechselt: Uhr und Symbole in der Statusleiste wieder lesbar
     }
 
     override fun onResume() {
@@ -98,9 +105,9 @@ private fun AirApp(resumed: Int) {
     var pair by remember { mutableStateOf<PairStep>(PairStep.Start) }
     val pc = remember(resumed, status.phase, pair) { Air.pc(ctx) }
     val storage = remember(resumed) { Air.hasStorage(ctx) }
-    var tab by remember { mutableStateOf(Tab.Files) }
+    var tab by rememberSaveable { mutableStateOf(Tab.Files) } // auch, wenn Android die App bei offener Dateiauswahl beendet
     var root by remember(resumed) { mutableStateOf(Air.folder(ctx)) }
-    var dir by remember(root) { mutableStateOf(root) }
+    var dir by rememberSaveable(root, stateSaver = Saver<File, String>({ it.path }, { File(it) })) { mutableStateOf(root) }
     var filter by remember { mutableStateOf(Filter.All) }
     var picking by remember { mutableStateOf<Pick?>(null) }
     var selected by remember { mutableStateOf<Set<File>>(emptySet()) }
@@ -217,7 +224,11 @@ private fun AirApp(resumed: Int) {
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris: List<Uri> ->
         val target = dir
         thread {
-            uris.forEach { u -> runCatching { ctx.contentResolver.openInputStream(u)?.let { Air.store(ctx).import(target, displayName(ctx, u), it) } } }
+            val failed = uris.count { u -> runCatching { Air.store(ctx).import(target, displayName(ctx, u), ctx.contentResolver.openInputStream(u)!!) }.isFailure }
+            (ctx as MainActivity).runOnUiThread {
+                edits++ // gleich zeigen, auch wenn der PC gerade nicht da ist
+                if (failed > 0) Toast.makeText(ctx, notTaken(failed), Toast.LENGTH_LONG).show()
+            }
             Air.sync(ctx.applicationContext)
         }
     }
@@ -495,15 +506,28 @@ private fun pickTop(p: Pick, root: File): File =
     if (p.mode == PickFor.Copy || p.mode == PickFor.Move) root else Environment.getExternalStorageDirectory()
 
 /** Teilen: Ordner geben alle Dateien darin weiter. */
-private fun share(ctx: android.content.Context, items: Set<File>) {
-    val files = items.flatMap { f -> if (f.isDirectory) f.walkTopDown().onEnter { !it.name.startsWith(".gimbo") }.filter { it.isFile }.toList() else listOf(f) }
-    if (files.isEmpty()) return
+private fun share(ctx: android.content.Context, items: Set<File>) = thread {
+    val files = outermost(items).asSequence().flatMap { f -> if (f.isDirectory) f.walkTopDown().onEnter { !it.name.startsWith(".gimbo") }.filter { it.isFile } else sequenceOf(f) }
+        .take(MAX_SHARE + 1).toList()
+    val main = ctx as MainActivity
+    if (files.size > MAX_SHARE) main.runOnUiThread {
+        Toast.makeText(ctx, t("Höchstens $MAX_SHARE Dateien auf einmal teilen", "Share at most $MAX_SHARE files at once"), Toast.LENGTH_LONG).show()
+    }
+    if (files.isEmpty() || files.size > MAX_SHARE) return@thread
     val uris = ArrayList(files.map { FileProvider.getUriForFile(ctx, ctx.packageName + ".files", it) })
     val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
     else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
     val type = files.map { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.extension.lowercase()) ?: "*/*" }.distinct().singleOrNull() ?: "*/*"
-    ctx.startActivity(Intent.createChooser(send.setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+    main.runOnUiThread {
+        runCatching { ctx.startActivity(Intent.createChooser(send.setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)) }
+            .onFailure { Toast.makeText(ctx, t("Teilen ging nicht", "Sharing didn't work"), Toast.LENGTH_LONG).show() }
+    }
 }
+
+/** Android reicht die Adressen in höchstens 1 MB weiter (jede steht zweimal darin); mehr beendet die App. */
+private const val MAX_SHARE = 500
+
+private fun notTaken(n: Int) = t("$n konnte nicht übernommen werden", "$n could not be taken over")
 
 /** Name einer fremden Datei; manche Apps liefern keinen oder einen ohne Endung, dann hilft der Dateityp. */
 private fun displayName(ctx: android.content.Context, u: Uri): String {
@@ -529,7 +553,7 @@ class ShareActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = applicationContext
         val i = intent ?: Intent()
-        val uris = sharedUris(i)
+        val (uris, foreign) = sharedUris(i).partition { shareable(it.scheme, it.authority, packageName) }
         val text = i.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { uris.isEmpty() && it.isNotBlank() }
         if (!Air.hasStorage(app) || (uris.isEmpty() && text == null)) {
             val msg = if (!Air.hasStorage(app)) t("Erst Gimbo Air öffnen und einrichten", "Open and set up Gimbo Air first") else t("Nichts zum Übernehmen dabei", "Nothing to take over")
@@ -544,11 +568,11 @@ class ShareActivity : ComponentActivity() {
         // Erst nach dem Kopieren schließen: das Leserecht für fremde content://-Adressen endet mit finish()
         thread {
             val store = Air.store(app)
-            var failed = uris.count { u -> runCatching { store.import(store.root, displayName(app, u), contentResolver.openInputStream(u)!!) }.isFailure }
+            var failed = foreign.size + uris.count { u -> runCatching { store.import(store.root, displayName(app, u), contentResolver.openInputStream(u)!!) }.isFailure }
             if (text != null && runCatching { store.import(store.root, textFileName(i.getStringExtra(Intent.EXTRA_SUBJECT), text, System.currentTimeMillis()), text.byteInputStream()) }.isFailure) failed++
             Air.syncSoon(app)
             runOnUiThread {
-                if (failed > 0) Toast.makeText(app, t("$failed konnte nicht übernommen werden", "$failed could not be taken over"), Toast.LENGTH_LONG).show()
+                if (failed > 0) Toast.makeText(app, notTaken(failed), Toast.LENGTH_LONG).show()
                 finish()
             }
         }
@@ -561,6 +585,8 @@ class ShareActivity : ComponentActivity() {
             Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
             else -> emptyList()
         }
+        // Geteilter Link mit Vorschaubild: das Bild gehört nur zur Anzeige, gemeint ist der Text
+        if (extra.isEmpty() && i.type?.startsWith("text/") == true && !i.getStringExtra(Intent.EXTRA_TEXT).isNullOrBlank()) return emptyList()
         val clip = i.clipData?.let { c -> (0 until c.itemCount).mapNotNull { c.getItemAt(it).uri } }.orEmpty()
         return (extra + clip).distinct()
     }

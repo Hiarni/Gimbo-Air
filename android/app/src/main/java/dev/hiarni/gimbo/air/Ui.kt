@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
@@ -55,6 +56,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -481,12 +483,18 @@ fun Explorer(
     }
     val entries = found ?: level ?: emptyList()
     val cols by rememberUpdatedState(columns)
+    // Jeder Ordner beginnt oben, zurück im übergeordneten steht man wieder, wo man war
+    val spots = remember { HashMap<String, LazyGridState>() }
+    val grid = remember(dir.path) {
+        spots.keys.removeAll { it.startsWith(dir.path + "/") }
+        spots.getOrPut(dir.path) { LazyGridState() }
+    }
     val fab = !isWide() // quer sitzt „+“ in der Seitenleiste
     BoxWithConstraints {
     // Breiter als ein Handy hochkant: mehr Spalten bei gleicher Kachelgröße, die Zoomstufe bleibt; die Liste wird zweispaltig
     val shown = if (columns == 1) (if (maxWidth >= 720.dp) 2 else 1) else maxOf(columns, (columns * maxWidth.value / 392f).roundToInt())
     LazyVerticalGrid(
-        GridCells.Fixed(shown), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, if (fab) 96.dp else 24.dp),
+        GridCells.Fixed(shown), state = grid, contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, if (fab) 96.dp else 24.dp),
         // Zwei Finger zoomen das Raster; ganze Fläche, sonst greift der Fingerzoom nur auf den Kacheln
         modifier = Modifier.fillMaxSize().pointerInput(Unit) {
             awaitEachGesture {
@@ -1127,7 +1135,7 @@ fun FolderPicker(
         )
         val wide = isWide()
         Row(Modifier.weight(1f)) {
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(Modifier.weight(1f), remember(dir) { LazyListState() }, contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (dir != top) item { Card(onClick = { onOpen(dir.parentFile!!) }) { Text(".. " + t("nach oben", "up"), color = c.onSurfaceVariant) } }
             items(subs) { f ->
                 Card(onClick = { onOpen(f) }) {

@@ -128,6 +128,41 @@ class FolderStoreTest {
         assertEquals("Foto.jpg", got("Foto.jpg"))
     }
 
+    @Test fun ordnerUndInhaltZusammenGewaehlt() {
+        val urlaub = File(root, "Urlaub")
+        val items = listOf(urlaub, file("Urlaub/Urlaub 1.jpg"), file("Urlaub-Liste.pdf"), file("Urlaub/a/Urlaub 2.jpg"))
+        val ziel = File(root, "Ziel").apply { mkdirs() }
+        store.copy(items, ziel)
+        assertEquals(setOf("Ziel/Urlaub/Urlaub 1.jpg", "Ziel/Urlaub/a/Urlaub 2.jpg", "Ziel/Urlaub-Liste.pdf"), store.list().keys.filter { it.startsWith("Ziel/") }.toSet())
+        store.delete(items)
+        assertEquals(3, store.list().size) // nur noch die Kopien
+    }
+
+    @Test fun abgebrochenesHinzufuegenHinterlaesstNichts() {
+        val kaputt = object : java.io.InputStream() {
+            var n = 0
+            override fun read(): Int = if (n++ < 1000) 1 else throw IOException("Speicher voll")
+        }
+        assertTrue(runCatching { store.import(root, "video.mp4", kaputt) }.isFailure)
+        assertEquals(0, root.list()!!.size)
+        // Kopieren geht denselben Weg; ein Rest nach App-Ende verschwindet nach einer Woche
+        val rest = file(".gimbo-in-1").apply { setLastModified(System.currentTimeMillis() - 8 * 86_400_000L) }
+        val frisch = file(".gimbo-in-2")
+        store.list()
+        assertFalse(rest.exists())
+        assertTrue(frisch.exists())
+        val q = file("alt.txt", "x").apply { setLastModified(1_000_000_000) }
+        store.copy(listOf(q), File(root, "b"))
+        assertEquals(1_000_000_000, File(root, "b/alt.txt").lastModified())
+    }
+
+    @Test fun nurFremdeInhalteAnnehmen() {
+        val own = "dev.hiarni.gimbo.air"
+        assertTrue(shareable("content", "com.android.providers.media", own))
+        assertTrue(shareable("content", "10@com.whatsapp.provider.media", own))
+        listOf("file" to null, "content" to "$own.files", "content" to "0@$own.files", "content" to null, null to null).forEach { (s, a) -> assertFalse("$s $a", shareable(s, a, own)) }
+    }
+
     @Test fun zeitenWieFile() {
         val times = listOf(1_734_200_000_000L, 1_734_200_000_123L, 1_734_200_001_999L, 1_734_200_002_500L)
         times.forEachIndexed { i, ms -> file("z/$i.txt").setLastModified(ms) }

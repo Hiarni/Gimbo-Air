@@ -23,7 +23,7 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     override fun list(): Map<String, Meta> {
         val week = System.currentTimeMillis() - 7 * 86_400_000L
         return scan(root, ".gimbo") { file, attrs ->
-            if (file.fileName.toString().startsWith(".gimbo-part-") && attrs.lastModifiedTime().toMillis() < week) runCatching { Files.delete(file) }
+            if (file.fileName.toString().let { it.startsWith(".gimbo-part-") || it.startsWith(".gimbo-in-") } && attrs.lastModifiedTime().toMillis() < week) runCatching { Files.delete(file) }
         }
     }
 
@@ -95,15 +95,20 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     fun import(dir: File, name: String, src: InputStream): File {
         dir.mkdirs()
         val f = free(dir, safeName(name))
-        val part = File(dir, ".gimbo-in-${System.nanoTime()}")
+        place(src, f)
+        changed(f)
+        return f
+    }
+
+    /** Erst unter eigenem Namen schreiben, dann umbenennen: bricht es ab (Speicher voll, App beendet), geht keine halbe Datei an den PC. */
+    private fun place(src: InputStream, to: File) {
+        val part = File(to.parentFile, ".gimbo-in-${System.nanoTime()}")
         try {
             src.use { i2 -> FileOutputStream(part).use { i2.copyTo(it, 256 * 1024) } }
-            if (!part.renameTo(f)) throw IOException("Ablegen fehlgeschlagen: $name")
+            if (!part.renameTo(to)) throw IOException("Ablegen fehlgeschlagen: ${to.name}")
         } finally {
             part.delete()
         }
-        changed(f)
-        return f
     }
 
     /** Fremder Name so angepasst, dass Windows und der Abgleich ihn annehmen (sonst käme die Datei nie am PC an). */
@@ -147,14 +152,14 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     }
 
     /** Dateien und Ordner (mit allem darin) nach [dir] kopieren, ohne etwas zu überschreiben; auch von außerhalb des Air-Ordners. */
-    fun copy(items: List<File>, dir: File) = items.forEach { f ->
+    fun copy(items: List<File>, dir: File) = outermost(items).forEach { f ->
         if (f.isDirectory && dir.startsWith(f)) throw IOException("Ordner in sich selbst")
         val to = free(dir, f.name, f.isDirectory)
         f.walkTopDown().onEnter { !it.name.startsWith(".gimbo") }.forEach { s ->
             val t = File(to, s.relativeTo(f).path)
             if (s.isDirectory) t.mkdirs() else if (!s.name.startsWith(".gimbo")) {
                 t.parentFile?.mkdirs()
-                s.copyTo(t)
+                place(FileInputStream(s), t)
                 t.setLastModified(s.lastModified())
                 changed(t)
             }
@@ -162,7 +167,7 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     }
 
     /** Innerhalb des Air-Ordners verschieben (Umbenennen, also sofort); gleicher Name im Ziel bekommt „(2)“. */
-    fun move(items: List<File>, dir: File) = items.forEach { f ->
+    fun move(items: List<File>, dir: File) = outermost(items).forEach { f ->
         if (f.parentFile == dir) return@forEach
         if (f.isDirectory && dir.startsWith(f)) throw IOException("Ordner in sich selbst")
         dir.mkdirs()
@@ -173,13 +178,23 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     }
 
     /** In den Papierkorb (Ordner mit allem darin); am PC landet es beim Abgleich im Windows-Papierkorb. */
-    fun delete(items: List<File>) = items.forEach { trash(it.relativeTo(root).invariantSeparatorsPath) }
+    fun delete(items: List<File>) = outermost(items).forEach { trash(it.relativeTo(root).invariantSeparatorsPath) }
 
     private companion object {
         val BAD = Regex("[\\\\/:*?\"<>|\\x00-\\x1f]")
         val RESERVED = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
     }
 }
+
+/** Ohne das, was in einem ebenfalls gewählten Ordner liegt (Suche › „Alle“ liefert beides): es geht mit dem Ordner mit. */
+fun outermost(items: Collection<File>): List<File> {
+    val all = items.toHashSet()
+    return items.filter { f -> generateSequence(f.parentFile) { it.parentFile }.none { it in all } }
+}
+
+/** Nur Dateien anderer Apps annehmen: über file:// oder die eigene Adresse ließen sich sonst private Dateien (Kopplung) in den Air-Ordner holen. */
+fun shareable(scheme: String?, authority: String?, own: String): Boolean =
+    scheme == "content" && authority?.substringAfterLast('@').let { it != null && it != own && !it.startsWith("$own.") }
 
 /** Name für eine geteilte Datei: fehlt die Endung, kommt sie vom Dateityp ([ext]). */
 fun withExtension(name: String?, ext: String?): String {
