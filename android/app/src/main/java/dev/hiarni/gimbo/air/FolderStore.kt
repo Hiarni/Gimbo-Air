@@ -207,6 +207,21 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     }
 }
 
+/**
+ * Gemerkter Stand für den Ordner [store] und den PC-Ordner [pc], samt Kennung zum Sichern; null = Ordner nicht da.
+ * Anderer Ordner auf einer Seite: leerer Stand, also neu zusammenführen und nichts löschen.
+ */
+fun openBase(f: File, store: FolderStore, pc: String): Pair<String, MutableMap<String, Base>>? {
+    val known = store.root.isDirectory
+    val mark = store.open() ?: return null
+    if (!known) f.delete() // gerade neu angelegt: der Stand gehört zu einem anderen
+    val old = "$pc|${store.root.path}" // Stand bis 1.4.0, ohne Kennung: nur, wenn noch etwas davon da ist
+    val fid = "$old|$mark"
+    val base = BaseFile.load(f, fid)
+    if (base.isEmpty()) BaseFile.load(f, old).takeIf { m -> m.keys.any { File(store.root, it).exists() } }?.let { base += it }
+    return fid to base
+}
+
 private val JUNK = setOf("desktop.ini", "thumbs.db", ".ds_store")
 
 /** Hilfsdateien von Windows, macOS und Office: gleicht der PC nie ab (dort SafePath.Ignored), also hier auch nicht. */

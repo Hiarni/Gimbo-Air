@@ -188,6 +188,38 @@ class FolderStoreTest {
         }
     }
 
+    /** Stand laden: gilt nur für genau diesen Ordner; der Stand von 1.4.0 (ohne Kennung) wird übernommen, aber nicht für einen neu angelegten. */
+    @Test fun standGiltNurFuerDiesenOrdner() {
+        val f = File(root.parentFile, root.name + "-base.json")
+        val weg = File(root.parentFile, root.name + "-alt")
+        val alt = mapOf("a.txt" to Base(1, 2, 3))
+        try {
+            file("a.txt")
+            BaseFile.save(f, "pc|${root.path}", alt)
+            val (fid, base) = openBase(f, store, "pc")!!
+            assertEquals(alt, base)
+            BaseFile.save(f, fid, base)
+            assertEquals(alt, openBase(f, FolderStore(root), "pc")!!.second)
+            assertEquals(0, openBase(f, FolderStore(root), "pc2")!!.second.size)
+            // Umbenannt, dann legt „Hinzufügen“ den Ordner neu an: mit neuem Stand und mit dem von 1.4.0
+            for (id in listOf(fid, "pc|${root.path}")) {
+                BaseFile.save(f, id, alt)
+                assertTrue(root.renameTo(weg))
+                file("neu.txt")
+                assertEquals(0, openBase(f, FolderStore(root), "pc")!!.second.size)
+                root.deleteRecursively()
+                // Vom Abgleich selbst neu angelegt, dann bricht das WLAN ab: auch beim nächsten Mal nicht
+                assertEquals(0, openBase(f, FolderStore(root), "pc")!!.second.size)
+                assertFalse(f.exists())
+                root.deleteRecursively()
+                assertTrue(weg.renameTo(root))
+            }
+        } finally {
+            f.delete()
+            weg.deleteRecursively()
+        }
+    }
+
     @Test fun nurFremdeInhalteAnnehmen() {
         val own = "dev.hiarni.gimbo.air"
         assertTrue(shareable("content", "com.android.providers.media", own))

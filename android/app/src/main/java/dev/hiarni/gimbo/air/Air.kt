@@ -274,13 +274,9 @@ object Air {
                     prefs(ctx).edit().putString("name", hello.getString("name")).apply()
                 }
                 val store = store(ctx)
-                val known = store.root.isDirectory
-                val mark = store.open() ?: return _status.update { it.copy(phase = Phase.NoFolder) }
                 store.purge(binDays(ctx))
-                val old = hello.getString("fid") + "|" + store.root.path // so bis 1.4.0
-                val fid = "$old|$mark" // anderer Ordner auf einer Seite: neu zusammenführen
                 val baseFile = File(ctx.filesDir, "base.json")
-                val base = BaseFile.load(baseFile, fid, old.takeIf { known })
+                val (fid, base) = openBase(baseFile, store, hello.getString("fid")) ?: return _status.update { it.copy(phase = Phase.NoFolder) }
                 _status.update { it.copy(phase = Phase.Syncing) }
                 val more = {
                     (connect(ctx, pc) ?: throw IOException("PC weg")).apply {

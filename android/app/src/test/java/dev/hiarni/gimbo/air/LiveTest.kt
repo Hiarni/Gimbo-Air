@@ -71,14 +71,14 @@ class LiveTest {
 
         val log = ArrayList<String>()
         /** [before] läuft nach der Liste des PCs, vor dem Übertragen. */
-        fun sync(force: Boolean = false, before: () -> Unit = {}): SyncResult = AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+        fun sync(force: Boolean = false, own: Set<String> = emptySet(), before: () -> Unit = {}): SyncResult = AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
             val fid = c.hello(token).getString("fid")
             val base = BaseFile.load(baseFile, fid)
             Syncer(c, object : Store by store { override fun list() = store.list().also { before() } }, base, object : SyncListener {
                 override fun skipped(path: String, reason: String) {
                     synchronized(log) { log += "$path: $reason" }
                 }
-            }, { AirClient.connect(pc.host, pc.port, pc.fingerprint).also { it.hello(token) } }) { BaseFile.save(baseFile, fid, base) }.run(force)
+            }, { AirClient.connect(pc.host, pc.port, pc.fingerprint).also { it.hello(token) } }) { BaseFile.save(baseFile, fid, base) }.run(force, own)
         }
 
         // 1. Erstes Treffen: beide Seiten haben Dateien, eine davon gleich
@@ -196,9 +196,16 @@ class LiveTest {
         assertEquals(content(pcDir), content(phoneDir))
         // Am Handy nur groß/klein umbenannt: der PC zeigt den neuen Namen
         assertTrue(File(phoneDir, "offen.txt").renameTo(File(phoneDir, "Offen.txt")))
-        sync()
+        sync(own = setOf("offen.txt"))
         assertTrue("Offen.txt" in pcDir.list()!!)
         assertEquals(content(pcDir), content(phoneDir))
+        // Ordner auf beiden Seiten verschieden geschrieben, neue Datei vom PC: beim zweiten Mal nichts zu tun
+        File(phoneDir, "Zug").mkdirs()
+        File(pcDir, "zug/neu.txt").apply { parentFile!!.mkdirs() }.writeText("vom PC")
+        sync()
+        assertEquals("vom PC", File(phoneDir, "Zug/neu.txt").readText())
+        assertEquals(0, sync().let { it.up + it.down + it.deleted })
+        File(pcDir, "zug").deleteRecursively()
         // Air-Ordner am PC weg (Stick abgezogen): eine Löschung gilt nicht als erledigt
         AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
             c.hello(token)

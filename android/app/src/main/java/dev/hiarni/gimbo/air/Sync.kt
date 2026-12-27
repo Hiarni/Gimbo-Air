@@ -82,9 +82,9 @@ fun <T> outside(files: Map<String, T>, dirs: List<String>): Map<String, T> = fil
 /**
  * Weder Windows noch der Speicher am Handy unterscheiden Groß und Klein: „IMG_1.JPG“ am PC ist „IMG_1.jpg“ am Handy, also unter dem Namen vom Handy vergleichen
  * (gibt es sie dort nicht mehr, unter dem gemerkten). Gemerktes mit alter Schreibweise zieht in [base] mit um.
- * Ausnahme: am Handy nur groß/klein umbenannt, am PC unverändert. Das bleibt „alt löschen, neu hochladen“, sonst bekäme der PC den neuen Namen nie.
+ * Ausnahme: in der App nur groß/klein umbenannt ([renamed]), am PC unverändert. Das bleibt „alt löschen, neu hochladen“, sonst bekäme der PC den neuen Namen nie.
  */
-fun sameSpelling(remote: Map<String, Meta>, local: Map<String, Meta>, base: MutableMap<String, Base>): Map<String, Meta> {
+fun sameSpelling(remote: Map<String, Meta>, local: Map<String, Meta>, base: MutableMap<String, Base>, renamed: Set<String> = emptySet()): Map<String, Meta> {
     if (remote.keys.all { it in local }) return remote
     val here = local.keys.filter { it !in remote }.associateBy { it.lowercase() }
     val known = base.keys.filter { it !in remote }.associateBy { it.lowercase() }
@@ -93,8 +93,8 @@ fun sameSpelling(remote: Map<String, Meta>, local: Map<String, Meta>, base: Muta
         val low = p.lowercase()
         val b = if (p in base) p else known[low]
         val l = here[low] ?: return@mapKeys b ?: p
-        if (b == p && !changed(r, base.getValue(p))) return@mapKeys p
-        if (b != null && b != l && b !in local) base[l] = base.remove(b)!!
+        if (b == p && p.within(renamed) && !changed(r, base.getValue(p))) return@mapKeys p
+        if (b != null && b !in local && l !in base) base[l] = base.remove(b)!!
         l
     }
 }
@@ -168,7 +168,7 @@ class Syncer(
     fun run(allowMassDelete: Boolean = false, ownDeletes: Set<String> = emptySet()): SyncResult {
         val listed = client.list()
         val local = store.list()
-        val remote = sameSpelling(listed, local, base)
+        val remote = sameSpelling(listed, local, base, ownDeletes)
         val shut = client.unread
         val plan = if (shut.isEmpty()) plan(remote, local, base, allowMassDelete, ownDeletes)
         else plan(outside(remote, shut), outside(local, shut), outside(base, shut), allowMassDelete, ownDeletes)

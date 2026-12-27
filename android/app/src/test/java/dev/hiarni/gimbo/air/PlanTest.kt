@@ -29,9 +29,9 @@ class PlanTest {
 
     /** „IMG_1.JPG“ am PC und „IMG_1.jpg“ am Handy sind dieselbe Datei. */
     @Test fun grossUndKleinGeschrieben() {
-        fun acts(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, Base>): List<Act> {
+        fun acts(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, Base>, renamed: Set<String> = emptySet()): List<Act> {
             val bs = HashMap(base)
-            return plan(sameSpelling(remote, local, bs), local, bs).acts
+            return plan(sameSpelling(remote, local, bs, renamed), local, bs).acts
         }
         val neu = Meta(11, 500)
         // Erstes Treffen: gleich groß übernehmen, sonst Konflikt; ganz Neues bleibt neu
@@ -43,9 +43,12 @@ class PlanTest {
         assertEquals(listOf(Act.Download("a.jpg")), acts(mapOf("A.JPG" to neu), mapOf("a.jpg" to m), mapOf("a.jpg" to b)))
         assertEquals(listOf(Act.DeleteRemote("a.jpg")), acts(mapOf("A.JPG" to m), emptyMap(), mapOf("a.jpg" to b)))
         assertEquals(listOf(Act.DeleteLocal("a.jpg")), acts(emptyMap(), mapOf("a.jpg" to m), mapOf("a.jpg" to b)))
-        // Am Handy nur groß/klein umbenannt: der PC bekommt den neuen Namen; hat er die Datei inzwischen geändert, kommt erst die Änderung
-        assertEquals(setOf(Act.DeleteRemote("a.jpg"), Act.Upload("A.jpg")), acts(mapOf("a.jpg" to m), mapOf("A.jpg" to m), mapOf("a.jpg" to b)).toSet())
-        assertEquals(listOf(Act.Download("A.jpg")), acts(mapOf("a.jpg" to neu), mapOf("A.jpg" to m), mapOf("a.jpg" to b)))
+        // Neue PC-Datei landet am Handy im anders geschriebenen Ordner, gemerkt unter dem PC-Namen: nichts zu tun, auch wenn beide Schreibweisen gemerkt sind
+        assertEquals(emptyList<Act>(), acts(mapOf("fotos/b" to m), mapOf("Fotos/b" to m), mapOf("fotos/b" to b)))
+        assertEquals(listOf(Act.Forget("fotos/b")), acts(mapOf("fotos/b" to m), mapOf("Fotos/b" to m), mapOf("fotos/b" to Base(9, 9, 9), "Fotos/b" to b)))
+        // In der App nur groß/klein umbenannt: der PC bekommt den neuen Namen; hat er die Datei inzwischen geändert, kommt erst die Änderung
+        assertEquals(setOf(Act.DeleteRemote("a.jpg"), Act.Upload("A.jpg")), acts(mapOf("a.jpg" to m), mapOf("A.jpg" to m), mapOf("a.jpg" to b), setOf("a.jpg")).toSet())
+        assertEquals(listOf(Act.Download("A.jpg")), acts(mapOf("a.jpg" to neu), mapOf("A.jpg" to m), mapOf("a.jpg" to b), setOf("a.jpg")))
         assertEquals(setOf("x"), outside(mapOf("zu/a" to 1, "x" to 1), listOf("Zu")).keys)
     }
 
