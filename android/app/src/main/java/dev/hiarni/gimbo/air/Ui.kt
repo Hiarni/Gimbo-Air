@@ -103,7 +103,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -152,7 +155,7 @@ private fun windowDp(): Pair<Float, Float> {
 
 /** Querformat oder Tablet: Seitenleiste statt unterer Leiste, Knöpfe neben dem Inhalt (wie Gimbo Kalender). */
 @Composable
-fun isWide(): Boolean = windowDp().let { (w, h) -> w >= 840 || w >= 600 && w > h }
+fun isWide(): Boolean = windowDp().let { (w, h) -> w >= 840 || w >= 480 && w > h }
 
 /** Wenig Höhe (Handy quer): Titel und Symbole kleiner, damit der Inhalt Platz hat. */
 @Composable
@@ -161,6 +164,36 @@ fun isLow(): Boolean = windowDp().second < 480
 /** Schmales Handy quer: senkrechte Leisten enger, sonst passt der unterste Knopf nicht mehr hin. */
 @Composable
 private fun isTight(): Boolean = windowDp().second < 380
+
+/** Wenig Platz für die Schriftgröße (kleines Handy, große Systemschrift, geteilter Bildschirm): Schmuck weglassen, Wichtiges zuerst. */
+@Composable
+private fun isCramped(): Boolean = windowDp().second < 600 * LocalDensity.current.fontScale
+
+/** Breite der Knopfspalte neben dem Inhalt; auf kleinen Handys schmäler, sonst bleibt links zu wenig. */
+@Composable
+private fun sideWidth(): Dp = if (windowDp().first < 760) 220.dp else 300.dp
+
+/** Schmal für die Schriftgröße: Knöpfe gehören unter den Text statt daneben, sonst bricht er mitten im Wort um. */
+@Composable
+private fun isNarrow(dp: Int): Boolean = windowDp().first < dp * LocalDensity.current.fontScale
+
+/** Überschrift einer Karte: ein einzelnes langes Wort wird kleiner, statt mitten im Wort umzubrechen. */
+@Composable
+private fun CardTitle(text: String) = BasicText(
+    text, maxLines = if (' ' in text) 2 else 1,
+    style = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp),
+    autoSize = TextAutoSize.StepBased(minFontSize = with(LocalDensity.current) { 10.dp.toSp() }, maxFontSize = 14.sp),
+)
+
+/** Beschriftung unter einem Leisten-Symbol: bleibt immer einzeilig und ganz lesbar, auch bei größter Systemschrift. */
+@Composable
+private fun BarLabel(text: String, color: Color, size: Float) {
+    val (min, max) = with(LocalDensity.current) { 8.dp.toSp() to minOf(size.sp.toPx(), 14.dp.toPx()).toSp() }
+    BasicText(
+        text, maxLines = 1, style = LocalTextStyle.current.copy(color = color, letterSpacing = 0.sp, lineHeight = TextUnit.Unspecified),
+        autoSize = TextAutoSize.StepBased(minFontSize = min, maxFontSize = max),
+    )
+}
 
 /** Systemleisten und Kamera-Aussparung (Notch), ohne Tastatur; im Querformat liegen sie seitlich. */
 val Safe: WindowInsets @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
@@ -242,7 +275,7 @@ fun AirButton(text: String, modifier: Modifier = Modifier, primary: Boolean = tr
             .clickable(onClick = onClick).padding(15.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (primary) Color.White else c.onSurfaceVariant, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Text(text, color = if (primary) Color.White else c.onSurfaceVariant, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -312,11 +345,18 @@ fun StatusCard(pcName: String, s: Status, modifier: Modifier = Modifier.padding(
     }
     // Schlanke Zeile unter dem Titel: der Punkt zeigt den Zustand auf einen Blick, die Dateien bekommen den Platz
     Column(modifier.fillMaxWidth().padding(8.dp, 0.dp, 8.dp, 4.dp)) { // Text bündig mit dem Titel (24 dp), Flächen bei 16 dp
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+        Row {
+            Box(Modifier.padding(top = with(LocalDensity.current) { 12.sp.toDp() } - 4.dp).size(8.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(8.dp))
-            Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface, maxLines = 1)
-            Text("  ·  $sub", fontSize = 13.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // Passt der Zustand nicht neben den Namen, geht er in die nächste Zeile. Beim Übertragen nicht: Dateinamen wechseln ständig, die Liste spränge
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)) { append(title) }
+                    append("  ·  " + sub.replace(" ·", "\u00A0·").replace(" …", "\u00A0…")) // Punkt und … nie allein am Zeilenanfang
+                },
+                fontSize = 13.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, maxLines = if (s.phase == Phase.Syncing) 1 else 3,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(vertical = 2.dp),
+            )
         }
         s.current?.let {
             Spacer(Modifier.height(6.dp))
@@ -418,16 +458,19 @@ fun Thumb(f: File, modifier: Modifier, small: Boolean = false) {
         }
         return
     }
-    Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(c.surface).border(1.dp, c.outlineVariant, RoundedCornerShape(18.dp)).padding(12.dp),
-    ) {
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(18.dp)).background(c.surface).border(1.dp, c.outlineVariant, RoundedCornerShape(18.dp)).padding(12.dp)) {
+    // Unter dem Symbol nur zeigen, was ganz hinpasst
+    val (name, ending) = with(LocalDensity.current) { 12.sp.toDp() * (16 / 12f) to 10.5.sp.toDp() * (15 / 10.5f) }
+    val room = maxHeight - 36.dp
+    Column {
         val (ic, tint) = kind(f).look()
         Box(Modifier.size(36.dp).clip(CircleShape).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
             Icon(ic, null, tint = tint, modifier = Modifier.size(19.dp))
         }
         Spacer(Modifier.weight(1f))
-        Text(f.nameWithoutExtension, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(f.extension.uppercase(), fontSize = 10.5.sp, letterSpacing = 0.8.sp, color = c.onSurfaceVariant, maxLines = 1)
+        if (room >= name) Text(f.nameWithoutExtension, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (room >= name + ending) Text(f.extension.uppercase(), fontSize = 10.5.sp, lineHeight = 15.sp, letterSpacing = 0.8.sp, color = c.onSurfaceVariant, maxLines = 1)
+    }
     }
 }
 
@@ -632,10 +675,13 @@ fun Explorer(
             ) {
                 if (f.isDirectory) {
                     val small = columns >= 5
-                    Column(Modifier.fillMaxSize().background(Sky.copy(alpha = 0.10f)).padding(if (small) 7.dp else 12.dp)) {
-                        Icon(Ic.Folder, null, tint = Sky, modifier = Modifier.size(if (small) 20.dp else if (columns == 2) 44.dp else 34.dp))
-                        Spacer(Modifier.weight(1f))
-                        Text(f.name, fontSize = if (small) 10.sp else 12.5.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
+                    BoxWithConstraints(Modifier.fillMaxSize().background(Sky.copy(alpha = 0.10f))) {
+                        val tiny = small && maxHeight < 34.dp + with(LocalDensity.current) { 15.sp.toDp() } // sonst wäre der Name unten abgeschnitten
+                        Column(Modifier.fillMaxSize().padding(if (tiny) 4.dp else if (small) 7.dp else 12.dp)) {
+                            Icon(Ic.Folder, null, tint = Sky, modifier = Modifier.size(if (tiny) 14.dp else if (small) 20.dp else if (columns == 2) 44.dp else 34.dp))
+                            Spacer(Modifier.weight(1f))
+                            Text(f.name, fontSize = if (small) 10.sp else 12.5.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = if (tiny) 12.sp else 15.sp)
+                        }
                     }
                 } else {
                     Thumb(f, Modifier.fillMaxSize())
@@ -693,7 +739,11 @@ fun SelectionHeader(count: Int, onClose: () -> Unit, onAll: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(18.dp, if (low) 10.dp else 22.dp, 18.dp, if (low) 8.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
         RoundAction(Ic.Close, t("Auswahl beenden", "End selection"), onClick = onClose)
         Spacer(Modifier.width(14.dp))
-        Text(t("$count ausgewählt", "$count selected"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.onBackground, modifier = Modifier.weight(1f))
+        BasicText(
+            t("$count ausgewählt", "$count selected"), Modifier.weight(1f).padding(end = 8.dp), maxLines = 1, softWrap = false,
+            style = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold, color = c.onBackground, lineHeight = TextUnit.Unspecified),
+            autoSize = TextAutoSize.StepBased(minFontSize = with(LocalDensity.current) { 12.dp.toSp() }, maxFontSize = 24.sp),
+        )
         Text(
             t("Alle", "All"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.primary,
             modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(c.primary.copy(alpha = 0.14f)).clickable(onClick = onAll).padding(16.dp, 9.dp),
@@ -706,7 +756,7 @@ fun SelectionHeader(count: Int, onClose: () -> Unit, onAll: () -> Unit) {
 fun SelectionBar(count: Int, onShare: () -> Unit, onCopy: () -> Unit, onMove: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, vertical: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val tight = vertical && isTight()
-    val buttons = @Composable {
+    val buttons = @Composable { m: Modifier ->
         for ((ic, label, action) in listOf(
             Triple(Ic.Share, t("Teilen", "Share"), onShare),
             Triple(Ic.Copy, t("Kopieren", "Copy"), onCopy),
@@ -716,13 +766,13 @@ fun SelectionBar(count: Int, onShare: () -> Unit, onCopy: () -> Unit, onMove: ()
         )) {
             val enabled = ic != Ic.Edit || count == 1
             Column(
-                Modifier.clip(RoundedCornerShape(14.dp)).clickable(enabled = enabled, onClick = action).padding(8.dp, 4.dp),
+                m.clip(RoundedCornerShape(14.dp)).clickable(enabled = enabled, onClick = action).padding(if (vertical) 8.dp else 2.dp, 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val tint = if (!enabled) c.background.copy(alpha = 0.35f) else if (ic == Ic.Trash) Coral else c.background
                 Icon(ic, label, tint = tint, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.height(4.dp))
-                Text(label, fontSize = 10.5.sp, lineHeight = if (tight) 13.sp else TextUnit.Unspecified, color = if (enabled) c.background else c.background.copy(alpha = 0.35f))
+                BarLabel(label, if (enabled) c.background else c.background.copy(alpha = 0.35f), 10.5f)
             }
         }
     }
@@ -730,12 +780,11 @@ fun SelectionBar(count: Int, onShare: () -> Unit, onCopy: () -> Unit, onMove: ()
         Modifier.fillMaxHeight().clip(RoundedCornerShape(26.dp, 0.dp, 0.dp, 26.dp)).background(c.onBackground)
             .windowInsetsPadding(Safe.only(WindowInsetsSides.End + WindowInsetsSides.Bottom)).verticalScroll(rememberScrollState()).padding(6.dp, if (tight) 6.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(if (tight) 2.dp else 14.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
-    ) { buttons() }
+    ) { buttons(Modifier) }
     else Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp, 26.dp, 0.dp, 0.dp)).background(c.onBackground)
             .navigationBarsPadding().padding(6.dp, 12.dp, 6.dp, 12.dp),
-        horizontalArrangement = Arrangement.SpaceAround,
-    ) { buttons() }
+    ) { buttons(Modifier.weight(1f)) }
 }
 
 /** Name eingeben (Umbenennen, neuer Ordner); beim Umbenennen ist der Name ohne Endung vorausgewählt. */
@@ -940,14 +989,9 @@ fun SettingsScreen(
     val c = MaterialTheme.colorScheme
     var askEmpty by remember { mutableStateOf(false) }
     @Composable
-    fun row(icon: ImageVector, title: String, sub: String, action: String?, onClick: () -> Unit, end: (@Composable () -> Unit)? = null) = Card(Modifier.padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = Sky, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
-                Text(sub, fontSize = 12.sp, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+    fun row(icon: ImageVector, title: String, sub: String, action: String?, onClick: () -> Unit, wideEnd: Boolean = false, end: (@Composable () -> Unit)? = null) = Card(Modifier.padding(horizontal = 16.dp)) {
+        val below = if (action != null && end != null) isNarrow(360) else (action != null || wideEnd) && isNarrow(250)
+        val controls = @Composable {
             if (action != null) {
                 Spacer(Modifier.width(8.dp))
                 Pill(action, onClick)
@@ -956,6 +1000,18 @@ fun SettingsScreen(
                 Spacer(Modifier.width(8.dp))
                 it()
             }
+        }
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, tint = Sky, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                    Text(sub, fontSize = 12.sp, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (!below) controls()
+            }
+            if (below) Row(Modifier.align(Alignment.End).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { controls() }
         }
     }
     @Composable
@@ -982,13 +1038,13 @@ fun SettingsScreen(
             Ic.Archive, t("Aufbewahren", "Keep"),
             if (binDays == 0) t("Gelöschtes ist nach dem Abgleich sofort endgültig weg", "Deleted files are gone for good right after syncing")
             else t("Gelöschtes bleibt ${daysText(binDays)} im Papierkorb", "Deleted files stay ${daysText(binDays)} in the recycle bin"),
-            null, {},
+            null, {}, wideEnd = true,
         ) {
             val i = BIN_DAYS.indexOfFirst { it >= binDays }.coerceAtLeast(0)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ZoomButton("−", t("Kürzer", "Shorter"), i > 0) { onBinDays(BIN_DAYS[i - 1]) }
                 Text(if (binDays == 0) t("Sofort", "Now") else "$binDays", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface,
-                    textAlign = TextAlign.Center, modifier = Modifier.width(48.dp))
+                    textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 48.dp))
                 ZoomButton("+", t("Länger", "Longer"), i < BIN_DAYS.lastIndex) { onBinDays(BIN_DAYS[i + 1]) }
             }
         }
@@ -1039,16 +1095,10 @@ fun SettingsScreen(
         if (changelog.isNotEmpty()) ChangelogCard(changelog)
         val uri = LocalUriHandler.current
         Card(Modifier.padding(16.dp, 8.dp, 16.dp, 0.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Orb(Ic.Swap, 44.dp, halo = false)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Gimbo Air $version", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
-                    Text(t("Dateien zwischen PC und Handy im eigenen WLAN", "Files between PC and phone over your own Wi-Fi"), fontSize = 12.sp, color = c.onSurfaceVariant)
-                }
-                Spacer(Modifier.width(10.dp))
+            val below = isNarrow(360)
+            val github = @Composable { m: Modifier ->
                 Row(
-                    Modifier.clip(RoundedCornerShape(99.dp)).border(1.dp, c.outlineVariant, RoundedCornerShape(99.dp))
+                    m.clip(RoundedCornerShape(99.dp)).border(1.dp, c.outlineVariant, RoundedCornerShape(99.dp))
                         .clickable { runCatching { uri.openUri("https://github.com/Hiarni/Gimbo-Air") } }.padding(12.dp, 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1056,6 +1106,18 @@ fun SettingsScreen(
                     Spacer(Modifier.width(6.dp))
                     Text("GitHub", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
                 }
+            }
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Orb(Ic.Swap, 44.dp, halo = false)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Gimbo Air $version", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                        Text(t("Dateien zwischen PC und Handy im eigenen WLAN", "Files between PC and phone over your own Wi-Fi"), fontSize = 12.sp, color = c.onSurfaceVariant)
+                    }
+                    if (!below) github(Modifier.padding(start = 10.dp))
+                }
+                if (below) github(Modifier.align(Alignment.End).padding(top = 8.dp))
             }
         }
     }
@@ -1073,11 +1135,12 @@ fun SettingsScreen(
 @Composable
 fun ZoomButton(sign: String, label: String, enabled: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
+    val fixed = with(LocalDensity.current) { 17.dp.toSp() } // der Kreis wächst nicht mit der Systemschrift, das Zeichen auch nicht
     Box(
         Modifier.size(30.dp).clip(CircleShape).border(1.dp, c.outlineVariant, CircleShape)
             .clickable(enabled = enabled, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Text(sign, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (enabled) c.onSurface else c.onSurfaceVariant.copy(alpha = 0.4f)) }
+    ) { Text(sign, fontSize = fixed, lineHeight = fixed, fontWeight = FontWeight.SemiBold, color = if (enabled) c.onSurface else c.onSurfaceVariant.copy(alpha = 0.4f)) }
 }
 
 /** Wählbare Aufbewahrung im Papierkorb in Tagen (0 = sofort). */
@@ -1162,7 +1225,7 @@ fun FolderPicker(
                 }
             }
         }
-        if (wide) Column(Modifier.width(300.dp).align(Alignment.Bottom).padding(4.dp, 8.dp, 20.dp, 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (wide) Column(Modifier.width(sideWidth()).align(Alignment.Bottom).padding(4.dp, 8.dp, 20.dp, 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             AirButton(pickLabel) { onPick(dir) }
             AirButton(t("Abbrechen", "Cancel"), primary = false, onClick = onCancel)
         }
@@ -1179,11 +1242,11 @@ fun Centered(content: @Composable () -> Unit, buttons: @Composable () -> Unit) {
     if (isWide()) Row(Modifier.fillMaxSize().padding(start = 28.dp, end = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
         Spacer(Modifier.width(28.dp))
-        Column(Modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { buttons() }
+        Column(Modifier.width(sideWidth()), verticalArrangement = Arrangement.spacedBy(4.dp)) { buttons() }
     }
     else Column(Modifier.fillMaxSize()) {
         Column(
-            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 28.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
         ) { content() }
         Column(Modifier.padding(20.dp, 0.dp, 20.dp, 26.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { buttons() }
@@ -1191,9 +1254,9 @@ fun Centered(content: @Composable () -> Unit, buttons: @Composable () -> Unit) {
 }
 
 @Composable
-fun BigText(title: String, sub: String) {
+fun BigText(title: String, sub: String, gap: Dp = 22.dp) {
     val c = MaterialTheme.colorScheme
-    Spacer(Modifier.height(22.dp))
+    Spacer(Modifier.height(gap))
     Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.onBackground, textAlign = TextAlign.Center)
     Spacer(Modifier.height(6.dp))
     Text(sub, fontSize = 14.sp, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -1230,7 +1293,7 @@ fun SetupScreen(grants: List<Grant>, onDone: () -> Unit) {
                         Icon(g.icon, null, tint = Sky, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(g.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+                            CardTitle(g.title)
                             Text(g.sub, fontSize = 12.sp, color = c.onSurfaceVariant, lineHeight = 16.sp)
                         }
                         Spacer(Modifier.width(8.dp))
@@ -1243,9 +1306,8 @@ fun SetupScreen(grants: List<Grant>, onDone: () -> Unit) {
                 }
             }
         }
-        if (wide) Column(Modifier.width(300.dp).fillMaxHeight().padding(4.dp, 0.dp, 20.dp, 20.dp)) {
-            intro(Modifier)
-            Spacer(Modifier.weight(1f))
+        if (wide) Column(Modifier.width(sideWidth()).fillMaxHeight().padding(4.dp, 0.dp, 20.dp, 20.dp)) {
+            Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { intro(Modifier) }
             button()
         }
         }
@@ -1304,9 +1366,12 @@ fun PairScreen(step: PairStep, onSearch: () -> Unit, onChoose: (FoundPc) -> Unit
         }) { AirButton(t("Nochmal suchen", "Search again"), primary = step.pcs.isEmpty(), onClick = onSearch) }
 
         is PairStep.Code -> Centered({
-            Orb(Ic.Desktop, orb)
-            BigText(t("${step.pc.name} gefunden", "Found ${step.pc.name}"), t("Steht am PC dieselbe Zahl?", "Does the PC show the same number?"))
-            Text(step.code, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 6.sp, color = c.onBackground, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
+            // Die Zahl muss man sehen, bevor man zustimmt: ist wenig Platz, steht sie ganz oben
+            val first = isCramped()
+            val number = @Composable { m: Modifier -> Text(step.code, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 6.sp, color = c.onBackground, maxLines = 1, modifier = m) }
+            if (first) number(Modifier) else Orb(Ic.Desktop, orb)
+            BigText(t("${step.pc.name} gefunden", "Found ${step.pc.name}"), t("Steht am PC dieselbe Zahl?", "Does the PC show the same number?"), if (first) 4.dp else 22.dp)
+            if (first) Spacer(Modifier.height(6.dp)) else number(Modifier.padding(top = 18.dp, bottom = 6.dp))
             Text(
                 when {
                     step.userOk && step.pcAllowed == null -> t("Bitte am PC „Zulassen“ klicken …", "Click “Allow” on the PC …")
@@ -1380,11 +1445,7 @@ private fun NavItem(on: Boolean, ic: ImageVector, label: String, onClick: () -> 
         Box(
             Modifier.clip(RoundedCornerShape(99.dp)).background(if (on) c.primary.copy(alpha = 0.14f) else Color.Transparent).padding(16.dp, 4.dp),
         ) { Icon(ic, label, tint = if (on) c.primary else c.onSurfaceVariant, modifier = Modifier.size(22.dp)) }
-        // Größere Systemschrift: „Einstellungen“ wird kleiner statt abgeschnitten (wie Gimbo Kalender)
-        BasicText(
-            label, maxLines = 1, style = LocalTextStyle.current.copy(color = if (on) c.primary else c.onSurfaceVariant),
-            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 11.sp),
-        )
+        BarLabel(label, if (on) c.primary else c.onSurfaceVariant, 11f)
     }
 }
 
