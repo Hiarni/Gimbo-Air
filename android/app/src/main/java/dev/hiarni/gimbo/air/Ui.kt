@@ -75,6 +75,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
@@ -110,6 +111,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.roundToInt
@@ -348,14 +350,16 @@ fun StatusCard(pcName: String, s: Status, modifier: Modifier = Modifier.padding(
         Row {
             Box(Modifier.padding(top = with(LocalDensity.current) { 12.sp.toDp() } - 4.dp).size(8.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(8.dp))
-            // Passt der Zustand nicht neben den Namen, geht er in die nächste Zeile. Beim Übertragen nicht: Dateinamen wechseln ständig, die Liste spränge
+            // Passt der Zustand nicht neben den Namen, geht er in die nächste Zeile. Beim Übertragen bleibt die Höhe, wie sie war: sonst spränge die Liste darunter
+            val syncing = s.phase == Phase.Syncing
+            var lines by remember { mutableIntStateOf(1) }
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)) { append(title) }
                     append("  ·  " + sub.replace(" ·", "\u00A0·").replace(" …", "\u00A0…")) // Punkt und … nie allein am Zeilenanfang
                 },
-                fontSize = 13.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, maxLines = if (s.phase == Phase.Syncing) 1 else 3,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(vertical = 2.dp),
+                fontSize = 13.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, minLines = if (syncing) lines else 1, maxLines = if (syncing) lines else 3,
+                onTextLayout = { if (!syncing) lines = it.lineCount }, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(vertical = 2.dp),
             )
         }
         s.current?.let {
@@ -458,14 +462,15 @@ fun Thumb(f: File, modifier: Modifier, small: Boolean = false) {
         }
         return
     }
-    BoxWithConstraints(modifier.clip(RoundedCornerShape(18.dp)).background(c.surface).border(1.dp, c.outlineVariant, RoundedCornerShape(18.dp)).padding(12.dp)) {
-    // Unter dem Symbol nur zeigen, was ganz hinpasst
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(18.dp)).background(c.surface).border(1.dp, c.outlineVariant, RoundedCornerShape(18.dp))) {
+    // Unter dem Symbol nur zeigen, was ganz hinpasst; wird es für den Namen knapp, erst Rand und Symbol verkleinern
     val (name, ending) = with(LocalDensity.current) { 12.sp.toDp() * (16 / 12f) to 10.5.sp.toDp() * (15 / 10.5f) }
-    val room = maxHeight - 36.dp
-    Column {
+    val tight = maxHeight - 60.dp < name && maxHeight - 44.dp >= name
+    val room = maxHeight - if (tight) 44.dp else 60.dp
+    Column(Modifier.padding(if (tight) 8.dp else 12.dp)) {
         val (ic, tint) = kind(f).look()
-        Box(Modifier.size(36.dp).clip(CircleShape).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-            Icon(ic, null, tint = tint, modifier = Modifier.size(19.dp))
+        Box(Modifier.size(if (tight) 28.dp else 36.dp).clip(CircleShape).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(ic, if (room < name) f.name else null, tint = tint, modifier = Modifier.size(if (tight) 16.dp else 19.dp))
         }
         Spacer(Modifier.weight(1f))
         if (room >= name) Text(f.nameWithoutExtension, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -676,11 +681,11 @@ fun Explorer(
                 if (f.isDirectory) {
                     val small = columns >= 5
                     BoxWithConstraints(Modifier.fillMaxSize().background(Sky.copy(alpha = 0.10f))) {
-                        val tiny = small && maxHeight < 34.dp + with(LocalDensity.current) { 15.sp.toDp() } // sonst wäre der Name unten abgeschnitten
+                        val tiny = maxHeight < (if (small) 34.dp else 58.dp) + with(LocalDensity.current) { 15.sp.toDp() } // sonst wäre der Name unten abgeschnitten
                         Column(Modifier.fillMaxSize().padding(if (tiny) 4.dp else if (small) 7.dp else 12.dp)) {
                             Icon(Ic.Folder, null, tint = Sky, modifier = Modifier.size(if (tiny) 14.dp else if (small) 20.dp else if (columns == 2) 44.dp else 34.dp))
                             Spacer(Modifier.weight(1f))
-                            Text(f.name, fontSize = if (small) 10.sp else 12.5.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = if (tiny) 12.sp else 15.sp)
+                            Text(f.name, fontSize = if (small) 10.sp else 12.5.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = if (tiny && small) 12.sp else 15.sp)
                         }
                     }
                 } else {
@@ -1368,7 +1373,14 @@ fun PairScreen(step: PairStep, onSearch: () -> Unit, onChoose: (FoundPc) -> Unit
         is PairStep.Code -> Centered({
             // Die Zahl muss man sehen, bevor man zustimmt: ist wenig Platz, steht sie ganz oben
             val first = isCramped()
-            val number = @Composable { m: Modifier -> Text(step.code, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 6.sp, color = c.onBackground, maxLines = 1, modifier = m) }
+            // Immer alle Ziffern in einer Zeile: passt sie nicht, wird sie kleiner statt abgeschnitten
+            val number = @Composable { m: Modifier ->
+                BasicText(
+                    step.code, m, maxLines = 1, softWrap = false,
+                    style = LocalTextStyle.current.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.15.em, color = c.onBackground, lineHeight = TextUnit.Unspecified),
+                    autoSize = TextAutoSize.StepBased(minFontSize = with(LocalDensity.current) { 14.dp.toSp() }, maxFontSize = 40.sp),
+                )
+            }
             if (first) number(Modifier) else Orb(Ic.Desktop, orb)
             BigText(t("${step.pc.name} gefunden", "Found ${step.pc.name}"), t("Steht am PC dieselbe Zahl?", "Does the PC show the same number?"), if (first) 4.dp else 22.dp)
             if (first) Spacer(Modifier.height(6.dp)) else number(Modifier.padding(top = 18.dp, bottom = 6.dp))
