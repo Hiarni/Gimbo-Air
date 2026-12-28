@@ -350,16 +350,17 @@ fun StatusCard(pcName: String, s: Status, modifier: Modifier = Modifier.padding(
         Row {
             Box(Modifier.padding(top = with(LocalDensity.current) { 12.sp.toDp() } - 4.dp).size(8.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(8.dp))
-            // Passt der Zustand nicht neben den Namen, geht er in die nächste Zeile. Beim Übertragen bleibt die Höhe, wie sie war: sonst spränge die Liste darunter
-            val syncing = s.phase == Phase.Syncing
-            var lines by remember { mutableIntStateOf(1) }
+            // Passt der Zustand nicht neben den Namen, geht er in die nächste Zeile. Beim Suchen und Übertragen bleibt die Höhe, wie sie war: sonst spränge die Liste darunter
+            val busy = s.phase == Phase.Searching || s.phase == Phase.Syncing
+            var lines by remember(LocalWindowInfo.current.containerSize, LocalDensity.current) { mutableIntStateOf(0) } // 0: noch nicht gemessen
+            val keep = busy && lines > 0
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = c.onSurface)) { append(title) }
                     append("  ·  " + sub.replace(" ·", "\u00A0·").replace(" …", "\u00A0…")) // Punkt und … nie allein am Zeilenanfang
                 },
-                fontSize = 13.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, minLines = if (syncing) lines else 1, maxLines = if (syncing) lines else 3,
-                onTextLayout = { if (!syncing) lines = it.lineCount }, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(vertical = 2.dp),
+                fontSize = 13.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, minLines = if (keep) lines else 1, maxLines = if (keep) lines else 3,
+                onTextLayout = { if (!keep) lines = it.lineCount }, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(vertical = 2.dp),
             )
         }
         s.current?.let {
