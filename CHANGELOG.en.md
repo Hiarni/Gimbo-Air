@@ -12,6 +12,33 @@
 
 </div>
 
+## 1.5.1
+
+- Files with the same name arriving at the same time no longer overwrite each other: both are kept
+- The phone app now also fits with large text, on small screens and in split screen
+- The PC windows also fit at high scaling and on small screens
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-11.svg" alt="11 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | When two files with the same name arrive at the same time, e.g. when sharing, both are kept |
+| <picture><img src="https://img.shields.io/badge/Pairing-14B8A6?style=flat-square" alt="Pairing"></picture> | The comparison number is fully visible right away on small and split screens too |
+| <picture><img src="https://img.shields.io/badge/Sharing-EC4899?style=flat-square" alt="Sharing"></picture> | Changing the font size or connecting a keyboard while sharing no longer copies files twice |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Large text and small phones: “Delete” and the other selection buttons are always fully visible |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | The status next to the PC name, e.g. “3 not transferred”, is no longer cut off |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | File and folder names on small tiles are no longer cut off at the bottom |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Settings: with large text, buttons sit below the text instead of squeezing it |
+| <picture><img src="https://img.shields.io/badge/Phone-10B981?style=flat-square" alt="Phone"></picture> | Selection and pairing in progress survive a font size change |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | The settings window fits the screen at 200% scaling too |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | The tray window no longer sticks out at the top on small screens |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Uninstalling also removes a half-finished update download |
+
+</details>
+
 ## 1.5.0
 
 - Pairing is safer: the comparison number also protects against a device sitting in between on the Wi-Fi. New pairing needs both phone and PC up to date; existing pairings stay

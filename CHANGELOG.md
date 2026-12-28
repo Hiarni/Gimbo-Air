@@ -12,6 +12,33 @@
 
 </div>
 
+## 1.5.1
+
+- Dateien mit gleichem Namen, die gleichzeitig ankommen, überschreiben sich nicht mehr: beide bleiben
+- Die Handy-App passt jetzt auch mit großer Schrift, auf kleinen Bildschirmen und bei geteiltem Bildschirm
+- Die Fenster am PC passen auch bei hoher Skalierung und auf kleinen Bildschirmen
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-11.svg" alt="11 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Kommen zwei Dateien mit gleichem Namen gleichzeitig an, z. B. beim Teilen, bleiben beide erhalten |
+| <picture><img src="https://img.shields.io/badge/Koppeln-14B8A6?style=flat-square" alt="Koppeln"></picture> | Die Vergleichszahl ist auch auf kleinen Bildschirmen und bei geteiltem Bildschirm gleich und immer ganz zu sehen |
+| <picture><img src="https://img.shields.io/badge/Teilen-EC4899?style=flat-square" alt="Teilen"></picture> | Ändert sich während des Teilens die Schriftgröße oder wird eine Tastatur verbunden, wird nichts doppelt kopiert |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Große Schrift und kleine Handys: „Löschen“ und die anderen Knöpfe der Auswahl-Leiste sind immer ganz zu sehen |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Der Zustand neben dem PC-Namen, z. B. „3 nicht übertragen“, wird nicht mehr abgeschnitten |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Datei- und Ordnernamen auf kleinen Kacheln sind nicht mehr unten abgeschnitten |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Einstellungen: Bei großer Schrift stehen Knöpfe unter dem Text, statt ihn zusammenzudrücken |
+| <picture><img src="https://img.shields.io/badge/Handy-10B981?style=flat-square" alt="Handy"></picture> | Auswahl und laufendes Koppeln bleiben, wenn man die Schriftgröße ändert |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Das Einstellungsfenster passt auch bei 200 % Skalierung auf den Bildschirm |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Das Infofenster ragt auf kleinen Bildschirmen nicht mehr oben hinaus |
+| <picture><img src="https://img.shields.io/badge/PC-3B82F6?style=flat-square" alt="PC"></picture> | Deinstallieren räumt auch einen halben Update-Download weg |
+
+</details>
+
 ## 1.5.0
 
 - Koppeln ist sicherer: Die Vergleichszahl schützt auch vor einem Gerät, das sich im WLAN dazwischenschaltet. Neu koppeln geht nur, wenn Handy und PC beide aktuell sind; bestehende Kopplungen bleiben
