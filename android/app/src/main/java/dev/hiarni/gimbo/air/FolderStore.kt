@@ -188,10 +188,10 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         }
         val to = synchronized(NAMES) { free(dir, f.name, folder = true).also { it.mkdirs() } }
         f.walkTopDown().onEnter { !it.name.startsWith(".gimbo") }.forEach { s ->
-            val t = File(to, s.relativeTo(f).path)
-            if (s.isDirectory) t.mkdirs() else if (!s.name.startsWith(".gimbo")) {
-                t.parentFile?.mkdirs()
-                place(FileInputStream(s), t.parentFile!!) { t }
+            val want = File(to, s.relativeTo(f).path)
+            if (s.isDirectory) want.mkdirs() else if (!s.name.startsWith(".gimbo")) {
+                val sub = want.parentFile!!.apply { mkdirs() }
+                val t = place(FileInputStream(s), sub) { free(sub, s.name) } // inzwischen kann dort schon etwas liegen
                 t.setLastModified(s.lastModified())
                 changed(t)
             }

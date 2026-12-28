@@ -156,6 +156,22 @@ class FolderStoreTest {
         assertEquals(setOf("video.mp4", "video (2).mp4"), ziel.list()!!.toSet())
     }
 
+    /** Teilen, „+“ und der Abgleich legen gleichzeitig denselben Namen ab: nichts geht verloren. */
+    @Test fun gleicherNameZurSelbenZeit() {
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
+        try {
+            repeat(25) { n ->
+                val los = java.util.concurrent.CountDownLatch(1)
+                val jobs = (0 until 8).map { i -> pool.submit { los.await(); FolderStore(root).import(root, "bild$n.jpg", "$i".byteInputStream()) } }
+                los.countDown()
+                jobs.forEach { it.get() }
+                assertEquals((0 until 8).map { "$it" }.toSet(), root.listFiles()!!.filter { it.name.startsWith("bild$n.") || it.name.startsWith("bild$n (") }.map { it.readText() }.toSet())
+            }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
     @Test fun abgebrochenesHinzufuegenHinterlaesstNichts() {
         val kaputt = object : java.io.InputStream() {
             var n = 0
