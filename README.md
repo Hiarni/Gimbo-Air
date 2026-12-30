@@ -19,7 +19,7 @@ Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · k
 
 [**Herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md)
 
-<sub>Windows 10/11 (64 Bit) · Android ab 8 · Deutsch und Englisch</sub>
+<sub>Windows 10/11 (64 Bit), Setup oder portable ZIP · Android ab 8 · Deutsch und Englisch</sub>
 
 </div>
 
@@ -28,7 +28,7 @@ Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · k
 
 ## Schnellstart
 
-1. **PC:** [Setup](../../releases/latest) ausführen (ohne Adminrechte), Ordner wählen. Fragt Windows nach dem Netzwerk: für **private Netzwerke zulassen**.
+1. **PC:** [Setup](../../releases/latest) ausführen (ohne Adminrechte) oder die portable ZIP entpacken (eine einzige EXE), Ordner wählen. Fragt Windows nach dem Netzwerk: für **private Netzwerke zulassen**.
 2. **Handy:** [APK](../../releases/latest) installieren und öffnen. Die Einrichtung fragt einmal alle Berechtigungen ab, bei Xiaomi auch Autostart und Akku.
 3. **PC suchen**, an beiden Geräten dieselbe Zahl bestätigen. Fertig: Was in einem Ordner landet, ist gleich auch im anderen.
 
@@ -55,11 +55,11 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 | Bereich | Was es tut |
 |---|---|
 | **Abgleich** | Ein Ordner je Seite, frei wählbar, in beide Richtungen samt Unterordnern und Löschungen, auch bei geschlossener App |
-| **Koppeln** | Wie bei Bluetooth: dieselbe Zahl an beiden Geräten bestätigen, kein Konto, kein QR-Code; Handy und PC brauchen dafür beide die aktuelle Version |
+| **Koppeln** | Wie bei Bluetooth: dieselbe Zahl an beiden Geräten bestätigen, kein Konto, kein QR-Code; Handy und PC brauchen dafür beide mindestens Version 1.5.0 |
 | **Kamera-Upload** | Fotos und Videos vom Handy gehen auf Wunsch von selbst in einen eigenen PC-Ordner, nur in diese Richtung |
-| **Handy-App** | Datei-Explorer mit Suche, Vorschaubildern, Filtern, Zoom und Auswahl (teilen, kopieren, verschieben, umbenennen, löschen); „Teilen › Gimbo Air“ aus jeder App, Kachel in den Schnelleinstellungen; hochkant, quer und auf dem Tablet |
-| **PC** | Nur ein Symbol im Infobereich mit Fortschritt und letzten Übertragungen, Rechtsklick › Senden an › Gimbo Air im Explorer |
-| **Papierkorb** | Gelöschtes bleibt auf beiden Seiten so lange wie eingestellt, von sofort bis ein Jahr |
+| **Handy-App** | Datei-Explorer mit Suche, Vorschaubildern, Filtern, Zoom und Auswahl (teilen, kopieren, verschieben, umbenennen, löschen); „Teilen › Gimbo Air“ aus jeder App, Kachel in den Schnelleinstellungen; hochkant, quer, auf dem Tablet und mit großer Schrift |
+| **PC** | Nur ein Symbol im Infobereich mit Fortschritt und letzten Übertragungen, startet auf Wunsch mit Windows; Rechtsklick › Senden an › Gimbo Air im Explorer |
+| **Papierkorb** | Am Handy bleibt Gelöschtes so lange wie eingestellt, von sofort bis ein Jahr; am PC landet es im Windows-Papierkorb. Wo es den nicht gibt (USB-Stick, Netzlaufwerk, sehr große Dateien), hebt Gimbo Air es selbst auf, ebenfalls so lange wie eingestellt |
 | **Updates** | Signiert und geprüft, am PC auf Wunsch automatisch; Changelog in beiden Apps |
 
 ## Was geht, was nicht
@@ -73,7 +73,7 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 ## Darauf ist Verlass
 
 - Verschlüsselt (TLS), nur gekoppelte Geräte, keine Cloud.
-- Ändern sich beide Seiten gleichzeitig, bleiben beide Fassungen. Fehlen auf einmal sehr viele Dateien, fragt die App vor dem Löschen. Ist ein Ordner umbenannt, gesperrt oder gerade nicht da, wird auf der anderen Seite nichts gelöscht.
+- Ändern sich beide Seiten gleichzeitig, bleiben beide Fassungen. Kommen zwei Dateien mit gleichem Namen gleichzeitig an, bleiben beide. Fehlen auf einmal sehr viele Dateien, fragt die App vor dem Löschen. Ist ein Ordner umbenannt, gesperrt oder gerade nicht da, wird auf der anderen Seite nichts gelöscht.
 - Updates werden erst nach Prüfung von Prüfsumme und Signatur installiert, nie mitten in einer Übertragung.
 - Kein Konto, keine Telemetrie. Verbindet sich nur mit GitHub (Updates); die Dateien selbst bleiben in deinem WLAN.
 
@@ -85,10 +85,12 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 
 ## Bauen
 
-**Windows** (.NET 10 SDK), Setup danach mit `iscc windows\installer\GimboAir.iss` (Inno Setup 6):
+**Windows** (.NET 10 SDK, fürs Setup zusätzlich Inno Setup 6 mit `iscc` im PATH):
 
 ```powershell
 dotnet publish windows/GimboAir.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
+Rename-Item publish/GimboAir.exe "Gimbo Air.exe"; Copy-Item LICENSE publish/LICENSE.txt
+iscc windows\installer\GimboAir.iss
 ```
 
 **Android** (JDK 21 oder neuer, Android SDK):
