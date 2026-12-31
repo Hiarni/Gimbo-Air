@@ -31,7 +31,9 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.resources.Density
 import com.android.resources.NightMode
+import com.android.resources.ScreenOrientation
 import org.junit.Rule
 import org.junit.Test
 import java.awt.RenderingHints
@@ -41,7 +43,7 @@ import java.io.File
 import java.util.Locale
 import javax.imageio.ImageIO
 
-// README-Bild der Handy-App (docs/handy-app.png, docs/en/handy-app.png); schreibt nur bei ./gradlew :app:recordPaparazziDebug
+// README-Bilder der Handy-App (handy-app, handy-start und handy-quer in docs/ und docs/en/); schreibt nur bei ./gradlew :app:recordPaparazziDebug
 class PhoneShots {
     private val shots = LinkedHashMap<String, BufferedImage>()
 
@@ -63,14 +65,15 @@ class PhoneShots {
     )
 
     /** Beispiel-Ordner mit echten kleinen Bildern. */
-    private fun sample(): File {
+    private fun sample(count: Int = 6): File {
         val root = kotlin.io.path.createTempDirectory("air-shots").toFile()
         val dir = File(root, "Urlaub 2026").apply { mkdirs() }
         File(dir, "Strand").mkdirs()
         val colors = listOf(0xF7B267 to 0xF25F5C, 0x70C1B3 to 0x247BA0, 0xB8B8FF to 0x6A4C93, 0xFFD6A5 to 0xF08A5D, 0x9BF6FF to 0x4F8CFF, 0xCAFFBF to 0x3DDCB4)  // 6 Fotos: die letzte Reihe bleibt rechts frei für den +-Knopf
-        colors.forEachIndexed { i, (a, b) ->
+        repeat(count) { i ->
+            val (a, b) = colors[i % colors.size]
             // Eins davon ist ein Video (▶-Abzeichen); Größen und Tage für die Listenansicht, ohne echte Daten zu schreiben
-            val f = File(dir, if (i == 1) "VID_2042.mp4" else "IMG_20${41 + i}.jpg")
+            val f = File(dir, if (i == 1) "VID_2042.mp4" else "IMG_${2041 + i}.jpg")
             java.io.RandomAccessFile(f, "rw").use { it.setLength(if (i == 1) 48_300_000L else 2_100_000L + i * 310_000L) }
             f.setLastModified(1_734_200_000_000L - i * 86_400_000L)
             if (i == 1) durations.put(f.path + f.lastModified(), 83_000L)
@@ -88,6 +91,83 @@ class PhoneShots {
     @Test fun deutsch() = shoot(Locale.GERMAN, "handy-app.png")
 
     @Test fun english() = shoot(Locale.ENGLISH, "en/handy-app.png")
+
+    @Test fun startDeutsch() = start(Locale.GERMAN, "handy-start.png")
+
+    @Test fun startEnglish() = start(Locale.ENGLISH, "en/handy-start.png")
+
+    @Test fun querDeutsch() = wide(Locale.GERMAN, "handy-quer.png")
+
+    @Test fun querEnglish() = wide(Locale.ENGLISH, "en/handy-quer.png")
+
+    /** Einrichten, Koppeln, Hinzufügen und große Schrift. */
+    private fun start(locale: Locale, file: String) {
+        Locale.setDefault(locale)
+        lateinit var dir: File
+        paparazzi.snapshot("0") { dir = remember { sample() } }
+        shots.remove("0")
+        val synced = Status(phase = Phase.Synced, lastSync = 1_734_200_000_000L)
+        val night = DeviceConfig.PIXEL_5.copy(nightMode = NightMode.NIGHT)
+        paparazzi.snapshot("1") {
+            // Texte wie in MainActivity
+            Page {
+                SetupScreen(
+                    listOf(
+                        Grant(Ic.Folder, t("Dateizugriff", "File access"), t("Für den Air-Ordner, frei wählbar", "For the Air folder, any location"), true, needed = true) {},
+                        Grant(Ic.Progress, t("Benachrichtigungen", "Notifications"), t("Fortschritt im Hintergrund und neue Versionen", "Progress in the background and new versions"), true) {},
+                        Grant(Ic.Battery, t("Akku: keine Einschränkungen", "Battery: no restrictions"), t("Sonst beendet Android Gimbo Air im Hintergrund", "Otherwise Android stops Gimbo Air in the background"), false) {},
+                        Grant(Ic.Download, t("Updates installieren", "Install updates"), t("Neue Versionen mit einem Tipp", "New versions with one tap"), false) {},
+                    ),
+                ) {}
+            }
+        }
+        paparazzi.unsafeUpdateConfig(night)
+        paparazzi.snapshot("2") {
+            Page {
+                Column {
+                    Header(t("Verbinden", "Connect"))
+                    PairScreen(PairStep.Code(FoundPc("HOME-PC", "192.168.1.20", 47820, ""), "471 208", null, false), {}, {}, {}, {})
+                }
+            }
+        }
+        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_5)
+        paparazzi.snapshot("3") {
+            Box {
+                Screen(Tab.Files, t("Dateien", "Files")) { Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "HOME-PC", {}, {}, {}, {}) }
+                AirTheme { AddSheet({}, {}, {}, {}) }
+            }
+        }
+        paparazzi.unsafeUpdateConfig(night.copy(fontScale = 1.6f))
+        paparazzi.snapshot("4") {
+            Screen(Tab.Files, t("Dateien", "Files")) { Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "HOME-PC", {}, {}, {}, {}) }
+        }
+        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_5)
+        dir.parentFile!!.deleteRecursively()
+        write(file)
+    }
+
+    /** Querformat am Handy und Tablet. */
+    private fun wide(locale: Locale, file: String) {
+        Locale.setDefault(locale)
+        lateinit var dir: File
+        paparazzi.snapshot("0") { dir = remember { sample(24) } }
+        shots.remove("0")
+        val synced = Status(phase = Phase.Synced, lastSync = 1_734_200_000_000L)
+        fun quer(w: Int, h: Int) = DeviceConfig.PIXEL_5.copy(
+            screenWidth = w * 2, screenHeight = h * 2, density = Density.XHIGH, xdpi = 320, ydpi = 320, orientation = ScreenOrientation.LANDSCAPE,
+        )
+        paparazzi.unsafeUpdateConfig(quer(900, 420))
+        paparazzi.snapshot("1") {
+            WideScreen(Tab.Files, t("Dateien", "Files")) { Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "HOME-PC", {}, {}, {}, {}) }
+        }
+        paparazzi.unsafeUpdateConfig(quer(1280, 800).copy(nightMode = NightMode.NIGHT))
+        paparazzi.snapshot("2") {
+            WideScreen(Tab.Files, t("Dateien", "Files")) { Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "HOME-PC", {}, {}, {}, {}) }
+        }
+        paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_5)
+        dir.parentFile!!.deleteRecursively()
+        write(file)
+    }
 
     private fun shoot(locale: Locale, file: String) {
         Locale.setDefault(locale)
@@ -142,6 +222,10 @@ class PhoneShots {
         }
         paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_5)
         dir.parentFile!!.deleteRecursively()
+        write(file)
+    }
+
+    private fun write(file: String) {
         if (!System.getProperty("paparazzi.test.record").toBoolean()) return
         val docs = File(System.getProperty("gimbo.docs") ?: return)
         val out = File(docs, file).apply { parentFile!!.mkdirs() }
@@ -175,6 +259,16 @@ class PhoneShots {
     private val Wifi = path("M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z")
     private val Battery = path("M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z")
 
+    /** Seite ohne Leiste unten (Einrichten, Koppeln). */
+    @Composable
+    private fun Page(content: @Composable () -> Unit) = AirTheme {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            StatusBar()
+            Box(Modifier.weight(1f)) { content() }
+            GestureBar(MaterialTheme.colorScheme.background)
+        }
+    }
+
     @Composable
     private fun Screen(tab: Tab, title: String, content: @Composable () -> Unit) = AirTheme {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -184,28 +278,39 @@ class PhoneShots {
         }
     }
 
+    /** Quer reichen Seitenleiste und Inhalt bis unter die Gestenleiste. */
+    @Composable
+    private fun WideScreen(tab: Tab, title: String, content: @Composable () -> Unit) = AirTheme {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            StatusBar()
+            Box(Modifier.weight(1f), contentAlignment = Alignment.BottomCenter) {
+                MainFrame(tab, {}, {}, { Header(title) }, null) { content() }
+                GestureBar(Color.Transparent)
+            }
+        }
+    }
+
     // Paparazzi liefert höchstens 1000 px hoch: ungeschmälert übernehmen (gut das Doppelte der README-Breite 760, scharf auf hochauflösenden Bildschirmen)
     private fun combine(images: List<BufferedImage>): BufferedImage {
-        val scale = 1.0
-        val w = (images[0].width * scale).toInt()
-        val h = (images[0].height * scale).toInt()
         val gap = 96
         val pad = 112
-        val result = BufferedImage(pad * 2 + images.size * w + (images.size - 1) * gap, pad * 2 + h, BufferedImage.TYPE_INT_ARGB)
+        val high = images.maxOf { it.height }
+        val result = BufferedImage(pad * 2 + images.sumOf { it.width } + (images.size - 1) * gap, pad * 2 + high, BufferedImage.TYPE_INT_ARGB)
         val g = result.createGraphics()
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
         g.color = java.awt.Color(0x0C, 0x0F, 0x27)
         g.fillRoundRect(0, 0, result.width, result.height, 128, 128)
-        images.forEachIndexed { i, img ->
-            val x = pad + i * (w + gap)
-            val shape = RoundRectangle2D.Float(x.toFloat(), pad.toFloat(), w.toFloat(), h.toFloat(), 88f, 88f)
+        var x = pad
+        images.forEach { img ->
+            val y = pad + (high - img.height) / 2
+            val round = if (img.width > img.height) 56f else 88f
+            val shape = RoundRectangle2D.Float(x.toFloat(), y.toFloat(), img.width.toFloat(), img.height.toFloat(), round, round)
             g.clip = shape
-            g.drawImage(img, x, pad, w, h, null)
+            g.drawImage(img, x, y, null)
             g.clip = null
             g.color = java.awt.Color(255, 255, 255, 40)
             g.draw(shape)
+            x += img.width + gap
         }
         g.dispose()
         return result

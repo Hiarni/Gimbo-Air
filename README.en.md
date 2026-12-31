@@ -34,6 +34,8 @@ One folder on the PC, one on the phone, always the same · only in your own Wi-F
 
 > SmartScreen warning: *More info* → *Run anyway*. Play Protect: *Install anyway*. Gimbo Air has no purchased certificate; updates are signed with the Gimbo key.
 
+<p align="center"><img src="docs/en/handy-start.png" width="900" alt="Phone app: setup, pairing with comparison number, adding, large text"></p>
+
 ## Fast and light on battery
 
 Files go straight from device to device, with no server on the internet. Your Wi-Fi sets the limit, not Gimbo Air.
@@ -54,13 +56,20 @@ Files go straight from device to device, with no server on the internet. Your Wi
 
 | Area | What it does |
 |---|---|
-| **Sync** | One folder per side, free choice, both directions including subfolders and deletions, even with the app closed |
-| **Pairing** | Like Bluetooth: confirm the same number on both devices, no account, no QR code; both phone and PC need at least version 1.5.0 for it |
-| **Camera upload** | If you like, photos and videos from the phone go to a folder of their own on the PC by themselves, one way only |
-| **Phone app** | File explorer with search, thumbnails, filters, zoom and selection (share, copy, move, rename, delete); “Share › Gimbo Air” from any app, Quick Settings tile; portrait, landscape, tablet and large text |
-| **PC** | Just a tray icon with progress and recent transfers, starts with Windows if you like; right-click › Send to › Gimbo Air in Explorer |
+| **Sync** | One folder per side, free choice, both directions including subfolders and deletions, even with the app closed. Without “Always connected”: as soon as the phone joins the Wi-Fi, then about every 15 minutes. “Sync now” tells you the result |
+| **Pairing** | Like Bluetooth: confirm the same number on both devices, no account, no QR code; both phone and PC need at least version 1.5.0 for it. Several phones on one PC work too, all with the same folder |
+| **Camera upload** | If you like, photos and videos from the phone go to a folder of their own on the PC by themselves, one way only: what you delete on the phone stays on the PC |
+| **Files on the phone** | File explorer with search, thumbnails and filters (photos, videos, music, documents, archives), sorted by name, date or size; pinch to zoom, from grid to list |
+| **Selecting** | Long-press, then share, copy, move, rename or delete, whole folders too |
+| **Adding** | “+” takes files or whole folders from the phone or creates a new folder; “Share › Gimbo Air” from any app, for links and text too |
+| **Every screen** | Phone in portrait, landscape with a side bar, split screen, with large text and on a tablet; on the PC the windows also fit at high scaling. Light or dark like the system |
+| **Progress and history** | On the phone in the app and as a notification, on the PC as a small window; the history can be cleared or turned off. Quick Settings tile on the phone |
+| **PC** | Just a tray icon whose dot shows the state; click for the latest transfers, right-click for a menu to pause syncing. Notification when files arrive from the phone, starts with Windows if you like; in Explorer right-click › Send to › Gimbo Air |
 | **Recycle bin** | On the phone, deleted files stay as long as you set, from right away up to a year; on the PC they go to the Windows recycle bin. Where there is none (USB stick, network drive, very large files), Gimbo Air keeps them itself, also for as long as you set |
-| **Updates** | Signed and checked, automatic on the PC if you like; changelog in both apps |
+| **Updates** | Signed and checked, automatic on the PC if you like, one tap on the phone; changelog in both apps |
+
+<p align="center"><img src="docs/en/handy-quer.png" width="900" alt="Phone app in landscape and on a tablet"></p>
+<p align="center"><img src="docs/en/pc-fenster.png" width="900" alt="PC: what's new, settings on a small screen, pairing, right-click menu, progress"></p>
 
 ## What works, what doesn't
 
@@ -72,8 +81,9 @@ Files go straight from device to device, with no server on the internet. Your Wi
 
 ## You can rely on
 
-- Encrypted (TLS), paired devices only, no cloud.
-- If both sides change at once, both versions are kept. If two files with the same name arrive at once, both are kept. If very many files vanish at once, the app asks before deleting. If a folder is renamed, locked or currently missing, nothing is deleted on the other side.
+- Encrypted (TLS), paired devices only, no cloud. The comparison number when pairing also protects against a device sitting in between on the Wi-Fi.
+- If both sides change at once, both versions are kept, the one from the PC with “(PC)” in its name. If two files with the same name arrive at once, both are kept. If very many files vanish at once, the app asks before deleting. If a folder is renamed, locked or currently missing, nothing is deleted on the other side.
+- The app tells you when something could not be transferred instead of saying “up to date”; “Sync now” gives the name. If the phone's storage is full, only what no longer fits has to wait.
 - Updates are installed only after checking checksum and signature, never in the middle of a transfer.
 - No account, no telemetry. Only connects to GitHub (updates); the files themselves stay in your Wi-Fi.
 

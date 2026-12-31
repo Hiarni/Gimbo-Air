@@ -34,6 +34,8 @@ Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · k
 
 > SmartScreen-Warnung: *Weitere Informationen* → *Trotzdem ausführen*. Play Protect: *Trotzdem installieren*. Gimbo Air hat kein gekauftes Zertifikat; Updates sind mit dem Gimbo-Schlüssel signiert.
 
+<p align="center"><img src="docs/handy-start.png" width="900" alt="Handy-App: Einrichten, Koppeln mit Vergleichszahl, Hinzufügen, große Schrift"></p>
+
 ## Schnell und sparsam
 
 Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Grenze ist dein WLAN, nicht Gimbo Air.
@@ -54,13 +56,20 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 
 | Bereich | Was es tut |
 |---|---|
-| **Abgleich** | Ein Ordner je Seite, frei wählbar, in beide Richtungen samt Unterordnern und Löschungen, auch bei geschlossener App |
-| **Koppeln** | Wie bei Bluetooth: dieselbe Zahl an beiden Geräten bestätigen, kein Konto, kein QR-Code; Handy und PC brauchen dafür beide mindestens Version 1.5.0 |
-| **Kamera-Upload** | Fotos und Videos vom Handy gehen auf Wunsch von selbst in einen eigenen PC-Ordner, nur in diese Richtung |
-| **Handy-App** | Datei-Explorer mit Suche, Vorschaubildern, Filtern, Zoom und Auswahl (teilen, kopieren, verschieben, umbenennen, löschen); „Teilen › Gimbo Air“ aus jeder App, Kachel in den Schnelleinstellungen; hochkant, quer, auf dem Tablet und mit großer Schrift |
-| **PC** | Nur ein Symbol im Infobereich mit Fortschritt und letzten Übertragungen, startet auf Wunsch mit Windows; Rechtsklick › Senden an › Gimbo Air im Explorer |
+| **Abgleich** | Ein Ordner je Seite, frei wählbar, in beide Richtungen samt Unterordnern und Löschungen, auch bei geschlossener App. Ohne „Immer verbunden“: sobald das Handy ins WLAN kommt, danach etwa alle 15 Minuten. „Jetzt abgleichen“ sagt, was herauskam |
+| **Koppeln** | Wie bei Bluetooth: dieselbe Zahl an beiden Geräten bestätigen, kein Konto, kein QR-Code; Handy und PC brauchen dafür beide mindestens Version 1.5.0. Auch mehrere Handys an einem PC, alle mit demselben Ordner |
+| **Kamera-Upload** | Fotos und Videos vom Handy gehen auf Wunsch von selbst in einen eigenen PC-Ordner, nur in diese Richtung: Was du am Handy löschst, bleibt am PC |
+| **Dateien am Handy** | Datei-Explorer mit Suche, Vorschaubildern und Filtern (Fotos, Videos, Musik, Dokumente, Archive), sortiert nach Name, Datum oder Größe; mit zwei Fingern zoomen, vom Raster bis zur Liste |
+| **Auswählen** | Lang drücken, dann teilen, kopieren, verschieben, umbenennen oder löschen, auch ganze Ordner |
+| **Hinzufügen** | „+“ holt Dateien oder ganze Ordner vom Handy oder legt einen neuen Ordner an; „Teilen › Gimbo Air“ aus jeder App, auch für Links und Text |
+| **Jeder Bildschirm** | Handy hochkant, quer mit Seitenleiste, bei geteiltem Bildschirm, mit großer Schrift und auf dem Tablet; am PC passen die Fenster auch bei hoher Skalierung. Hell oder dunkel wie das System |
+| **Fortschritt und Verlauf** | Am Handy in der App und als Benachrichtigung, am PC als kleines Fenster; der Verlauf lässt sich leeren oder ausschalten. Kachel in den Schnelleinstellungen am Handy |
+| **PC** | Nur ein Symbol im Infobereich, dessen Punkt den Zustand zeigt; Klick zeigt die letzten Übertragungen, über den Rechtsklick lässt sich der Abgleich anhalten. Meldung bei neuen Dateien vom Handy, startet auf Wunsch mit Windows; im Explorer Rechtsklick › Senden an › Gimbo Air |
 | **Papierkorb** | Am Handy bleibt Gelöschtes so lange wie eingestellt, von sofort bis ein Jahr; am PC landet es im Windows-Papierkorb. Wo es den nicht gibt (USB-Stick, Netzlaufwerk, sehr große Dateien), hebt Gimbo Air es selbst auf, ebenfalls so lange wie eingestellt |
-| **Updates** | Signiert und geprüft, am PC auf Wunsch automatisch; Changelog in beiden Apps |
+| **Updates** | Signiert und geprüft, am PC auf Wunsch automatisch, am Handy mit einem Tipp; Changelog in beiden Apps |
+
+<p align="center"><img src="docs/handy-quer.png" width="900" alt="Handy-App im Querformat und auf dem Tablet"></p>
+<p align="center"><img src="docs/pc-fenster.png" width="900" alt="PC: Was ist neu, Einstellungen auf kleinem Bildschirm, Koppeln, Rechtsklick-Menü, Fortschritt"></p>
 
 ## Was geht, was nicht
 
@@ -72,8 +81,9 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 
 ## Darauf ist Verlass
 
-- Verschlüsselt (TLS), nur gekoppelte Geräte, keine Cloud.
-- Ändern sich beide Seiten gleichzeitig, bleiben beide Fassungen. Kommen zwei Dateien mit gleichem Namen gleichzeitig an, bleiben beide. Fehlen auf einmal sehr viele Dateien, fragt die App vor dem Löschen. Ist ein Ordner umbenannt, gesperrt oder gerade nicht da, wird auf der anderen Seite nichts gelöscht.
+- Verschlüsselt (TLS), nur gekoppelte Geräte, keine Cloud. Die Vergleichszahl beim Koppeln schützt auch vor einem Gerät, das sich im WLAN dazwischenschaltet.
+- Ändern sich beide Seiten gleichzeitig, bleiben beide Fassungen, die vom PC mit „(PC)“ im Namen. Kommen zwei Dateien mit gleichem Namen gleichzeitig an, bleiben beide. Fehlen auf einmal sehr viele Dateien, fragt die App vor dem Löschen. Ist ein Ordner umbenannt, gesperrt oder gerade nicht da, wird auf der anderen Seite nichts gelöscht.
+- Was sich nicht übertragen ließ, meldet die App, statt „alles aktuell“ zu zeigen; „Jetzt abgleichen“ nennt den Namen. Ist der Speicher am Handy voll, wartet nur, was nicht mehr passt.
 - Updates werden erst nach Prüfung von Prüfsumme und Signatur installiert, nie mitten in einer Übertragung.
 - Kein Konto, keine Telemetrie. Verbindet sich nur mit GitHub (Updates); die Dateien selbst bleiben in deinem WLAN.
 

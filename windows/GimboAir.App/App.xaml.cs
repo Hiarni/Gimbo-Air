@@ -147,6 +147,7 @@ public partial class App : Application
             TrayPane.Pinned = true;
             TrayPane.Toggle<TrayMenu>();
         }
+        if (e.Args.Contains("--pair")) _ = PairWindow.Ask("Pixel 8", "471 208", CancellationToken.None); // README-Bild, dieselbe Zahl wie in PhoneShots
         if (e.Args.Contains("--flyout"))
         {
             TrayPane.Pinned = true;
@@ -154,6 +155,10 @@ public partial class App : Application
         }
 #endif
         if (!e.Args.Contains("--tray")) ShowSettings();
+#if DEBUG
+        // README-Bild: Einstellungen so groß wie auf 1280 × 720 bei 150 % (Grenzen wie in SettingsWindow)
+        if (e.Args.Contains("--small") && Windows.OfType<SettingsWindow>().FirstOrDefault() is { } small) (small.Width, small.MaxHeight) = (853 - 40, 480 - 40);
+#endif
         // Das Update tauscht nur die EXE: ohne Bitte um Neuladen zeigen Startmenü und Taskleiste weiter das alte Symbol
         if (e.Args.Contains("--nach-update"))
             System.Threading.Tasks.Task.Run(() => SHChangeNotify(0x08000000 /* SHCNE_ASSOCCHANGED */, 0, IntPtr.Zero, IntPtr.Zero));
