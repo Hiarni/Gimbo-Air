@@ -24,7 +24,8 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         if (!root.isDirectory) throw IOException("Air-Ordner fehlt") // nie eine leere Liste: der PC löschte sonst alles
         val week = System.currentTimeMillis() - 7 * 86_400_000L
         parts.clear()
-        val files = scan(root, ".gimbo") { file, attrs ->
+        val shut = ArrayList<String>()
+        val files = scan(root, ".gimbo", shut) { file, attrs ->
             val name = file.fileName.toString()
             if (name.startsWith(PART) || name.startsWith(".gimbo-in-")) {
                 if (attrs.lastModifiedTime().toMillis() < week) runCatching { Files.delete(file) } else if (name.startsWith(PART)) parts += file.toFile()
@@ -32,8 +33,12 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
         }.filterKeys { p -> p.split('/').none(::ignored) }
         // Karte ausgeworfen oder Ordner umbenannt, während gelesen wurde
         if (!root.isDirectory || opened.let { it != null && it != mark() }) throw IOException("Air-Ordner gewechselt")
+        unread = shut
         return files
     }
+
+    override var unread: List<String> = emptyList()
+        private set
 
     private val parts = ArrayList<File>()
 

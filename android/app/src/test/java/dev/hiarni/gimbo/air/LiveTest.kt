@@ -18,7 +18,7 @@ import kotlin.random.Random
  * Läuft nur mit -Pgimbo.pc=<Adresse> -Pgimbo.pcdir=<Air-Ordner des PCs>, sonst übersprungen.
  */
 class LiveTest {
-    private fun content(dir: File) = dir.walkTopDown().onEnter { !it.name.startsWith(".gimbo") }.filter { it.isFile }
+    private fun content(dir: File) = dir.walkTopDown().onEnter { !it.name.startsWith(".gimbo") }.filter { it.isFile && it.name != ".gimbo-ordner" }
         .associate { it.relativeTo(dir).invariantSeparatorsPath to sha256Hex(it.readBytes()) }
 
     @Test fun abgleichMitEchtemPc() {
@@ -398,7 +398,7 @@ class LiveTest {
         // 7. PC-Ordner plötzlich leer: Handy löscht nicht alles, nur mit Bestätigung
         (1..25).forEach { File(phoneDir, "viele/$it.txt").apply { parentFile!!.mkdirs() }.writeText("$it") }
         sync()
-        pcDir.listFiles()!!.forEach { it.deleteRecursively() }
+        pcDir.listFiles { f -> f.name != ".gimbo-ordner" }!!.forEach { it.deleteRecursively() }
         assertTrue(sync().held > 20)
         assertTrue(File(phoneDir, "viele/1.txt").exists())
         sync(force = true)
@@ -410,6 +410,10 @@ class LiveTest {
             val away = File(pcDir.parentFile, "air-weg")
             assertTrue(pcDir.renameTo(away))
             assertEquals("nofolder", (runCatching { c.list() }.exceptionOrNull() as RemoteError).code)
+            System.getProperty("gimbo.camdir")?.let { // die Fotos gehen trotzdem, über dieselbe Verbindung
+                c.put("ohne Stick.jpg", Meta(4, 1000), { "foto".byteInputStream() }, to = "cam")
+                assertTrue(File(it, "ohne Stick.jpg").delete())
+            }
             assertTrue(runCatching { c.put("a/x.txt", Meta(1, 1000), { "x".byteInputStream() }) }.exceptionOrNull() is RemoteError)
             assertFalse(pcDir.exists())
             assertTrue(away.renameTo(pcDir))
@@ -419,6 +423,25 @@ class LiveTest {
             assertTrue(c.call(JSONObject().put("op", "wait").put("rev", rev).put("max", 10)).getLong("rev") != rev)
             File(pcDir, "wieder.txt").delete()
         }
+
+        // Anderer Stick unter demselben Buchstaben (oder Ordner neu angelegt), nur wenige Dateien: am Handy bleibt alles und geht in den neuen; der alte wieder da, ebenso
+        (1..12).forEach { File(phoneDir, "stick $it.txt").writeText("$it") }
+        sync()
+        val stick = File(pcDir.parentFile, "air-stick1")
+        assertTrue(pcDir.renameTo(stick))
+        assertTrue(pcDir.mkdirs())
+        assertEquals(0, sync().deleted)
+        assertEquals(12, phoneDir.list()!!.count { it.startsWith("stick") })
+        assertEquals(content(phoneDir), content(pcDir))
+        File(phoneDir, "stick 1.txt").delete()
+        File(phoneDir, "stick neu.txt").writeText("auf Stick 2")
+        sync()
+        assertFalse(File(pcDir, "stick 1.txt").exists()) // derselbe Ordner wie beim letzten Mal: Löschen gilt
+        pcDir.deleteRecursively()
+        assertTrue(stick.renameTo(pcDir))
+        assertEquals(0, sync().deleted)
+        assertEquals("auf Stick 2", File(pcDir, "stick neu.txt").readText())
+        assertEquals(content(phoneDir), content(pcDir))
 
         // 8. Kamera-Upload: nur zum PC in dessen Kamera-Ordner (nie in den Air-Ordner), versteckte halbe Fotos nicht,
         //    ein zweites Mal schickt nichts, am Handy gelöscht bleibt am PC

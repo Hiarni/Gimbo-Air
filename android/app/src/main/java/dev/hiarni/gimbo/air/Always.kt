@@ -144,6 +144,7 @@ class AlwaysService : Service() {
             Phase.Synced, Phase.Idle -> if (s.failed > 0) t("Verbunden mit $pc · ${s.failed} nicht übertragen", "Connected to $pc · ${s.failed} not transferred") else t("Verbunden mit $pc · alles abgeglichen", "Connected to $pc · all in sync")
             Phase.Syncing -> t("Gleicht mit $pc ab …", "Syncing with $pc …")
             Phase.Paused -> t("Am PC angehalten", "Paused on the PC")
+            Phase.NoPcFolder -> t("Air-Ordner am PC fehlt", "Air folder on the PC is missing")
             else -> t("Wartet auf $pc im WLAN", "Waiting for $pc on Wi-Fi")
         }
     }

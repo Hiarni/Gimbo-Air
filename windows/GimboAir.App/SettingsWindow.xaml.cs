@@ -177,7 +177,11 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Windows wirft bei einem Netzpfad, der gerade nicht da ist: dann an der gewohnten Stelle öffnen.</summary>
-    private static string Start(string folder) => Directory.Exists(folder) ? folder : "";
+    private static string Start(string folder)
+    {
+        var there = Task.Run(() => Directory.Exists(folder)); // ausgeschaltetes NAS: Windows braucht dafür viele Sekunden, so lange hinge das Fenster
+        return there.Wait(1500) && there.Result ? folder : "";
+    }
 
     private void OnChangeFolder(object sender, RoutedEventArgs e)
     {

@@ -194,6 +194,7 @@ public sealed class Server : IDisposable
                     await Reply(ssl, new { ok = false, error = "paused" });
                     return;
                 }
+                if (!App.Settings.SameFolder(App.Settings.Save)) Watch(); // beobachtet wurde bisher der alte
                 lock (Settings.Lock)
                 {
                     dev.LastSeen = DateTime.Now;
@@ -204,6 +205,7 @@ public sealed class Server : IDisposable
                 continue;
             }
             if (dev == null || !MayGoOn(App.Settings, dev, fid, op)) return;
+            if (op is "put" or "del" && !StillSame() && !MayGoOn(App.Settings, dev, fid, op)) return;
             switch (op)
             {
                 case "rev":
@@ -236,6 +238,17 @@ public sealed class Server : IDisposable
                     return;
             }
         }
+    }
+
+    private static long _checked;
+
+    /// <summary><see cref="Settings.SameFolder"/> beim Schreiben, höchstens einmal je Sekunde: bei vielen kleinen Dateien zählt jeder Zugriff, und so schnell wechselt niemand einen Stick.</summary>
+    private static bool StillSame()
+    {
+        var now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _checked) < 1000) return true;
+        Interlocked.Exchange(ref _checked, now);
+        return App.Settings.SameFolder(App.Settings.Save);
     }
 
     /// <summary>Entkoppelt, angehalten oder anderer Ordner gewählt: gilt ab der nächsten Datei, nicht erst ab der nächsten Verbindung.</summary>
@@ -335,7 +348,7 @@ public sealed class Server : IDisposable
             return true;
         }
         var (files, unread) = Scan(root);
-        if (!still()) return false;
+        if (!App.Settings.SameFolder(App.Settings.Save) || !still()) return false; // beim Lesen ausgetauscht: das Handy fragt neu
         if (unread.Contains("")) await Reply(s, new { ok = false, error = "nofolder" });
         else await Reply(s, new { ok = true, files, unread });
         return true;
@@ -516,6 +529,34 @@ public sealed class Server : IDisposable
             var held = new FileStream(saved, FileMode.Open, FileAccess.Read, FileShare.None);
             _ = Task.Delay(300).ContinueWith(_ => held.Dispose());
             if (Settings.Load(saved).Devices.Count != 1) throw new InvalidOperationException("Settings.Load");
+            held = new FileStream(saved, FileMode.Open, FileAccess.Read, FileShare.None);
+            _ = Task.Delay(300).ContinueWith(_ => held.Dispose());
+            set.Devices.Clear();
+            set.Save(saved);
+            if (Settings.Load(saved).Devices.Count != 0) throw new InvalidOperationException("Settings.Save");
+            // Ausgetauschter Ordner am selben Pfad bekommt eine neue Kennung, derselbe (auch nach Umbenennen und zurück, oder noch einmal gewählt) behält sie
+            var air = Directory.CreateDirectory(Path.Combine(root, "air")).FullName;
+            var saves = 0;
+            set = new Settings { Folder = air, FolderId = "1" };
+            bool Keeps(bool same, string step) => set.SameFolder(() => saves++) == same ? true : throw new InvalidOperationException("SameFolder: " + step);
+            Keeps(true, "neu");
+            Keeps(true, "noch einmal");
+            Directory.Move(air, air + "2");
+            Keeps(true, "weg");
+            Directory.CreateDirectory(air);
+            if (set.FolderId != "1") throw new InvalidOperationException("SameFolder: Kennung");
+            Keeps(false, "anderer");
+            var second = set.FolderId;
+            Keeps(true, "anderer noch einmal");
+            Directory.Delete(air, true);
+            Directory.Move(air + "2", air);
+            Keeps(false, "erster wieder da");
+            var third = set.FolderId;
+            set.Choose(air.ToUpperInvariant() + Path.DirectorySeparatorChar);
+            if (second == "1" || third == second || set.FolderId != third || saves != 3) throw new InvalidOperationException("SameFolder: " + saves);
+            set.Choose(sub);
+            if (set.FolderId == third || set.FolderMark != "") throw new InvalidOperationException("Choose");
+            if (Scan(air).Files.Count != 0) throw new InvalidOperationException("SameFolder: Kennung in der Liste");
             // Ordner ohne Leserecht: gemeldet statt still ausgelassen (das Handy hielte den Inhalt sonst für gelöscht)
             var shut = Directory.CreateDirectory(Path.Combine(root, "a", "zu"));
             File.WriteAllText(Path.Combine(shut.FullName, "drin.txt"), "x");

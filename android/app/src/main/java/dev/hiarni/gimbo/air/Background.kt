@@ -111,6 +111,7 @@ class AirTile : android.service.quicksettings.TileService() {
             s.phase == Phase.Synced -> t("Alles aktuell", "Up to date")
             s.phase == Phase.Offline -> t("Nicht erreichbar", "Not reachable")
             s.phase == Phase.Paused -> t("Am PC angehalten", "Paused on the PC")
+            s.phase == Phase.NoPcFolder -> t("Ordner am PC fehlt", "PC folder missing")
             else -> t("Tippen zum Abgleichen", "Tap to sync")
         }
         tile.updateTile()

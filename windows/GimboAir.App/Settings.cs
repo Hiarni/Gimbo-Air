@@ -32,6 +32,9 @@ public sealed class Settings
     /// <summary>Wechselt mit dem Ordner. Das Handy fängt dann neu an (zusammenführen statt löschen).</summary>
     public string FolderId { get; set; } = Guid.NewGuid().ToString("N");
 
+    /// <summary>Kennung, die im Air-Ordner selbst liegt (<see cref="SameFolder"/>); leer = noch keine.</summary>
+    public string FolderMark { get; set; } = "";
+
     public bool Paused { get; set; }
 
     public bool ShowProgress { get; set; } = true;
@@ -64,7 +67,7 @@ public sealed class Settings
             {
                 return new(); // erster Start: Standardwerte
             }
-            catch (Exception e) when (i < 20 && e is IOException or UnauthorizedAccessException)
+            catch (Exception e) when (i < 20 && e is (IOException or UnauthorizedAccessException))
             {
                 Thread.Sleep(100); // gerade gesperrt (Sicherung, Virenscanner): sonst wären beim nächsten Speichern alle Kopplungen weg
             }
@@ -77,14 +80,86 @@ public sealed class Settings
             }
     }
 
-    public void Save()
+    public void Save() => Save(File);
+
+    internal void Save(string file)
     {
         lock (Lock)
         {
-            Directory.CreateDirectory(Dir);
-            var tmp = File + ".tmp"; // erst komplett schreiben, dann tauschen: ein Absturz hinterlässt nie eine halbe Datei
-            System.IO.File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
-            System.IO.File.Move(tmp, File, true);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            var tmp = file + ".tmp"; // erst komplett schreiben, dann tauschen: ein Absturz hinterlässt nie eine halbe Datei
+            for (var i = 0; ; i++)
+                try
+                {
+                    System.IO.File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+                    System.IO.File.Move(tmp, file, true);
+                    return;
+                }
+                catch (Exception e) when (i < 20 && e is (IOException or UnauthorizedAccessException))
+                {
+                    Thread.Sleep(100); // gerade gesperrt (Sicherung, Virenscanner), wie beim Laden
+                }
+        }
+    }
+
+    /// <summary>Anderen Air-Ordner wählen: neue Kennung, das Handy führt dann zusammen statt zu löschen. Derselbe noch einmal (z. B. Stick wieder da): der gemeinsame Stand gilt weiter.</summary>
+    internal void Choose(string folder)
+    {
+        static string Norm(string p) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p));
+        lock (Lock)
+        {
+            if (!Norm(folder).Equals(Norm(Folder), StringComparison.OrdinalIgnoreCase)) (FolderId, FolderMark) = (Guid.NewGuid().ToString("N"), "");
+            Folder = folder;
+        }
+    }
+
+    private static readonly Lock Marking = new();
+
+    /// <summary>
+    /// Liegt am Pfad noch derselbe Ordner? Ein anderer Stick unter demselben Buchstaben oder ein neu angelegter Ordner sähe für das Handy sonst aus wie „alles gelöscht“.
+    /// Erkannt wird er an einer versteckten Datei darin, wie am Handy.
+    /// </summary>
+    /// <returns>false = ein anderer: er hat jetzt eine neue <see cref="FolderId"/>, das Handy führt neu zusammen.</returns>
+    internal bool SameFolder(Action save)
+    {
+        lock (Marking)
+        {
+            string root, known;
+            lock (Lock) (root, known) = (Folder, FolderMark);
+            if (!Directory.Exists(root)) return true; // weg ist nicht ausgetauscht, das meldet die Liste
+            var file = Path.Combine(root, Services.SafePath.Own + "-ordner");
+            var mark = "";
+            try
+            {
+                mark = System.IO.File.ReadAllText(file).Trim();
+            }
+            catch (FileNotFoundException) { }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return true; // gerade gesperrt: beim nächsten Mal
+            }
+            if (mark.Length > 0 && mark == known) return true;
+            if (mark.Length == 0)
+                try
+                {
+                    System.IO.File.Delete(file); // leer: eine versteckte ließe sich nicht überschreiben
+                    mark = Guid.NewGuid().ToString("N");
+                    System.IO.File.WriteAllText(file, mark);
+                    System.IO.File.SetAttributes(file, FileAttributes.Hidden);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    if (known.Length == 0) return true; // nicht beschreibbar: ohne Kennung weiter
+                    mark = "";
+                }
+            lock (Lock)
+            {
+                if (Folder != root) return true;
+                FolderMark = mark;
+                if (known.Length > 0) FolderId = Guid.NewGuid().ToString("N");
+            }
+            save();
+            return known.Length == 0;
         }
     }
 

@@ -92,10 +92,11 @@ public sealed class Tray : IDisposable
         return Icon.FromHandle(bmp.GetHicon()); // shortcut: drei Symbol-Handles leben bis zum Programmende, einmal erzeugt
     }
 
-    public static void OpenFolder()
+    public static async void OpenFolder()
     {
-        if (Directory.Exists(App.Settings.Folder)) Process.Start(new ProcessStartInfo(App.Settings.Folder) { UseShellExecute = true });
-        else TellMissing(App.Settings.Folder);
+        var folder = App.Settings.Folder;
+        if (await Task.Run(() => Directory.Exists(folder))) Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        else TellMissing(folder);
     }
 
     /// <summary>Fehlenden Air-Ordner nie leer anlegen: das Handy hielte alles darin für gelöscht.</summary>

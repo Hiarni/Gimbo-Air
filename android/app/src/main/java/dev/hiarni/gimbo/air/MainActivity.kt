@@ -147,6 +147,7 @@ private fun AirApp(resumed: Int) {
                         }
                     }
                     Phase.Paused -> t("Am PC angehalten", "Paused on the PC")
+                    Phase.NoPcFolder -> t("Air-Ordner am PC fehlt: Laufwerk anstecken", "Air folder on the PC is missing: connect the drive")
                     Phase.Unpaired -> t("Nicht mehr gekoppelt", "No longer paired")
                     Phase.NoFolder -> t("Kein Dateizugriff", "No file access")
                     else -> t("PC nicht erreichbar", "PC not reachable")

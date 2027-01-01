@@ -320,4 +320,31 @@ class FolderStoreTest {
         assertTrue(runCatching { s.isCurrent("a.txt", m) }.exceptionOrNull() is java.io.IOException)
         assertFalse(runCatching { s.read("a.txt", 0) }.exceptionOrNull() is java.io.FileNotFoundException)
     }
+
+    @Test fun nichtLesbarerOrdnerIstNichtGeloescht() {
+        val root = kotlin.io.path.createTempDirectory("air-zu").toFile()
+        File(root, "Urlaub/Strand").mkdirs()
+        for (n in listOf("a.txt", "Urlaub/b.txt", "Urlaub/Strand/c.txt")) File(root, n).writeText("x")
+        val s = FolderStore(root)
+        val base = s.list().mapValues { (_, m) -> Base(m.size, m.mtime, m.mtime) }
+        val remote = base.mapValues { (_, b) -> Meta(b.size, b.pc) }
+        assertEquals(emptyList<String>(), s.unread)
+        val dir = File(root, "Urlaub").toPath()
+        val view = java.nio.file.Files.getFileAttributeView(dir, java.nio.file.attribute.AclFileAttributeView::class.java)
+        val posix = view == null
+        val before = view?.acl
+        if (posix) dir.toFile().setReadable(false) else view.acl = listOf(
+            java.nio.file.attribute.AclEntry.newBuilder().setType(java.nio.file.attribute.AclEntryType.DENY).setPrincipal(view.owner)
+                .setPermissions(java.nio.file.attribute.AclEntryPermission.LIST_DIRECTORY).build(),
+        ) + before!!
+        try {
+            val local = s.list()
+            assertEquals(setOf("a.txt"), local.keys)
+            assertEquals(listOf("Urlaub"), s.unread)
+            assertEquals(emptyList<Act>(), plan(outside(remote, s.unread), outside(local, s.unread), outside(base, s.unread)).acts)
+        } finally {
+            if (posix) dir.toFile().setReadable(true) else view.acl = before
+        }
+        root.deleteRecursively()
+    }
 }

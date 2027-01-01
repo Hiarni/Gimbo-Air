@@ -171,15 +171,20 @@ public partial class App : Application
     [System.Runtime.InteropServices.DllImport("shell32.dll")]
     private static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
 
-    /// <summary>Nach einem Ordnerwechsel: neue Ordner-Kennung (das Handy führt zusammen statt zu löschen) und neu beobachten.</summary>
+    /// <summary>Anderen Air-Ordner gewählt (<see cref="Settings.Choose"/>): speichern und neu beobachten. Lässt es sich nicht speichern, bleibt der alte.</summary>
     public void FolderChanged(string folder)
     {
-        lock (Settings.Lock)
+        var (old, id, mark) = (Settings.Folder, Settings.FolderId, Settings.FolderMark);
+        Settings.Choose(folder);
+        try
         {
-            Settings.Folder = folder;
-            Settings.FolderId = Guid.NewGuid().ToString("N");
+            Settings.Save();
         }
-        Settings.Save();
+        catch
+        {
+            lock (Settings.Lock) (Settings.Folder, Settings.FolderId, Settings.FolderMark) = (old, id, mark);
+            throw;
+        }
         _server?.Watch();
     }
 

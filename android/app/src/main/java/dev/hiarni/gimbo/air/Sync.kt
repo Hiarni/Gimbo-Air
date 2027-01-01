@@ -76,8 +76,8 @@ fun plan(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, 
 private fun String.within(roots: Set<String>): Boolean =
     roots.isNotEmpty() && (this in roots || indices.any { this[it] == '/' && substring(0, it) in roots })
 
-/** Alles, was nicht in einem der Ordner [dirs] liegt. */
-fun <T> outside(files: Map<String, T>, dirs: List<String>): Map<String, T> = files.filterKeys { p -> dirs.none { p.startsWith("$it/", ignoreCase = true) } }
+/** Alles, was nicht in einem der Ordner [dirs] liegt (oder selbst darin genannt ist). */
+fun <T> outside(files: Map<String, T>, dirs: List<String>): Map<String, T> = files.filterKeys { p -> dirs.none { p.equals(it, ignoreCase = true) || p.startsWith("$it/", ignoreCase = true) } }
 
 /**
  * Weder Windows noch der Speicher am Handy unterscheiden Groß und Klein: „IMG_1.JPG“ am PC ist „IMG_1.jpg“ am Handy, also unter dem Namen vom Handy vergleichen
@@ -120,6 +120,9 @@ fun conflictName(path: String): String {
 /** Der Air-Ordner am Handy (SAF) oder im Test ein normaler Ordner. Pfade mit „/“, ohne eigene Hilfsdateien (.gimbo…). */
 interface Store {
     fun list(): Map<String, Meta>
+
+    /** Ordner (oder Dateien), die sich beim letzten [list] nicht lesen ließen: fehlt etwas darin, heißt das nicht „gelöscht“. */
+    val unread: List<String> get() = emptyList()
     fun read(path: String, offset: Long): InputStream
 
     /** Liegt [path] noch in der Fassung [m] da? */
@@ -175,7 +178,7 @@ class Syncer(
         val listed = client.list()
         val local = store.list()
         val remote = sameSpelling(listed, local, base, ownDeletes)
-        val shut = client.unread
+        val shut = client.unread + store.unread
         val plan = if (shut.isEmpty()) plan(remote, local, base, allowMassDelete, ownDeletes)
         else plan(outside(remote, shut), outside(local, shut), outside(base, shut), allowMassDelete, ownDeletes)
         // Die Kopie „X (PC)“ ersetzt der Konflikt selbst; im selben Lauf übertragen, arbeitete sie mit veralteten Angaben. Sie kommt beim nächsten Abgleich dran

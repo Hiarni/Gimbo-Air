@@ -346,6 +346,7 @@ fun StatusCard(pcName: String, s: Status, modifier: Modifier = Modifier.padding(
         else if (s.failed > 0) Triple(pcName, t("Verbunden · ${s.failed} nicht übertragen", "Connected · ${s.failed} not transferred"), Coral)
         else Triple(pcName, t("Verbunden · alles aktuell", "Connected · up to date"), Mint)
         Phase.Paused -> Triple(pcName, t("Am PC angehalten", "Paused on the PC"), Amber)
+        Phase.NoPcFolder -> Triple(pcName, t("Air-Ordner am PC fehlt", "Air folder on the PC is missing"), Amber)
         Phase.Offline -> Triple(pcName, t("Nicht erreichbar", "Not reachable") + if (s.lastSync > 0) t(" · zuletzt ${fmtTime(s.lastSync)}", " · last ${fmtTime(s.lastSync)}") else "", c.onSurfaceVariant)
         else -> Triple(pcName, t("Gleicht ab, sobald beide im selben WLAN sind", "Syncs once both are in the same Wi-Fi"), c.onSurfaceVariant)
     }

@@ -22,7 +22,7 @@ import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicBoolean
 
-enum class Phase { Idle, Searching, Syncing, Synced, Offline, Paused, Unpaired, NoFolder }
+enum class Phase { Idle, Searching, Syncing, Synced, Offline, Paused, Unpaired, NoFolder, NoPcFolder }
 
 data class Progress(val name: String, val dir: Dir, val done: Long, val total: Long)
 
@@ -304,8 +304,13 @@ object Air {
                 var camSent = 0
                 val listener = Listener(ctx)
                 val gone = gone(ctx)
-                val result = Syncer(c, store, base, listener, more) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete, gone)
-                forgetGone(ctx, gone - stillGone(gone, base.keys) { File(store.root, it).exists() })
+                val result = try {
+                    Syncer(c, store, base, listener, more) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete, gone)
+                } catch (e: RemoteError) {
+                    if (e.code != "nofolder") throw e
+                    null // Stick am PC abgezogen o. Ä.: sagen, woran es liegt, und die Fotos trotzdem sichern
+                }
+                if (result != null) forgetGone(ctx, gone - stillGone(gone, base.keys) { File(store.root, it).exists() })
                 // Überschneidet sich der Kamera-Ordner mit dem Air-Ordner, nicht: sonst ginge alles doppelt
                 var unfinished = false
                 cameraFolder(ctx)?.takeIf { hello.optBoolean("cam") && !it.startsWith(store.root) && !store.root.startsWith(it) }?.let { cam ->
@@ -318,11 +323,12 @@ object Air {
                     unfinished = timeUp && camSent > 0
                 }
                 lastRev = hello.optLong("rev", -1)
+                if (result == null && !unfinished) return _status.update { it.copy(phase = Phase.NoPcFolder, current = null) }
                 if (binDays(ctx) == 0) store.purge(0) // „sofort“: auch was dieser Abgleich gelöscht hat
-                lastChanges = (if (continued) lastChanges else 0) + result.up + result.down + result.deleted + camSent
+                lastChanges = (if (continued) lastChanges else 0) + (result?.run { up + down + deleted } ?: 0) + camSent
                 continued = unfinished
                 if (unfinished) again.set(true)
-                _status.update { Status(phase = if (unfinished) Phase.Syncing else Phase.Synced, held = result.held, noSpace = result.noSpace, lastSync = System.currentTimeMillis(), failed = listener.failed.size, failedName = listener.failed.firstOrNull().orEmpty()) }
+                _status.update { Status(phase = if (unfinished) Phase.Syncing else Phase.Synced, held = result?.held ?: 0, noSpace = result?.noSpace ?: 0, lastSync = System.currentTimeMillis(), failed = listener.failed.size, failedName = listener.failed.firstOrNull().orEmpty()) }
             }
         } catch (e: IOException) {
             continued = false
