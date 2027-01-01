@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Buffers.Binary;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -10,7 +11,8 @@ using System.Text.RegularExpressions;
 
 namespace GimboAir.App.Services;
 
-/// <summary>TLS mit eigenem Zertifikat, je Anfrage eine Zeile JSON, danach bei Bedarf die Bytes einer Datei; ohne „hello“ mit gültigem Schlüssel gibt es außer „pair“ nichts.</summary>
+/// <summary>TLS mit eigenem Zertifikat, je Anfrage eine Zeile JSON, danach bei Bedarf die Bytes einer Datei; ohne „hello“ mit gültigem Schlüssel gibt es außer „pair“ nichts.
+/// Große Dateien gehen in Stücken („f“), wenn beide Seiten das können: je Stück 4 Byte Länge, 0 = fertig, -1 = abgebrochen (Datei inzwischen geändert, verschoben oder gelöscht).</summary>
 public sealed class Server : IDisposable
 {
     public const int DefaultPort = 47820;
@@ -393,10 +395,22 @@ public sealed class Server : IDisposable
                 await Reply(s, new { ok = false, error = "changed" });
                 return;
             }
-            await Reply(s, new { ok = true, s = size, m });
+            var framed = (bool?)req["f"] == true && size - offset > 1 << 20;
+            await Reply(s, framed ? new { ok = true, s = size, m, f = true } : (object)new { ok = true, s = size, m });
             fs.Position = offset;
             var t = Activity.Add(Path.GetFileName(full!), Direction.ToPhone, size, offset);
-            await Copy(fs, s, size - offset, t); // wird die Datei währenddessen kürzer, bricht die Verbindung ab und das Handy versucht es neu
+            // Die offene Datei ließe sich auch nach dem Verschieben oder Löschen zu Ende lesen: nachsehen, sonst geht sie ganz ans Handy, nur um dort gelöscht zu werden.
+            // Ist der ganze Ordner weg (Stick abgezogen), ist sie nicht gelöscht: weiterlesen, bis es scheitert, das Handy setzt später fort
+            bool Current()
+            {
+                var f = new FileInfo(full!);
+                return f.Exists ? f.Length == size && new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds() == m : !Directory.Exists(Root);
+            }
+            if (framed)
+            {
+                if (!await SendFrames(fs, s, size - offset, t, Current)) Activity.Remove(t);
+            }
+            else await Copy(fs, s, size - offset, t); // wird die Datei währenddessen kürzer, bricht die Verbindung ab und das Handy versucht es neu
             await s.FlushAsync();
         }
     }
@@ -551,8 +565,9 @@ public sealed class Server : IDisposable
         Exception? bad = null; // Schreiben am PC gescheitert (Laufwerk voll, abgezogen): kein Netzfehler
         try
         {
-            if (!now) await Reply(s, new { ok = true, o = have });
-            bad = await Copy(input, fs, size - have, t, keepReading: true);
+            var framed = !now && (bool?)req["f"] == true;
+            if (!now) await Reply(s, new { ok = true, o = have, f = framed });
+            bad = await Copy(input, fs, size - have, t, keepReading: true, framed);
             if (bad == null)
             {
                 await fs.FlushAsync();
@@ -574,7 +589,7 @@ public sealed class Server : IDisposable
         {
             Activity.Remove(t);
             TryDelete(part);
-            await Reply(s, new { ok = false, error = "space" });
+            await Reply(s, new { ok = false, error = bad is OperationCanceledException ? "changed" : "space" });
             return;
         }
         var known = false;
@@ -686,16 +701,26 @@ public sealed class Server : IDisposable
     }
 
     /// <param name="keepReading">Scheitert das Schreiben, den Rest trotzdem lesen, damit die Verbindung weiter passt.</param>
+    /// <param name="framed">Kommt in Stücken; bricht das Handy ab, ist das Ergebnis eine <see cref="OperationCanceledException"/>.</param>
     /// <returns>Der Schreibfehler, sonst null.</returns>
-    private static async Task<Exception?> Copy(Stream from, Stream to, long count, Transfer t, bool keepReading = false)
+    private static async Task<Exception?> Copy(Stream from, Stream to, long count, Transfer t, bool keepReading = false, bool framed = false)
     {
         Exception? bad = null;
+        var piece = framed ? 0 : count;
         var buf = ArrayPool<byte>.Shared.Rent(256 * 1024);
         try
         {
-            while (count > 0)
+            while (count > 0 || framed)
             {
-                var n = await from.ReadAsync(buf.AsMemory(0, (int)Math.Min(buf.Length, count)));
+                if (framed && piece == 0)
+                {
+                    await from.ReadExactlyAsync(buf.AsMemory(0, 4));
+                    piece = BinaryPrimitives.ReadInt32BigEndian(buf);
+                    if (piece < 0) return bad ??= new OperationCanceledException();
+                    if (piece > count || piece == 0 && count > 0) throw new InvalidDataException("Länge");
+                    if (piece == 0) break;
+                }
+                var n = await from.ReadAsync(buf.AsMemory(0, (int)Math.Min(buf.Length, piece)));
                 if (n == 0) throw new EndOfStreamException();
                 try
                 {
@@ -706,6 +731,7 @@ public sealed class Server : IDisposable
                     bad = e;
                 }
                 count -= n;
+                piece -= n;
                 Interlocked.Add(ref t.Done, n);
             }
             return bad;
@@ -714,6 +740,41 @@ public sealed class Server : IDisposable
         {
             if (bad == null && t.Done >= t.Total) Interlocked.Increment(ref Activity.Finished);
             t.Ended = true; // auch bei Abbruch: sonst bliebe der Fortschritt ewig stehen
+            ArrayPool<byte>.Shared.Return(buf);
+        }
+    }
+
+    /// <summary>Schickt in Stücken und sieht alle 0,5 s und am Ende nach, ob die Datei noch dieselbe ist; sonst Abbruch (false), die Verbindung passt weiter.</summary>
+    private static async Task<bool> SendFrames(Stream from, Stream to, long count, Transfer t, Func<bool> current)
+    {
+        const int Head = 4, Size = 256 * 1024;
+        var buf = ArrayPool<byte>.Shared.Rent(Head + Size);
+        try
+        {
+            var check = Environment.TickCount64 + 500;
+            while (count > 0)
+            {
+                if (Environment.TickCount64 >= check)
+                {
+                    if (!current()) break;
+                    check = Environment.TickCount64 + 500;
+                }
+                var n = await from.ReadAsync(buf.AsMemory(Head, (int)Math.Min(Size, count)));
+                if (n == 0) break; // inzwischen kürzer
+                BinaryPrimitives.WriteInt32BigEndian(buf, n);
+                await to.WriteAsync(buf.AsMemory(0, Head + n)); // zusammen: ein TLS-Aufruf je Stück
+                count -= n;
+                Interlocked.Add(ref t.Done, n);
+            }
+            var ok = count == 0 && current();
+            BinaryPrimitives.WriteInt32BigEndian(buf, ok ? 0 : -1);
+            await to.WriteAsync(buf.AsMemory(0, Head));
+            if (ok) Interlocked.Increment(ref Activity.Finished);
+            return ok;
+        }
+        finally
+        {
+            t.Ended = true;
             ArrayPool<byte>.Shared.Return(buf);
         }
     }

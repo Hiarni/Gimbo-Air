@@ -54,6 +54,8 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     }
 
     /** Neben dem Ziel: Fertigstellen ist ein Umbenennen, und gleichzeitige Übertragungen bremsen sich nicht in einem gemeinsamen Ordner. */
+    override fun isCurrent(path: String, m: Meta) = File(root, path).let { Meta(it.length(), it.lastModified()) == m }
+
     private fun part(path: String, key: String) = File(File(root, path).parentFile, ".gimbo-part-$key")
 
     override fun partLength(path: String, key: String) = part(path, key).length()

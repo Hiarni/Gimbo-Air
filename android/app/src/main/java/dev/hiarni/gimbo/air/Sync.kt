@@ -122,6 +122,9 @@ interface Store {
     fun list(): Map<String, Meta>
     fun read(path: String, offset: Long): InputStream
 
+    /** Liegt [path] noch in der Fassung [m] da? */
+    fun isCurrent(path: String, m: Meta): Boolean
+
     /** Halbe Übertragung für [path] unter [key] (Fassung der Datei): bisherige Länge. */
     fun partLength(path: String, key: String): Long
     fun appendPart(path: String, key: String): OutputStream
@@ -323,7 +326,7 @@ class Syncer(
     /** [r] = Fassung am PC laut Liste; ist sie inzwischen anders, bleibt sie, und der nächste Abgleich sieht den Konflikt. */
     private fun upload(client: AirClient, path: String, l: Meta, r: Meta?, report: Boolean = true) {
         val m = try {
-            client.put(path, l, { offset -> store.read(path, offset) }, progress = { done -> listener.progress(path, Dir.Up, done, l.size) }, expect = r ?: NONE)
+            client.put(path, l, { offset -> store.read(path, offset) }, progress = { done -> listener.progress(path, Dir.Up, done, l.size) }, expect = r ?: NONE, current = { store.isCurrent(path, l) })
         } catch (e: java.io.FileNotFoundException) {
             throw RemoteError("local: gone") // seit der Liste am Handy gelöscht: nur diese Datei, kein Netzfehler
         }
@@ -358,7 +361,8 @@ fun uploadCamera(client: AirClient, root: File, sent: MutableMap<String, Meta>, 
     try {
         for ((p, m) in todo) {
             try {
-                client.put(p, m, { o -> FolderStore(root).read(p, o) }, { d -> listener.progress(p, Dir.Up, d, m.size) }, to = "cam", was = sent[p])
+                val store = FolderStore(root)
+                client.put(p, m, { o -> store.read(p, o) }, { d -> listener.progress(p, Dir.Up, d, m.size) }, to = "cam", was = sent[p], current = { store.isCurrent(p, m) })
                 sent[p] = m
                 listener.finished(p, Dir.Up)
                 if (++n % 20 == 0) save()

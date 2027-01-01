@@ -70,11 +70,12 @@ class LiveTest {
         }
 
         val log = ArrayList<String>()
-        /** [before] läuft nach der Liste des PCs, vor dem Übertragen. */
-        fun sync(force: Boolean = false, own: Set<String> = emptySet(), before: () -> Unit = {}): SyncResult = AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+        /** [before] läuft nach der Liste des PCs, vor dem Übertragen; [slow] bei jedem Fortschritt. */
+        fun sync(force: Boolean = false, own: Set<String> = emptySet(), slow: () -> Unit = {}, before: () -> Unit = {}): SyncResult = AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
             val fid = c.hello(token).getString("fid")
             val base = BaseFile.load(baseFile, fid)
             Syncer(c, object : Store by store { override fun list() = store.list().also { before() } }, base, object : SyncListener {
+                override fun progress(path: String, dir: Dir, done: Long, total: Long) = slow()
                 override fun skipped(path: String, reason: String) {
                     synchronized(log) { log += "$path: $reason" }
                 }
@@ -165,6 +166,53 @@ class LiveTest {
             assertTrue(c.list().isNotEmpty())
             File(pcDir, "ordner").delete()
         }
+
+        // Große Datei am PC verschoben, während sie gesendet wird: Abbruch statt alles zu schicken und danach zu löschen; die Verbindung bleibt brauchbar
+        AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+            c.hello(token)
+            val zip = File(pcDir, "riesig.zip").apply { writeBytes(Random(2).nextBytes(64 shl 20)) }
+            val away = File(pcDir.parentFile, "riesig.zip")
+            var got = 0L
+            val e = runCatching {
+                c.get("riesig.zip", 0, c.list().getValue("riesig.zip")) { _, body ->
+                    val buf = ByteArray(256 * 1024)
+                    while (true) {
+                        val n = body.read(buf, 0, buf.size)
+                        if (n < 0) break
+                        if (got == 0L) { assertTrue(zip.renameTo(away)); Thread.sleep(700) }
+                        got += n
+                    }
+                }
+            }.exceptionOrNull()
+            assertEquals("changed", (e as RemoteError).code)
+            assertTrue("$got", got in 1 until (32L shl 20))
+            assertFalse("riesig.zip" in c.list())
+            // Unverändert kommt sie ganz an, auch ab der Mitte
+            assertTrue(away.renameTo(zip))
+            val half = 32L shl 20
+            c.get("riesig.zip", half, c.list().getValue("riesig.zip")) { _, body -> assertEquals(sha256Hex(zip.readBytes().copyOfRange(half.toInt(), 64 shl 20)), sha256Hex(body.readBytes())) }
+            zip.delete()
+
+            // Umgekehrt: am Handy geändert, während sie zum PC geht. Nichts davon bleibt dort liegen
+            var ask = 0
+            assertEquals("changed", (runCatching {
+                c.put("rauf.zip", Meta(64L shl 20, 1000), { ByteArray(64 shl 20).inputStream() }, progress = { if (it < 1 shl 20) Thread.sleep(600) }, current = { ask++; false })
+            }.exceptionOrNull() as RemoteError).code)
+            assertEquals(1, ask) // gleich beim ersten Nachsehen
+            assertFalse(pcDir.list()!!.any { it == "rauf.zip" || it.startsWith(".gimbo-part") })
+            c.put("rauf.zip", Meta(3L shl 20, 1000), { Random(3).nextBytes(3 shl 20).inputStream() }, current = { true })
+            assertEquals(sha256Hex(Random(3).nextBytes(3 shl 20)), sha256Hex(File(pcDir, "rauf.zip").readBytes()))
+            File(pcDir, "rauf.zip").delete()
+        }
+        // Derselbe Fall im ganzen Abgleich: kein Rest am Handy, und danach gibt es nichts zu löschen
+        File(pcDir, "riesig.zip").writeBytes(Random(4).nextBytes(64 shl 20))
+        log.clear()
+        val cut = sync(slow = { File(pcDir, "riesig.zip").let { if (it.exists()) { it.renameTo(File(pcDir.parentFile, "riesig.zip")); Thread.sleep(700) } } })
+        assertEquals(0, cut.down)
+        assertEquals(emptyList<String>(), log)
+        assertFalse(phoneDir.list()!!.any { it == "riesig.zip" || it.startsWith(".gimbo-part") })
+        assertEquals(0, sync().let { it.up + it.down + it.deleted })
+        File(pcDir.parentFile, "riesig.zip").delete()
 
         // Am PC geändert, während der Abgleich schon läuft: weder ersetzen noch löschen; am PC gesperrt: beim Namen genannt; ohne Leserecht: nichts anfassen
         for (n in listOf("lauf1.txt", "lauf2.txt", "zu/drin.txt")) File(pcDir, n).apply { parentFile!!.mkdirs() }.writeText("alt")

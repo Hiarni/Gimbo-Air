@@ -5,6 +5,8 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
@@ -21,7 +23,8 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
 
-// Protokoll: TLS, je Anfrage eine Zeile JSON, danach bei Bedarf Dateibytes; ohne Android-Klassen, damit Tests gegen den echten PC laufen.
+// Protokoll: TLS, je Anfrage eine Zeile JSON, danach bei Bedarf Dateibytes. Große Dateien gehen in Stücken („f“), wenn beide Seiten das können:
+// je Stück 4 Byte Länge, 0 = fertig, -1 = abgebrochen (Datei inzwischen geändert, verschoben oder gelöscht). Ohne Android-Klassen, damit Tests gegen den echten PC laufen.
 
 const val TCP_PORT = 47820
 const val UDP_PORT = 47821
@@ -86,6 +89,9 @@ fun inside(path: String) = path.split('/').none { it.isEmpty() || it == "." || i
 
 /** „Diese Datei gab es am PC nicht“ für [AirClient.put]. */
 val NONE = Meta(-1, 0)
+
+/** So oft schaut der Sender nach, ob es die Datei noch so gibt. */
+private const val RECHECK_NS = 500_000_000L
 
 class RemoteError(val code: String) : IOException(code)
 
@@ -159,11 +165,11 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
 
     /** Datei ab [offset] holen; [sink] muss genau die Bytes laut Kopf lesen. Ist die Fassung am PC nicht [expect], kommt „changed“. */
     fun get(path: String, offset: Long, expect: Meta? = null, sink: (Meta, InputStream) -> Unit) {
-        val req = JSONObject().put("op", "get").put("p", path).put("o", offset)
+        val req = JSONObject().put("op", "get").put("p", path).put("o", offset).put("f", true)
         if (expect != null) req.put("s", expect.size).put("m", expect.mtime)
         val head = call(req)
         val meta = Meta(head.getLong("s"), head.getLong("m"))
-        val body = Limited(inp, meta.size - offset)
+        val body = Body(inp, meta.size - offset, head.optBoolean("f"))
         sink(meta, body)
         body.drain() // was der Empfänger nicht wollte, trotzdem lesen, sonst passt die nächste Zeile nicht
     }
@@ -171,19 +177,21 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
     /** Datei hochladen, gibt die neue Zeit am PC zurück. [to] = "cam": Kamera-Ordner des PCs (nur wenn hello „cam“ meldet). */
     /** [was]: zuletzt geschickte Fassung; der PC ersetzt genau die statt eines anderen Fotos mit gleichem Namen. */
     /** [expect]: Fassung am PC laut Liste ([NONE] = gab es nicht); ist dort inzwischen eine andere, kommt „changed“ und nichts wird ersetzt. */
-    fun put(path: String, meta: Meta, open: (Long) -> InputStream, progress: (Long) -> Unit = {}, to: String? = null, was: Meta? = null, expect: Meta? = null): Long {
+    /** [current]: gibt es die Datei hier noch in dieser Fassung? Wenn nicht, bricht das Senden ab (auch „changed“), statt alles umsonst zu schicken. */
+    fun put(path: String, meta: Meta, open: (Long) -> InputStream, progress: (Long) -> Unit = {}, to: String? = null, was: Meta? = null, expect: Meta? = null, current: () -> Boolean = { true }): Long {
         val req = JSONObject().put("op", "put").put("p", path).put("s", meta.size).put("m", meta.mtime).putOpt("to", to)
         if (was != null) req.put("ws", was.size).put("wm", was.mtime)
         if (expect != null) req.put("es", expect.size).put("em", expect.mtime)
         val now = quickPut && meta.size < QUICK_PUT // klein: gleich alles senden, Fortsetzen lohnt nicht
         // Erst öffnen, dann anfragen: fehlt die Datei inzwischen, ist noch nichts gesendet und die Verbindung bleibt brauchbar
         val src = open(0)
+        var framed = false
         val have = try {
             if (now) {
                 out.write(req.put("now", true).toString().toByteArray())
                 out.write('\n'.code)
                 0
-            } else call(req).getLong("o")
+            } else call(req.put("f", true)).also { framed = it.optBoolean("f") }.getLong("o")
         } catch (e: IOException) {
             src.close()
             throw e
@@ -194,14 +202,22 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
             var left = meta.size - have
             val buf = ByteArray(256 * 1024)
             var done = have
+            val frames = DataOutputStream(out)
+            var checked = System.nanoTime()
             while (left > 0) {
+                if (framed && System.nanoTime() - checked > RECHECK_NS) {
+                    if (!current()) break
+                    checked = System.nanoTime()
+                }
                 val n = src.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
-                if (n < 0) throw IOException("Datei kürzer als angegeben: $path")
+                if (n < 0) if (framed) break else throw IOException("Datei kürzer als angegeben: $path")
+                if (framed) frames.writeInt(n)
                 out.write(buf, 0, n)
                 left -= n
                 done += n
                 progress(done)
             }
+            if (framed) frames.writeInt(if (left == 0L && current()) 0 else -1)
         }
         out.flush()
         return check(readLine()).getLong("m")
@@ -238,20 +254,32 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
     override fun close() = sock.close()
 }
 
-/** Liest höchstens [left] Bytes aus dem Verbindungsstrom und schließt ihn nicht. */
-private class Limited(private val src: InputStream, private var left: Long) : InputStream() {
+/** Liest die [left] Bytes einer Datei aus dem Verbindungsstrom, am Stück oder [framed] in Stücken, und schließt ihn nicht. Bricht der PC ab, kommt „changed“; die Verbindung passt danach weiter. */
+internal class Body(private val src: InputStream, private var left: Long, private val framed: Boolean) : InputStream() {
+    private var piece = if (framed) 0 else left
+    private var ended = !framed
+
+    private fun more(): Boolean {
+        if (piece > 0) return true
+        if (ended) return false
+        val n = DataInputStream(src).readInt()
+        if (n > left || n == 0 && left > 0) throw IOException("Länge passt nicht")
+        ended = n <= 0
+        if (n < 0) throw RemoteError("changed")
+        piece = n.toLong()
+        return n > 0
+    }
+
     override fun read(): Int {
-        if (left <= 0) return -1
-        val c = src.read()
-        if (c < 0) throw EOFException()
-        left--
-        return c
+        val one = ByteArray(1)
+        return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xff
     }
 
     override fun read(b: ByteArray, off: Int, len: Int): Int {
-        if (left <= 0) return -1
-        val n = src.read(b, off, minOf(len.toLong(), left).toInt())
+        if (!more()) return -1
+        val n = src.read(b, off, minOf(len.toLong(), piece).toInt())
         if (n < 0) throw EOFException()
+        piece -= n
         left -= n
         return n
     }
@@ -263,4 +291,3 @@ private class Limited(private val src: InputStream, private var left: Long) : In
 
     override fun close() = Unit
 }
-
