@@ -204,6 +204,21 @@ class LiveTest {
             assertEquals(sha256Hex(Random(3).nextBytes(3 shl 20)), sha256Hex(File(pcDir, "rauf.zip").readBytes()))
             File(pcDir, "rauf.zip").delete()
         }
+        // Verbindung weg zwischen letztem Byte und Abschlusszeichen: der PC behält die halbe Datei, das nächste Mal geht es am Ende weiter
+        val last = Random(5).nextBytes(3 shl 20)
+        AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+            c.hello(token)
+            assertTrue(runCatching { c.put("rest.zip", Meta(3L shl 20, 1000), { last.inputStream() }, current = { c.close(); true }) }.isFailure)
+        }
+        Thread.sleep(500)
+        AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+            c.hello(token)
+            var sent = 0L
+            c.put("rest.zip", Meta(3L shl 20, 1000), { last.inputStream() }, progress = { sent++ })
+            assertEquals(0L, sent)
+            assertEquals(sha256Hex(last), sha256Hex(File(pcDir, "rest.zip").readBytes()))
+            File(pcDir, "rest.zip").delete()
+        }
         // Derselbe Fall im ganzen Abgleich: kein Rest am Handy, und danach gibt es nichts zu löschen
         File(pcDir, "riesig.zip").writeBytes(Random(4).nextBytes(64 shl 20))
         log.clear()

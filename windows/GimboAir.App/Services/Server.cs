@@ -562,19 +562,21 @@ public sealed class Server : IDisposable
             return;
         }
         var t = Activity.Add(Path.GetFileName(full), Direction.FromPhone, size, have);
+        var received = false;
         Exception? bad = null; // Schreiben am PC gescheitert (Laufwerk voll, abgezogen): kein Netzfehler
         try
         {
             var framed = !now && (bool?)req["f"] == true;
             if (!now) await Reply(s, new { ok = true, o = have, f = framed });
             bad = await Copy(input, fs, size - have, t, keepReading: true, framed);
+            received = true;
             if (bad == null)
             {
                 await fs.FlushAsync();
                 File.SetLastWriteTimeUtc(fs.SafeFileHandle, m > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime : DateTime.UtcNow);
             }
         }
-        catch (Exception e) when (t.Done >= size && e is IOException or UnauthorizedAccessException or ArgumentException) // alles gelesen: es lag am Schreiben
+        catch (Exception e) when (received && e is IOException or UnauthorizedAccessException or ArgumentException) // alles gelesen: es lag am Schreiben
         {
             bad = e;
             Interlocked.Decrement(ref Activity.Finished);
