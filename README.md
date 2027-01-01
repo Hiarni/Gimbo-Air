@@ -40,7 +40,7 @@ Ein Ordner am PC, einer am Handy, beide immer gleich · nur im eigenen WLAN · k
 
 Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Grenze ist dein WLAN, nicht Gimbo Air.
 
-- **Bis zu 8 Dateien gleichzeitig**, große laufen nach einem Abbruch an der Stelle weiter.
+- **Bis zu 8 Dateien gleichzeitig**, große laufen nach einem Abbruch an der Stelle weiter. Verschiebst oder löschst du eine Datei, während sie übertragen wird, bricht die Übertragung gleich ab, statt sie umsonst zu schicken.
 - **Sofort statt alle paar Minuten:** Mit „Immer verbunden“ ist eine Änderung nach einem Augenblick auf dem anderen Gerät.
 - **Riesige Ordner in einem Wimpernschlag:** 20.000 Dateien in unter einer statt rund 10 Sekunden eingelesen (Vergleich am PC gemessen).
 - **Kein Akkufresser:** Der PC meldet sich, wenn sich etwas tut, sonst alle 4 Minuten ein Lebenszeichen. Ohne WLAN bleibt die App ganz still.
@@ -58,8 +58,8 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 |---|---|
 | **Abgleich** | Ein Ordner je Seite, frei wählbar, in beide Richtungen samt Unterordnern und Löschungen, auch bei geschlossener App. Ohne „Immer verbunden“: sobald das Handy ins WLAN kommt, danach etwa alle 15 Minuten. „Jetzt abgleichen“ sagt, was herauskam |
 | **Koppeln** | Wie bei Bluetooth: dieselbe Zahl an beiden Geräten bestätigen, kein Konto, kein QR-Code; Handy und PC brauchen dafür beide mindestens Version 1.5.0. Auch mehrere Handys an einem PC, alle mit demselben Ordner |
-| **Kamera-Upload** | Fotos und Videos vom Handy gehen auf Wunsch von selbst in einen eigenen PC-Ordner, nur in diese Richtung: Was du am Handy löschst, bleibt am PC |
-| **Dateien am Handy** | Datei-Explorer mit Suche, Vorschaubildern und Filtern (Fotos, Videos, Musik, Dokumente, Archive), sortiert nach Name, Datum oder Größe; mit zwei Fingern zoomen, vom Raster bis zur Liste |
+| **Kamera-Upload** | Fotos und Videos vom Handy gehen auf Wunsch von selbst in einen eigenen PC-Ordner, nur in diese Richtung: Was du am Handy löschst, bleibt am PC. Schon gesicherte Fotos gehen auch nach neuem Koppeln nicht noch einmal hinüber, und ein großer erster Upload lässt andere Dateien zwischendurch durch |
+| **Dateien am Handy** | Datei-Explorer mit Suche, scharfen Vorschaubildern (auch für hohe Screenshots, Panoramen und Videos) und Filtern (Fotos, Videos, Musik, Dokumente, Archive), sortiert nach Name, Datum oder Größe; mit zwei Fingern zoomen, vom Raster bis zur Liste |
 | **Auswählen** | Lang drücken, dann teilen, kopieren, verschieben, umbenennen oder löschen, auch ganze Ordner |
 | **Hinzufügen** | „+“ holt Dateien oder ganze Ordner vom Handy oder legt einen neuen Ordner an; „Teilen › Gimbo Air“ aus jeder App, auch für Links und Text |
 | **Jeder Bildschirm** | Handy hochkant, quer mit Seitenleiste, bei geteiltem Bildschirm, mit großer Schrift und auf dem Tablet; am PC passen die Fenster auch bei hoher Skalierung. Hell oder dunkel wie das System |
@@ -68,7 +68,7 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 | **Papierkorb** | Am Handy bleibt Gelöschtes so lange wie eingestellt, von sofort bis ein Jahr; am PC landet es im Windows-Papierkorb. Wo es den nicht gibt (USB-Stick, Netzlaufwerk, sehr große Dateien), hebt Gimbo Air es selbst auf, ebenfalls so lange wie eingestellt |
 | **Updates** | Signiert und geprüft, am PC auf Wunsch automatisch, am Handy mit einem Tipp; Changelog in beiden Apps |
 
-<p align="center"><img src="docs/handy-quer.png" width="900" alt="Handy-App im Querformat und auf dem Tablet"></p>
+<p align="center"><img src="docs/handy-quer.png" width="900" alt="Handy-App im Querformat (mit dem Hinweis, dass der Air-Ordner am PC fehlt) und auf dem Tablet"></p>
 <p align="center"><img src="docs/pc-fenster.png" width="900" alt="PC: Was ist neu, Einstellungen auf kleinem Bildschirm, Koppeln, Rechtsklick-Menü, Fortschritt"></p>
 
 ## Was geht, was nicht
@@ -83,6 +83,7 @@ Die Dateien gehen direkt von Gerät zu Gerät, ohne Server im Internet. Die Gren
 
 - Verschlüsselt (TLS), nur gekoppelte Geräte, keine Cloud. Die Vergleichszahl beim Koppeln schützt auch vor einem Gerät, das sich im WLAN dazwischenschaltet.
 - Ändern sich beide Seiten gleichzeitig, bleiben beide Fassungen, die vom PC mit „(PC)“ im Namen. Kommen zwei Dateien mit gleichem Namen gleichzeitig an, bleiben beide. Fehlen auf einmal sehr viele Dateien, fragt die App vor dem Löschen. Ist ein Ordner umbenannt, gesperrt oder gerade nicht da, wird auf der anderen Seite nichts gelöscht.
+- Steckt am PC ein anderer USB-Stick oder wurde der Air-Ordner neu angelegt, führt Gimbo Air zusammen, statt am Handy zu löschen. Fehlt der Ordner, steht das am Handy, und Kamera-Fotos werden trotzdem gesichert.
 - Was sich nicht übertragen ließ, meldet die App, statt „alles aktuell“ zu zeigen; „Jetzt abgleichen“ nennt den Namen. Ist der Speicher am Handy voll, wartet nur, was nicht mehr passt.
 - Updates werden erst nach Prüfung von Prüfsumme und Signatur installiert, nie mitten in einer Übertragung.
 - Kein Konto, keine Telemetrie. Verbindet sich nur mit GitHub (Updates); die Dateien selbst bleiben in deinem WLAN.

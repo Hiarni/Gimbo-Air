@@ -12,6 +12,42 @@
 
 </div>
 
+## 1.5.2
+
+- Vorschaubilder am Handy sind jetzt scharf, auch bei hohen Screenshots, Panoramen und Videos
+- Große Dateien: nach einem WLAN-Abriss geht es an derselben Stelle weiter, und was du währenddessen verschiebst oder löschst, wird nicht mehr umsonst geschickt
+- Steckt am PC ein anderer Stick oder fehlt der Air-Ordner, löscht das Handy nichts und sagt, woran es liegt
+- Kamera-Upload: schon gesicherte Fotos und Videos gehen nicht noch einmal zum PC, und der erste große Upload hält andere Dateien nicht mehr auf
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-de-19.svg" alt="19 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Dateien-F59E0B?style=flat-square" alt="Dateien"></picture> | Vorschaubilder sind jetzt scharf: Sie werden passend zur Kachelgröße geladen, auch bei hohen Screenshots, Panoramen und Videos |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Wird eine große Datei verschoben, gelöscht oder geändert, während sie übertragen wird, bricht die Übertragung gleich ab, statt sie erst ganz zu schicken und dann zu löschen (beide Seiten brauchen die neue Version) |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Große Dateien gehen nach einem WLAN-Abriss gleich an der unterbrochenen Stelle weiter, auch wenn der PC den Abriss noch nicht bemerkt hat, und hängen nicht mehr minutenlang, wenn der PC einschläft |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Eine defekte oder gesperrte Datei hält den restlichen Abgleich nicht mehr auf |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Freier Platz wird richtig gerechnet: Eine halb geladene Datei zählt nur noch mit dem Rest, und mehrere große Uploads gleichzeitig füllen das PC-Laufwerk nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Abgleich-8B5CF6?style=flat-square" alt="Abgleich"></picture> | Reste abgebrochener Übertragungen belegen keinen Speicher mehr, und ein Konflikt bei einer großen Datei lädt sie nicht bei jedem Versuch neu |
+| <picture><img src="https://img.shields.io/badge/Kamera-EC4899?style=flat-square" alt="Kamera"></picture> | Wurde ein Foto am Handy gelöscht und danach abgeglichen, ersetzt ein neues mit demselben Namen am PC nicht mehr das alte |
+| <picture><img src="https://img.shields.io/badge/Kamera-EC4899?style=flat-square" alt="Kamera"></picture> | Nach neuem Koppeln oder einem Wechsel auf den Ordner darüber gehen schon gesicherte Fotos und Videos nicht noch einmal zum PC |
+| <picture><img src="https://img.shields.io/badge/Kamera-EC4899?style=flat-square" alt="Kamera"></picture> | Ausschalten stoppt den laufenden Kamera-Upload, Einschalten nimmt wieder den gewählten Ordner, und der erste große Upload hält andere Dateien nicht mehr auf |
+| <picture><img src="https://img.shields.io/badge/Kamera-EC4899?style=flat-square" alt="Kamera"></picture> | Fehlt der Kamera-Ordner am Handy, steht das jetzt da, statt dass still nichts mehr gesichert wird |
+| <picture><img src="https://img.shields.io/badge/Ordner-F97316?style=flat-square" alt="Ordner"></picture> | Steckt am PC ein anderer Stick unter demselben Buchstaben oder wurde der Air-Ordner neu angelegt, löscht das Handy nichts mehr, sondern führt zusammen |
+| <picture><img src="https://img.shields.io/badge/Ordner-F97316?style=flat-square" alt="Ordner"></picture> | Fehlt der Air-Ordner am PC, sagt das Handy genau das statt „nicht erreichbar“, und die Fotos werden trotzdem gesichert |
+| <picture><img src="https://img.shields.io/badge/Ordner-F97316?style=flat-square" alt="Ordner"></picture> | Ein Ordner, den das Handy gerade nicht lesen kann, gilt nicht mehr als gelöscht |
+| <picture><img src="https://img.shields.io/badge/Koppeln-14B8A6?style=flat-square" alt="Koppeln"></picture> | Entkoppeln gilt sofort auf beiden Seiten, auch wenn der PC angehalten ist oder gerade eine Datei läuft |
+| <picture><img src="https://img.shields.io/badge/Koppeln-14B8A6?style=flat-square" alt="Koppeln"></picture> | Gleich große Dateien mit verschiedenem Inhalt werden nach neuem Koppeln erkannt, beide Fassungen bleiben |
+| <picture><img src="https://img.shields.io/badge/Hintergrund-64748B?style=flat-square" alt="Hintergrund"></picture> | Nach einem Abbruch oder PC-Neustart geht der Abgleich von selbst weiter, und das Handy schläft dabei bei ausgeschaltetem Bildschirm nicht mehr ein |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Handy: Wird die Installations-Rückfrage verlassen oder erscheint sie nicht, bleibt der Knopf und zeigt sie erneut |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | PC: Automatische Updates warten, bis nichts mehr übertragen wird und kein Fenster offen ist, und versuchen es ohne Netz bald noch einmal statt erst nach Stunden |
+| <picture><img src="https://img.shields.io/badge/Ordner-F97316?style=flat-square" alt="Ordner"></picture> | Liegt der Air-Ordner auf einem ausgeschalteten NAS, startet Gimbo Air am PC trotzdem sofort, und Fotos und Entkoppeln funktionieren weiter |
+
+</details>
+
 ## 1.5.1
 
 - Dateien mit gleichem Namen, die gleichzeitig ankommen, überschreiben sich nicht mehr: beide bleiben

@@ -158,7 +158,8 @@ class PhoneShots {
         )
         paparazzi.unsafeUpdateConfig(quer(900, 420))
         paparazzi.snapshot("1") {
-            WideScreen(Tab.Files, t("Dateien", "Files")) { Explorer(dir.parentFile!!, dir, Filter.All, 0, synced, "HOME-PC", {}, {}, {}, {}) }
+            // USB-Stick am PC abgezogen: das Handy sagt, woran es liegt
+            WideScreen(Tab.Files, t("Dateien", "Files")) { Explorer(dir.parentFile!!, dir, Filter.All, 0, Status(phase = Phase.NoPcFolder), "HOME-PC", {}, {}, {}, {}) }
         }
         paparazzi.unsafeUpdateConfig(quer(1280, 800).copy(nightMode = NightMode.NIGHT))
         paparazzi.snapshot("2") {
@@ -215,7 +216,7 @@ class PhoneShots {
         paparazzi.snapshot("4") {
             Screen(Tab.Settings, t("Einstellungen", "Settings")) {
                 SettingsScreen(
-                    File("\u2215storage\u2215emulated\u22150\u2215Gimbo Air") /* Divisionsstrich: java.io.File macht am PC aus / sonst \ */, "HOME-PC", {}, {}, {}, "1.5.1",
+                    File("\u2215storage\u2215emulated\u22150\u2215Gimbo Air") /* Divisionsstrich: java.io.File macht am PC aus / sonst \ */, "HOME-PC", {}, {}, {}, "1.5.2",
                     3 to 18_400_000L, {}, true, {}, update = UpdateState.UpToDate,
                 )
             }

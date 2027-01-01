@@ -12,6 +12,42 @@
 
 </div>
 
+## 1.5.2
+
+- Thumbnails on the phone are now sharp, including tall screenshots, panoramas and videos
+- Large files: after a Wi-Fi drop they continue right where they stopped, and what you move or delete in the meantime is no longer sent for nothing
+- If a different stick is plugged into the PC or the Air folder is missing, the phone deletes nothing and tells you what's wrong
+- Camera upload: photos and videos already saved are not sent to the PC again, and the first large upload no longer holds up other files
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Air@main/docs/badges/fix-en-19.svg" alt="19 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Files-F59E0B?style=flat-square" alt="Files"></picture> | Thumbnails are now sharp: they are loaded to fit the tile size, including tall screenshots, panoramas and videos |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | If a large file is moved, deleted or changed while it is being transferred, the transfer now stops right away instead of sending all of it and then deleting it (both sides need the new version) |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | After a Wi-Fi drop, large files continue right where they stopped, even if the PC has not noticed the drop yet, and no longer hang for minutes when the PC goes to sleep |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | A damaged or locked file no longer holds up the rest of the sync |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Free space is calculated correctly: a half-loaded file only counts with what is left, and several large uploads at once no longer fill up the PC drive |
+| <picture><img src="https://img.shields.io/badge/Sync-8B5CF6?style=flat-square" alt="Sync"></picture> | Leftovers of interrupted transfers no longer take up space, and a conflict on a large file no longer downloads it again on every attempt |
+| <picture><img src="https://img.shields.io/badge/Camera-EC4899?style=flat-square" alt="Camera"></picture> | If a photo was deleted on the phone and a sync ran after that, a new one with the same name no longer replaces the old one on the PC |
+| <picture><img src="https://img.shields.io/badge/Camera-EC4899?style=flat-square" alt="Camera"></picture> | After pairing again or switching to the folder above, photos and videos already saved are not sent to the PC again |
+| <picture><img src="https://img.shields.io/badge/Camera-EC4899?style=flat-square" alt="Camera"></picture> | Turning it off stops a running camera upload, turning it on uses your chosen folder again, and the first large upload no longer holds up other files |
+| <picture><img src="https://img.shields.io/badge/Camera-EC4899?style=flat-square" alt="Camera"></picture> | If the camera folder on the phone is missing, the app now says so instead of silently saving nothing |
+| <picture><img src="https://img.shields.io/badge/Folder-F97316?style=flat-square" alt="Folder"></picture> | If a different stick uses the same drive letter on the PC or the Air folder was created again, the phone no longer deletes anything but merges |
+| <picture><img src="https://img.shields.io/badge/Folder-F97316?style=flat-square" alt="Folder"></picture> | If the Air folder on the PC is missing, the phone says exactly that instead of “not reachable”, and photos are still saved |
+| <picture><img src="https://img.shields.io/badge/Folder-F97316?style=flat-square" alt="Folder"></picture> | A folder the phone cannot read at the moment no longer counts as deleted |
+| <picture><img src="https://img.shields.io/badge/Pairing-14B8A6?style=flat-square" alt="Pairing"></picture> | Unpairing takes effect right away on both sides, even if the PC is paused or a file is being transferred |
+| <picture><img src="https://img.shields.io/badge/Pairing-14B8A6?style=flat-square" alt="Pairing"></picture> | After pairing again, files of the same size with different content are recognized and both versions are kept |
+| <picture><img src="https://img.shields.io/badge/Background-64748B?style=flat-square" alt="Background"></picture> | After an interruption or a PC restart, syncing continues by itself, and the phone no longer falls asleep during it with the screen off |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Phone: if the install prompt is left or does not appear, the button stays and shows it again |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | PC: automatic updates wait until nothing is being transferred and no window is open, and without a network they try again soon instead of hours later |
+| <picture><img src="https://img.shields.io/badge/Folder-F97316?style=flat-square" alt="Folder"></picture> | If the Air folder is on a NAS that is switched off, Gimbo Air on the PC still starts right away, and photos and unpairing keep working |
+
+</details>
+
 ## 1.5.1
 
 - Files with the same name arriving at the same time no longer overwrite each other: both are kept
