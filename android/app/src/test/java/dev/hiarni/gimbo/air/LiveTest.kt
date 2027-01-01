@@ -457,6 +457,46 @@ class LiveTest {
             assertFalse(File(camDir, ".pending-1-IMG_2.jpg").exists())
             assertFalse(File(pcDir, "IMG_1.jpg").exists())
             assertFalse("IMG_1.jpg" in sent)
+
+            // Der Stand überlebt nur, was gesichert wurde (wie nach einem Neustart der App)
+            var disk = HashMap<String, Meta>()
+            var bytes = 0L
+            val skips = ArrayList<String>()
+            val count = object : SyncListener {
+                override fun progress(path: String, dir: Dir, done: Long, total: Long) { if (total >= QUICK_PUT) bytes++ }
+                override fun skipped(path: String, reason: String) { skips += "$path: $reason" }
+            }
+            fun upload(go: () -> Boolean = { true }) = AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+                c.hello(token)
+                val mem = HashMap(disk)
+                bytes = 0
+                uploadCamera(c, cam, mem, count, go) { disk = HashMap(mem) }
+            }
+            // Foto am Handy gelöscht, Abgleich ohne Neues, dann ein anderes Foto mit demselben Namen: beide bleiben am PC
+            val dsc = File(cam, "DSC_0001.jpg").apply { writeText("erstes") }
+            upload()
+            dsc.delete()
+            assertEquals(0, upload())
+            dsc.writeText("zweites Foto")
+            assertEquals(1, upload())
+            assertEquals("erstes", File(camDir, "DSC_0001.jpg").readText())
+            assertEquals("zweites Foto", File(camDir, "DSC_0001 (2).jpg").readText())
+            // Neu gekoppelt, alles liegt schon am PC (klein und groß, auch unter „(2)“): vom Video geht kein Byte noch einmal über das Netz
+            File(cam, "gross.mp4").writeBytes(ByteArray(3 shl 20))
+            upload()
+            assertTrue(bytes > 0)
+            val there = content(File(camDir))
+            disk = HashMap()
+            assertTrue(upload() >= 3)
+            assertEquals(0L, bytes) // bei kleinen steht der Inhalt schon in der Anfrage
+            assertEquals(there, content(File(camDir)))
+            // Ausgeschaltet oder Zeit um: nach der laufenden Datei Schluss, der Rest beim nächsten Mal; Thumbs.db vom PC wird still ausgelassen
+            for (i in 1..3) File(cam, "neu $i.jpg").writeText("neu $i")
+            File(cam, "Thumbs.db").writeText("x")
+            var left = 1
+            assertEquals(1, upload { left-- > 0 })
+            assertEquals(2, upload())
+            assertEquals(emptyList<String>(), skips)
             cam.deleteRecursively()
         }
 

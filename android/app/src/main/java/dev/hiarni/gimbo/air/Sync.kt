@@ -382,26 +382,45 @@ fun fitSpace(moves: List<Act>, remote: Map<String, Meta>, free: Long, have: (Act
     return keep to skipped
 }
 
-/** Kamera-Upload: Dateien aus [root] gehen nur in den Kamera-Ordner des PCs, nichts kommt zurück, Löschen am Handy lässt sie am PC; versteckte (.pending-…, .trashed-…) bleiben außen vor. */
-fun uploadCamera(client: AirClient, root: File, sent: MutableMap<String, Meta>, listener: SyncListener, save: () -> Unit): Int {
-    val files = scan(root, ".")
-    sent.keys.retainAll(files.keys) // am Handy gelöscht: vergessen (bleibt am PC)
+/**
+ * Kamera-Upload: Dateien aus [root] gehen nur in den Kamera-Ordner des PCs, nichts kommt zurück, Löschen am Handy lässt sie am PC; versteckte (.pending-…, .trashed-…) bleiben außen vor.
+ * [go] wird vor jeder Datei gefragt (ausgeschaltet, Zeit um).
+ */
+fun uploadCamera(client: AirClient, root: File, sent: MutableMap<String, Meta>, listener: SyncListener, go: () -> Boolean = { true }, save: () -> Unit): Int {
+    val unread = ArrayList<String>()
+    val files = scan(root, ".", unread).filterKeys { p -> p.split('/').none(::ignored) }
+    // Am Handy gelöscht: vergessen (bleibt am PC), und das gleich sichern. Sonst gälte ein späteres Foto mit demselben Namen als Bearbeitung und ersetzte das alte
+    val forgot = sent.keys.retainAll { p -> p in files || unread.any { p == it || p.startsWith("$it/") } }
     val todo = files.filter { (p, m) -> sent[p] != m }
-    if (todo.isEmpty()) return 0
+    if (todo.isEmpty()) {
+        if (forgot) save()
+        return 0
+    }
     listener.planned(todo.size)
     var n = 0
+    var saved = System.nanoTime()
+    val store = FolderStore(root)
     try {
         for ((p, m) in todo) {
+            if (!go()) break
             try {
-                val store = FolderStore(root)
                 client.put(p, m, { o -> store.read(p, o) }, { d -> listener.progress(p, Dir.Up, d, m.size) }, to = "cam", was = sent[p], current = { store.isCurrent(p, m) })
                 sent[p] = m
                 listener.finished(p, Dir.Up)
-                if (++n % 20 == 0) save()
+                n++
+                // Nach Zeit und nach jedem großen Video: beendet Android die App, geht höchstens wenig noch einmal
+                if (m.size >= 32L shl 20 || System.nanoTime() - saved > 5_000_000_000L) {
+                    save()
+                    saved = System.nanoTime()
+                }
             } catch (e: RemoteError) {
                 listener.skipped(p, e.code) // z. B. am PC gerade gesperrt: nächstes Mal
             } catch (e: java.io.FileNotFoundException) {
                 listener.skipped(p, "gone") // inzwischen am Handy gelöscht: kein Netzfehler
+            } catch (e: java.io.IOException) {
+                if (root.isDirectory) throw e
+                listener.skipped(root.name, "nocam") // ganzer Ordner weg (Karte ausgeworfen)
+                break
             }
         }
     } finally {
@@ -410,21 +429,34 @@ fun uploadCamera(client: AirClient, root: File, sent: MutableMap<String, Meta>, 
     return n
 }
 
+/** Stand des Kamera-Uploads nach einem Wechsel von [from] auf einen Ordner darüber oder darunter ([to]): dieselben Fotos heißen dann anders und gingen sonst alle noch einmal zum PC. */
+fun <T> rebase(sent: Map<String, T>, from: String, to: String): Map<String, T> = when {
+    from == to -> sent
+    from.startsWith("$to/") -> sent.mapKeys { from.removePrefix("$to/") + "/" + it.key }
+    to.startsWith("$from/") -> (to.removePrefix("$from/") + "/").let { dir -> sent.filterKeys { it.startsWith(dir) }.mapKeys { it.key.removePrefix(dir) } }
+    else -> emptyMap()
+}
+
 /** Gemerkter Stand als JSON-Datei: {"fid": Ordner-Kennung des PCs, "files": {pfad: [größe, pc, handy]}}. */
 object BaseFile {
     /** [old] = frühere Kennung desselben Standes, gilt weiter. */
     fun load(f: File, fid: String, old: String? = null): MutableMap<String, Base> {
+        val (id, m) = read(f) ?: return HashMap()
+        return if (id == fid || id == old) m else HashMap() // anderer PC-Ordner: neu zusammenführen, nichts löschen
+    }
+
+    /** Kennung und Stand, wie sie in der Datei stehen; null = keine oder kaputt. */
+    fun read(f: File): Pair<String, MutableMap<String, Base>>? {
         val m = HashMap<String, Base>()
-        runCatching {
+        return runCatching {
             val j = JSONObject(f.readText())
-            if (j.getString("fid").let { it != fid && it != old }) return m // anderer PC-Ordner: neu zusammenführen, nichts löschen
             val files = j.getJSONObject("files")
             for (k in files.keys()) {
                 val a = files.getJSONArray(k)
                 m[k] = Base(a.getLong(0), a.getLong(1), a.getLong(2))
             }
-        }
-        return m
+            j.getString("fid") to m
+        }.getOrNull()
     }
 
     fun save(f: File, fid: String, base: Map<String, Base>) {

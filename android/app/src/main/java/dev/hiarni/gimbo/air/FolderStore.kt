@@ -287,9 +287,10 @@ fun textFileName(subject: String?, text: String, now: Long): String {
 
 /**
  * Pfade mit /; Namen, die mit [own] beginnen, gehören nicht dazu (Dateien davon gehen an [onOwn]).
+ * Was sich nicht lesen lässt, kommt nach [unread]: es fehlt dann in der Liste, ist aber nicht gelöscht. Ist das der Ordner selbst, wirft es.
  * Ein Systemaufruf je Datei und kein File.relativeTo: bei zehntausenden Dateien vielfach schneller.
  */
-fun scan(root: File, own: String, onOwn: (Path, BasicFileAttributes) -> Unit = { _, _ -> }): Map<String, Meta> {
+fun scan(root: File, own: String, unread: MutableList<String>? = null, onOwn: (Path, BasicFileAttributes) -> Unit = { _, _ -> }): Map<String, Meta> {
     val out = HashMap<String, Meta>()
     if (!root.isDirectory) return out
     val base = root.toPath()
@@ -313,7 +314,11 @@ fun scan(root: File, own: String, onOwn: (Path, BasicFileAttributes) -> Unit = {
             return FileVisitResult.CONTINUE
         }
 
-        override fun visitFileFailed(file: Path, exc: IOException) = FileVisitResult.CONTINUE // kein Zugriff: auslassen
+        override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult {
+            if (file == base) throw exc
+            if (exc !is java.nio.file.NoSuchFileException) unread?.add(base.relativize(file).toString().replace(File.separatorChar, '/')) // sonst gerade gelöscht
+            return FileVisitResult.CONTINUE
+        }
     })
     return out
 }

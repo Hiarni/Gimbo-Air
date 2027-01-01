@@ -121,6 +121,15 @@ class PlanTest {
         assertEquals(0, fitSpace(listOf(Act.Download("b")), remote, SPACE_RESERVE + 30 * mb) { 130 * mb }.second) // halb geladen: nur der Rest zählt
     }
 
+    @Test fun kameraOrdnerDarueberOderDarunter() {
+        val sent = mapOf("IMG_1.jpg" to 1, "2026/IMG_2.jpg" to 2)
+        val up = rebase(sent, "/s/DCIM/Camera", "/s/DCIM")
+        assertEquals(mapOf("Camera/IMG_1.jpg" to 1, "Camera/2026/IMG_2.jpg" to 2), up)
+        assertEquals(sent, rebase(up + ("Screenshots/a.png" to 3), "/s/DCIM", "/s/DCIM/Camera"))
+        assertEquals(sent, rebase(sent, "/s/DCIM", "/s/DCIM"))
+        assertEquals(emptyMap<String, Int>(), rebase(sent, "/s/DCIM/Camera", "/s/DCIM/CameraPro"))
+    }
+
     @Test fun konfliktName() {
         assertEquals("Urlaub/Foto (PC).jpg", conflictName("Urlaub/Foto.jpg"))
         assertEquals("a.b/Notiz (PC)", conflictName("a.b/Notiz"))

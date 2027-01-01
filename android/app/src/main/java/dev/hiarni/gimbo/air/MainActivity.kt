@@ -452,9 +452,9 @@ private fun AirApp(resumed: Int) {
                         history = keepHistory, onHistory = { on -> keepHistory = on; thread { Air.setKeepHistory(ctx.applicationContext, on) } },
                         camera = camera, cameraSent = cameraSent,
                         onCamera = {
-                            // Beim ersten Einschalten gleich die Kamera des Handys, sonst wählen
+                            // Beim ersten Einschalten gleich die Kamera des Handys, später wieder der zuletzt gewählte Ordner; sonst wählen
                             val dcim = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)
-                            val cam = File(dcim, "Camera")
+                            val cam = Air.lastCamera(ctx) ?: File(dcim, "Camera")
                             if (camera == null && cam.isDirectory && !cam.startsWith(root) && !root.startsWith(cam)) {
                                 Air.setCameraFolder(ctx, cam)
                                 camera = cam

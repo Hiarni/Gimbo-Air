@@ -569,7 +569,7 @@ public sealed class Server : IDisposable
     /// </summary>
     internal static long ResumeAt(string part, long length, long size, long m, DateTime started) =>
         length > size ? size
-        : File.GetLastWriteTimeUtc(part) >= started || Same(part, size, DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime) ? length
+        : File.GetLastWriteTimeUtc(part) >= started || Same(part, size, Utc(m)) ? length
         : Math.Max(0, length - FlushEvery);
 
     private static async Task Put(TcpClient client, Device dev, Stream s, Stream input, JsonObject req)
@@ -593,6 +593,32 @@ public sealed class Server : IDisposable
             if (now) await Skip(input, size);
             await Reply(s, new { ok = false, error = "changed" });
             return;
+        }
+        if (cam)
+        {
+            bool there;
+            try
+            {
+                // Im Hintergrund mit Grenze: ein ausgeschaltetes NAS lässt Windows länger warten als das Handy
+                there = await Task.Run(() =>
+                {
+                    if (!Directory.Exists(root) && !OnFixedDrive(root)) throw new DirectoryNotFoundException(); // anderer Stick unter demselben Buchstaben: nicht dort neu anlegen
+                    return m > 0 && Known(full, size, Utc(m));
+                }).WaitAsync(TimeSpan.FromSeconds(10));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException)
+            {
+                if (now) await Skip(input, size);
+                await Reply(s, new { ok = false, error = "busy" });
+                return;
+            }
+            if (there) // schon da (neu gekoppelt, App neu installiert): nichts schicken lassen
+            {
+                if (now) await Skip(input, size);
+                else await Reply(s, new { ok = true, o = size, f = false });
+                await Reply(s, new { ok = true, m });
+                return;
+            }
         }
         var dir = Path.GetDirectoryName(full)!;
         // Größe, Zeit und Name als kurzer Hash im Namen (wie am Handy, sonst über 255 Zeichen): fortgesetzt wird nur dieselbe Fassung
@@ -639,7 +665,7 @@ public sealed class Server : IDisposable
             {
                 await fs.FlushAsync();
                 if (big) fs.Flush(true); // „ok“ heißt für das Handy: liegt sicher am PC
-                File.SetLastWriteTimeUtc(fs.SafeFileHandle, m > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime : DateTime.UtcNow);
+                File.SetLastWriteTimeUtc(fs.SafeFileHandle, m > 0 ? Utc(m) : DateTime.UtcNow);
             }
         }
         catch (Exception e) when (received && e is IOException or UnauthorizedAccessException or ArgumentException) // alles gelesen: es lag am Schreiben
@@ -675,7 +701,7 @@ public sealed class Server : IDisposable
                 if (!known)
                 {
                     var was = (long?)req["ws"] is { } ws && (long?)req["wm"] is { } wm
-                        ? names.FirstOrDefault(f => Same(f, ws, DateTimeOffset.FromUnixTimeMilliseconds(wm).UtcDateTime)) : null;
+                        ? names.FirstOrDefault(f => Same(f, ws, Utc(wm))) : null;
                     full = was ?? (File.Exists(full) ? Free(full) : full);
                 }
             }
@@ -904,6 +930,17 @@ public sealed class Server : IDisposable
         var pattern = new Regex("^" + Regex.Escape(name) + @" \(\d+\)" + Regex.Escape(ext) + "$", RegexOptions.IgnoreCase);
         list.AddRange(Directory.EnumerateFiles(dir, name + " (*)" + ext).Where(f => pattern.IsMatch(Path.GetFileName(f))));
         return list;
+    }
+
+    private static DateTime Utc(long ms) => DateTimeOffset.FromUnixTimeMilliseconds(Math.Clamp(ms, DateTimeOffset.MinValue.ToUnixTimeMilliseconds(), DateTimeOffset.MaxValue.ToUnixTimeMilliseconds())).UtcDateTime;
+
+    /// <summary>Liegt genau dieses Foto schon da, unter seinem Namen oder als „Name (2)“?</summary>
+    private static bool Known(string full, long size, DateTime utc) => File.Exists(full) && Same(full, size, utc) || Directory.Exists(Path.GetDirectoryName(full)) && Versions(full).Any(f => Same(f, size, utc));
+
+    private static bool OnFixedDrive(string path)
+    {
+        try { return new DriveInfo(Path.GetPathRoot(path)!).DriveType == DriveType.Fixed; }
+        catch (ArgumentException) { return false; } // Netzpfad ohne Buchstaben
     }
 
     /// <summary>Gleiche Größe und Zeit (2 s Spielraum für FAT; genau 1 h daneben = Zeitumstellung auf FAT, wie am Handy).</summary>

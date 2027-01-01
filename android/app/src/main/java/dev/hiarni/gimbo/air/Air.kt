@@ -104,14 +104,20 @@ object Air {
     // Stand je PC und Kamera-Ordner: läuft beim PC-Wechsel noch ein Upload zum alten, gälte sonst alles auch für den neuen als geschickt
     private fun cameraId(pc: Pc, cam: File) = pc.fingerprint + "|" + cam.path
 
-    private fun cameraBase(ctx: Context, pc: Pc, cam: File) =
-        BaseFile.load(File(ctx.filesDir, "kamera.json"), cameraId(pc, cam), old = cam.path) // bis 1.4.0 ohne PC
+    private fun cameraBase(ctx: Context, pc: Pc, cam: File): Map<String, Base> {
+        val (id, sent) = BaseFile.read(File(ctx.filesDir, "kamera.json")) ?: return emptyMap()
+        if (id == cam.path) return sent // bis 1.4.0 ohne PC
+        return if (id.startsWith(pc.fingerprint + "|")) rebase(sent, id.substringAfter('|'), cam.path) else emptyMap()
+    }
 
     /** Kamera-Upload: dieser Ordner am Handy geht nur zum PC (null = aus). */
-    fun cameraFolder(ctx: Context) = prefs(ctx).getString("camera", null)?.let(::File)
+    fun cameraFolder(ctx: Context) = if (prefs(ctx).getBoolean("cameraOff", false)) null else lastCamera(ctx)
+
+    /** Zuletzt gewählter Kamera-Ordner, auch wenn der Upload gerade aus ist: beim Einschalten gilt wieder derselbe. */
+    fun lastCamera(ctx: Context) = prefs(ctx).getString("camera", null)?.let(::File)
 
     fun setCameraFolder(ctx: Context, f: File?) {
-        prefs(ctx).edit().putString("camera", f?.path).apply()
+        prefs(ctx).edit().putBoolean("cameraOff", f == null).apply { if (f != null) putString("camera", f.path) }.apply()
         AlwaysService.update(ctx) // neuen Ordner beobachten
     }
 
@@ -221,17 +227,29 @@ object Air {
 
     /** Ein Abgleich, blockierend; false, wenn schon einer lief: der hängt dann noch einen an (er hat vielleicht schon den alten Ordner gelesen). */
     fun sync(ctx: Context, allowMassDelete: Boolean = false): Boolean {
-        if (!running.compareAndSet(false, true)) {
-            if (allowMassDelete) allowNext.set(true)
-            again.set(true)
-            if (!running.get() && again.getAndSet(false)) return sync(ctx) // genau dazwischen fertig geworden
-            return false
+        var allow = allowMassDelete
+        var ran = false
+        while (true) {
+            if (!running.compareAndSet(false, true)) {
+                if (allow) allowNext.set(true)
+                again.set(true)
+                if (running.get() || !again.getAndSet(false)) return ran
+                allow = false
+                continue // genau dazwischen fertig geworden
+            }
+            again.set(false)
+            syncNow(ctx, allowNext.getAndSet(false) || allow)
+            ran = true
+            allow = false
+            if (!again.getAndSet(false)) return true
         }
-        again.set(false)
-        syncNow(ctx, allowNext.getAndSet(false) || allowMassDelete)
-        if (again.getAndSet(false)) sync(ctx)
-        return true
     }
+
+    /** So lange am Stück schickt der Kamera-Upload, dann kommt erst wieder der Air-Ordner dran: sonst wartete der beim ersten Mal stundenlang auf das letzte Foto. */
+    private const val CAMERA_SLICE = 60_000_000_000L
+
+    /** Der letzte Abgleich war nur ein Abschnitt des Kamera-Uploads: [lastChanges] zählt weiter. */
+    private var continued = false
 
     /** In der App gelöscht, verschoben oder umbenannt: bis zum nächsten gelungenen Abgleich merken, auch wenn der PC gerade aus ist. */
     @Synchronized
@@ -289,17 +307,25 @@ object Air {
                 val result = Syncer(c, store, base, listener, more) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete, gone)
                 forgetGone(ctx, gone - stillGone(gone, base.keys) { File(store.root, it).exists() })
                 // Überschneidet sich der Kamera-Ordner mit dem Air-Ordner, nicht: sonst ginge alles doppelt
-                cameraFolder(ctx)?.takeIf { hello.optBoolean("cam") && it.isDirectory && !it.startsWith(store.root) && !store.root.startsWith(it) }?.let { cam ->
+                var unfinished = false
+                cameraFolder(ctx)?.takeIf { hello.optBoolean("cam") && !it.startsWith(store.root) && !store.root.startsWith(it) }?.let { cam ->
+                    if (!cam.isDirectory) return@let listener.skipped(cam.name, "nocam") // umbenannt oder Karte getauscht: sagen statt still nichts mehr zu sichern
+                    val start = System.nanoTime()
+                    var timeUp = false
                     val f = File(ctx.filesDir, "kamera.json")
                     val sent = cameraBase(ctx, pc, cam).mapValuesTo(HashMap()) { Meta(it.value.size, it.value.pc) }
-                    camSent = uploadCamera(c, cam, sent, listener) { BaseFile.save(f, cameraId(pc, cam), sent.mapValues { Base(it.value.size, it.value.mtime, 0) }) }
+                    camSent = uploadCamera(c, cam, sent, listener, go = { timeUp = System.nanoTime() - start > CAMERA_SLICE; !timeUp && cameraFolder(ctx) == cam }) { BaseFile.save(f, cameraId(pc, cam), sent.mapValues { Base(it.value.size, it.value.mtime, 0) }) }
+                    unfinished = timeUp && camSent > 0
                 }
                 lastRev = hello.optLong("rev", -1)
                 if (binDays(ctx) == 0) store.purge(0) // „sofort“: auch was dieser Abgleich gelöscht hat
-                lastChanges = result.up + result.down + result.deleted + camSent
-                _status.update { Status(phase = Phase.Synced, held = result.held, noSpace = result.noSpace, lastSync = System.currentTimeMillis(), failed = listener.failed.size, failedName = listener.failed.firstOrNull().orEmpty()) }
+                lastChanges = (if (continued) lastChanges else 0) + result.up + result.down + result.deleted + camSent
+                continued = unfinished
+                if (unfinished) again.set(true)
+                _status.update { Status(phase = if (unfinished) Phase.Syncing else Phase.Synced, held = result.held, noSpace = result.noSpace, lastSync = System.currentTimeMillis(), failed = listener.failed.size, failedName = listener.failed.firstOrNull().orEmpty()) }
             }
         } catch (e: IOException) {
+            continued = false
             _status.update { it.copy(phase = Phase.Offline, current = null) } // WLAN weg o. Ä.: beim nächsten Mal weiter
         } finally {
             Notify.cancel(ctx)
