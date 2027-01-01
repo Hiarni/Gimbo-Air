@@ -28,12 +28,19 @@ public static class Activity
     public static DateTime? LastSeen { get; private set; }
     /// <summary>Handy gerade da? Seine Warte-Anfrage bleibt bis 4 min offen, erst danach meldet es sich wieder.</summary>
     public static bool Connected => LastSeen is { } t && DateTime.Now - t < TimeSpan.FromMinutes(5);
-    public static long Rev;
+    /// <summary>Beginnt bei der Uhrzeit statt bei 0: nach einem Neustart hielte das Handy eine zufällig gleiche Zahl sonst für „nichts geändert“.</summary>
+    public static long Rev = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     public static void Seen(string device)
     {
         LastDevice = device;
         LastSeen = DateTime.Now;
+    }
+
+    /// <summary>Entkoppelt: nicht weiter als verbunden zeigen.</summary>
+    public static void Forget(string device)
+    {
+        if (LastDevice == device) (LastDevice, LastSeen) = (null, null);
     }
 
     public static Transfer Add(string name, Direction dir, long total, long done = 0)

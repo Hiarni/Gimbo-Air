@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Environment
+import android.os.PowerManager
 import android.provider.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +22,7 @@ import java.net.InetAddress
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 
 enum class Phase { Idle, Searching, Syncing, Synced, Offline, Paused, Unpaired, NoFolder, NoPcFolder }
 
@@ -177,6 +179,7 @@ object Air {
     /** Erst speichern, wenn beide Seiten die Zahl bestätigt haben. */
     fun confirmPair(ctx: Context, found: FoundPc, token: String) {
         savePc(ctx, Pc(found.name, found.fingerprint, found.host, found.port, token))
+        stopWaiting()
         File(ctx.filesDir, "base.json").delete()
         File(ctx.filesDir, "kamera.json").delete() // neuer PC: Fotos noch einmal schicken
         _status.update { Status() }
@@ -185,15 +188,28 @@ object Air {
         syncSoon(ctx)
     }
 
-    /** Entkoppeln: am PC abmelden (wenn erreichbar) und alles vergessen. Dateien bleiben auf beiden Seiten. */
-    fun unpair(ctx: Context) {
-        val pc = pc(ctx) ?: return
-        runCatching { connect(ctx, pc)?.use { it.hello(pc.token); it.call(JSONObject().put("op", "unpair")) } }
+    /** Entkoppeln: am PC abmelden (wenn erreichbar) und alles vergessen. Dateien bleiben auf beiden Seiten. false = der PC weiß noch nichts davon. */
+    fun unpair(ctx: Context): Boolean {
+        val pc = pc(ctx) ?: return true
+        val told = runCatching {
+            connect(ctx, pc)?.use {
+                try {
+                    it.hello(pc.token)
+                } catch (e: RemoteError) {
+                    if (e.code == "unpaired") return@use true
+                    if (e.code != "paused") throw e // angehalten: abmelden geht trotzdem
+                }
+                it.call(JSONObject().put("op", "unpair"))
+                true
+            }
+        }.getOrNull() ?: false
         savePc(ctx, null)
+        stopWaiting()
         File(ctx.filesDir, "base.json").delete()
         File(ctx.filesDir, "kamera.json").delete() // neuer PC: Fotos noch einmal schicken
         AlwaysService.update(ctx)
         _status.update { Status(phase = Phase.Unpaired) }
+        return told
     }
 
     /** Im WLAN (oder am Kabel)? Nur dort kann der PC sein; unterwegs gar nicht erst suchen, das hält den Mobilfunk in Ruhe. */
@@ -267,6 +283,7 @@ object Air {
     }
 
     private fun syncNow(ctx: Context, allowMassDelete: Boolean) {
+        var awake: PowerManager.WakeLock? = null
         try {
             loadHistory(ctx)
             val pc = pc(ctx)
@@ -276,16 +293,24 @@ object Air {
             }
             pc!!
             _status.update { it.copy(phase = Phase.Searching) }
-            val client = connect(ctx, pc) ?: return _status.update { it.copy(phase = Phase.Offline, current = null) }
+            val client = connect(ctx, pc)
+            if (client == null) {
+                lastRev = -1
+                return _status.update { it.copy(phase = Phase.Offline, current = null) }
+            }
+            // Bildschirm aus: ohne das schläft das Handy mitten in einem großen Video ein
+            awake = ctx.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GimboAir:sync").apply { acquire(60 * 60_000L) }
             client.use { c ->
                 val hello = try {
                     c.hello(pc.token)
                 } catch (e: RemoteError) {
                     if (e.code == "unpaired") {
+                        if (!paired(ctx, pc)) return // inzwischen neu gekoppelt: den neuen nicht vergessen
                         savePc(ctx, null) // am PC entkoppelt
                         AlwaysService.update(ctx)
                         return _status.update { Status(phase = Phase.Unpaired) }
                     }
+                    lastRev = -1
                     return _status.update { it.copy(phase = if (e.code == "paused") Phase.Paused else Phase.Offline) }
                 }
                 if (hello.optString("name").isNotEmpty() && hello.getString("name") != pc.name) {
@@ -302,7 +327,7 @@ object Air {
                     }
                 }
                 var camSent = 0
-                val listener = Listener(ctx)
+                val listener = Listener(ctx, pc)
                 val gone = gone(ctx)
                 val result = try {
                     Syncer(c, store, base, listener, more) { BaseFile.save(baseFile, fid, base) }.run(allowMassDelete, gone)
@@ -332,8 +357,10 @@ object Air {
             }
         } catch (e: IOException) {
             continued = false
-            _status.update { it.copy(phase = Phase.Offline, current = null) } // WLAN weg o. Ä.: beim nächsten Mal weiter
+            lastRev = -1 // mittendrin abgebrochen: sobald der PC wieder da ist weitermachen, auch wenn sich dort nichts ändert
+            _status.update { it.copy(phase = if (pc(ctx) == null) Phase.Unpaired else Phase.Offline, current = null) } // WLAN weg o. Ä.: beim nächsten Mal weiter
         } finally {
+            runCatching { awake?.release() } // nach einer Stunde schon von selbst
             Notify.cancel(ctx)
             saveHistory(ctx)
             running.set(false)
@@ -343,28 +370,43 @@ object Air {
     @Volatile
     private var lastRev = -1L
 
-    /** Änderungen am PC beobachten (offene Warte-Anfrage, sonst alle 3 s fragen); PC weg: Pausen bis [retry] × 4, ohne WLAN auf [kick] warten. */
+    private fun paired(ctx: Context, pc: Pc) = pc(ctx)?.token == pc.token
+
+    /** Verbindung, auf der [watch] gerade wartet. */
+    @Volatile
+    private var waiting: AirClient? = null
+
+    /** Entkoppelt oder anderer PC: nicht noch Minuten beim alten warten. */
+    private fun stopWaiting() {
+        lastRev = -1
+        waiting?.let { thread { runCatching { it.close() } } } // nie im Hauptthread: das schickt noch eine Abmeldung
+        kick()
+    }
+
+    /** Änderungen am PC beobachten (offene Warte-Anfrage, sonst alle 3 s fragen), solange einer gekoppelt ist; PC weg: Pausen bis [retry] × 4, ohne WLAN auf [kick] warten. */
     fun watch(ctx: Context, retry: Long = 5000, alive: () -> Boolean) {
-        val pc = pc(ctx) ?: return
         var pause = retry
         while (alive()) {
+            val pc = pc(ctx) ?: return
             runCatching {
                 connect(ctx, pc)?.use { c ->
+                    waiting = c
                     val canWait = c.hello(pc.token).optBoolean("wait")
                     pause = retry
                     c.soTimeout(WAIT_SECONDS * 1000 + 30_000)
-                    while (alive()) {
+                    while (alive() && paired(ctx, pc)) {
                         val rev = if (canWait) c.call(JSONObject().put("op", "wait").put("rev", lastRev).put("max", WAIT_SECONDS)).getLong("rev")
                         else c.call(JSONObject().put("op", "rev")).getLong("rev")
                         if (rev != lastRev && !running.get()) {
                             // Klappt der Abgleich nicht (am PC angehalten, Ordner weg …), bleibt die Revision anders: nicht im Sekundentakt neu versuchen
-                            if (sync(ctx) && _status.value.phase != Phase.Synced) Thread.sleep(30_000)
+                            if (sync(ctx) && _status.value.phase != Phase.Synced && paired(ctx, pc)) Thread.sleep(30_000)
                         }
                         else if (!canWait || running.get()) Thread.sleep(if (canWait) 1000 else 3000) // läuft gerade ein Abgleich: nicht im Kreis fragen
                     }
                 }
-            }
+            }.onFailure { if ((it as? RemoteError)?.code == "unpaired") sync(ctx) } // am PC entkoppelt: gleich zeigen, der Abgleich vergisst ihn
             if (!alive()) break
+            if (!paired(ctx, pc)) continue
             val wait = if (onLan(ctx)) pause else 10 * 60_000L // unterwegs: erst wieder, wenn das WLAN zurück ist (kick)
             synchronized(kick) { kick.wait(wait) }
             if (onLan(ctx)) pause = minOf(pause * 2, retry * 4) // PC aus: immer seltener fragen
@@ -377,7 +419,7 @@ object Air {
     /** So lange darf der PC eine Warte-Anfrage offen halten. */
     private const val WAIT_SECONDS = 240
 
-    private class Listener(val ctx: Context) : SyncListener {
+    private class Listener(val ctx: Context, val pc: Pc) : SyncListener {
         val failed = java.util.concurrent.ConcurrentLinkedQueue<String>()
 
         override fun skipped(path: String, reason: String) {
@@ -394,6 +436,7 @@ object Air {
             val now = System.nanoTime()
             if (now - shown < 100_000_000L && done < total) return
             shown = now
+            if (!paired(ctx, pc)) throw IOException("entkoppelt") // gilt sofort, auch mitten in einem großen Video
             val s = _status.updateAndGet { it.copy(current = Progress(path.substringAfterLast('/'), dir, done, total)) }
             if (!visible && showProgress(ctx)) Notify.progress(ctx, s)
         }

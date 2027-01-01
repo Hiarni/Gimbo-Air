@@ -161,8 +161,7 @@ public partial class SettingsWindow : Window
             var btn = new Button { Content = L.T("Entkoppeln", "Unpair"), VerticalAlignment = VerticalAlignment.Center };
             btn.Click += (_, _) =>
             {
-                lock (Settings.Lock) App.Settings.Devices.Remove(d);
-                App.Settings.Save();
+                Server.Unpair(d);
                 ShowDevices();
             };
             DockPanel.SetDock(btn, Dock.Right);

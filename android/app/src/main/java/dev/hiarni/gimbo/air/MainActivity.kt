@@ -77,12 +77,16 @@ class MainActivity : ComponentActivity() {
             AlwaysService.update(this)
             Air.kick() // wartet der Dienst gerade lange, jetzt gleich wieder verbinden
             thread { Air.sync(applicationContext) } // beim Öffnen sofort
-            if (!AlwaysService.enabled(this)) { // sonst beobachtet der Dienst die PC-Änderungen
-                watching = true
-                val gen = ++watchGen // nach Pause und Rückkehr nur ein Beobachter, der alte endet mit seiner nächsten Antwort
-                thread { Air.watch(applicationContext) { watching && gen == watchGen } }
-            }
+            watchPc()
         }
+    }
+
+    /** PC-Änderungen beobachten, solange die App offen ist; sonst macht das der Dienst. */
+    fun watchPc() {
+        if (AlwaysService.enabled(this)) return
+        watching = true
+        val gen = ++watchGen // nach Pause und Rückkehr nur ein Beobachter, der alte endet mit seiner nächsten Antwort
+        thread { Air.watch(applicationContext) { watching && gen == watchGen } }
     }
 
     override fun onPause() {
@@ -243,6 +247,7 @@ private fun AirApp(resumed: Int) {
     fun finishPairIfReady(step: PairStep.Code) {
         if (step.userOk && step.pcAllowed == true) {
             Air.confirmPair(ctx, step.pc, pairToken)
+            (ctx as MainActivity).runOnUiThread { ctx.watchPc() }
             pairClient?.let { cl -> thread { runCatching { cl.close() } } }
             pairClient = null
             pair = PairStep.Start
@@ -446,7 +451,14 @@ private fun AirApp(resumed: Int) {
                         root, pc.name, onFolder = { picking = Pick(PickFor.AirFolder, root.takeIf { it.exists() } ?: Environment.getExternalStorageDirectory()) },
                         onSync = refresh, syncing = refreshing,
                         binDays = binDays, onBinDays = { d -> binDays = d; Air.setBinDays(ctx.applicationContext, d) },
-                        onUnpair = { thread { Air.unpair(ctx.applicationContext) } },
+                        onUnpair = {
+                            val app = ctx.applicationContext
+                            thread {
+                                if (!Air.unpair(app)) (ctx as MainActivity).runOnUiThread {
+                                    Toast.makeText(app, t("${pc.name} war nicht erreichbar: dort unter Geräte auch entkoppeln.", "${pc.name} wasn't reachable: unpair there under Devices too."), Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        },
                         version = BuildConfig.VERSION_NAME,
                         bin = bin, onEmptyBin = { thread { Air.store(ctx.applicationContext).emptyBin() }; bin = 0 to 0L },
                         progress = progress, onProgress = { progress = it; Air.setShowProgress(ctx, it) },

@@ -527,10 +527,16 @@ class LiveTest {
         AirClient.connect(pc.host, pc.port, pc.fingerprint).use { open ->
             open.hello(token)
             open.list()
+            val rev = open.call(JSONObject().put("op", "rev")).getLong("rev")
+            assertTrue(rev > 1_700_000_000_000L) // beginnt nach einem Neustart nicht wieder bei 0
+            val woken = java.util.concurrent.FutureTask { open.call(JSONObject().put("op", "wait").put("rev", rev).put("max", 60)).getLong("rev") }
+            Thread(woken).start()
+            Thread.sleep(300)
             AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
                 c.hello(token)
                 assertTrue(c.call(JSONObject().put("op", "unpair")).getBoolean("ok"))
             }
+            assertTrue(woken.get(5, java.util.concurrent.TimeUnit.SECONDS) != rev) // die wartende erfährt es sofort
             assertTrue(runCatching { open.list() }.isFailure)
         }
         println("Übersprungen: $log")

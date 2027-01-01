@@ -192,7 +192,7 @@ public sealed class Server : IDisposable
                 if (App.Settings.Paused)
                 {
                     await Reply(ssl, new { ok = false, error = "paused" });
-                    return;
+                    continue; // abmelden darf es sich trotzdem
                 }
                 if (!App.Settings.SameFolder(App.Settings.Save)) Watch(); // beobachtet wurde bisher der alte
                 lock (Settings.Lock)
@@ -230,14 +230,22 @@ public sealed class Server : IDisposable
                     await Del(ssl, req);
                     break;
                 case "unpair":
-                    lock (Settings.Lock) App.Settings.Devices.Remove(dev);
-                    App.Settings.Save();
+                    Unpair(dev);
                     await Reply(ssl, new { ok = true });
                     return;
                 default:
                     return;
             }
         }
+    }
+
+    /// <summary>Gerät vergessen, auch in der Anzeige; die neue Revision weckt seine Warte-Anfrage, damit es das gleich erfährt.</summary>
+    public static void Unpair(Device dev)
+    {
+        lock (Settings.Lock) App.Settings.Devices.Remove(dev);
+        Activity.Forget(dev.Name);
+        Interlocked.Increment(ref Activity.Rev);
+        App.Settings.Save();
     }
 
     private static long _checked;
@@ -522,7 +530,7 @@ public sealed class Server : IDisposable
             set.Devices.Add(own);
             var go = MayGoOn(set, own, "f", "list") && !MayGoOn(set, own, "alt", "del") && !MayGoOn(set, new Device { Name = "y" }, "f", "rev");
             set.Paused = true;
-            if (!go || MayGoOn(set, own, "f", "put") || !MayGoOn(set, own, "f", "wait")) throw new InvalidOperationException("MayGoOn");
+            if (!go || MayGoOn(set, own, "f", "put") || !MayGoOn(set, own, "f", "wait") || !MayGoOn(set, own, "", "unpair") || MayGoOn(set, own, "", "list")) throw new InvalidOperationException("MayGoOn");
             // Einstellungsdatei beim Start kurz gesperrt: warten statt Kopplungen zu vergessen
             var saved = Path.Combine(root, "settings.json");
             File.WriteAllText(saved, System.Text.Json.JsonSerializer.Serialize(set));
