@@ -347,7 +347,7 @@ object Air {
                     camSent = uploadCamera(c, cam, sent, listener, go = { timeUp = System.nanoTime() - start > CAMERA_SLICE; !timeUp && cameraFolder(ctx) == cam }) { BaseFile.save(f, cameraId(pc, cam), sent.mapValues { Base(it.value.size, it.value.mtime, 0) }) }
                     if (timeUp && camSent > 0) unfinished = true
                 }
-                lastRev = if (result == null) -1 else hello.optLong("rev", -1)
+                lastRev = hello.optLong("rev", -1)
                 if (result == null && !unfinished) return _status.update { it.copy(phase = Phase.NoPcFolder, current = null) }
                 if (binDays(ctx) == 0) store.purge(0) // „sofort“: auch was dieser Abgleich gelöscht hat
                 lastChanges = (if (continued) lastChanges else 0) + (result?.run { up + down + deleted } ?: 0) + camSent

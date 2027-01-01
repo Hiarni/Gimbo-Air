@@ -61,11 +61,17 @@ public sealed class Server : IDisposable
     /// <summary>USB-Stick oder Netzlaufwerk war weg und ist wieder da: Windows beobachtet dann nicht von selbst weiter.</summary>
     private void Heal()
     {
-        if (_watcher is { EnableRaisingEvents: true } || !Directory.Exists(Root)) return;
+        // Auch ein umbenannter Ordner gilt dem Beobachter als gesund: hat die Liste ihn als fehlend gemeldet, zählt sein Wiederkommen als Änderung
+        if (!_missing && _watcher is { EnableRaisingEvents: true } || !Directory.Exists(Root)) return;
         lock (_watchLock)
-            if (_watcher is { EnableRaisingEvents: true } || !StartWatch()) return;
+        {
+            if (!_missing && _watcher is { EnableRaisingEvents: true } || !StartWatch()) return;
+            _missing = false;
+        }
         Interlocked.Increment(ref Activity.Rev);
     }
+
+    private volatile bool _missing;
 
     private readonly Lock _watchLock = new();
 
@@ -366,6 +372,7 @@ public sealed class Server : IDisposable
         catch (TimeoutException) { there = false; } // ausgeschaltetes NAS: Windows wartet länger als das Handy
         if (!there)
         {
+            _missing = true;
             await Reply(s, new { ok = false, error = "nofolder" }); // nie eine leere Liste melden, sonst löscht das Handy alles
             return true;
         }

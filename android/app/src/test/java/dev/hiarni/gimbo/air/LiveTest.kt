@@ -416,7 +416,11 @@ class LiveTest {
             }
             assertTrue(runCatching { c.put("a/x.txt", Meta(1, 1000), { "x".byteInputStream() }) }.exceptionOrNull() is RemoteError)
             assertFalse(pcDir.exists())
+            // Wieder da: die wartende Anfrage kommt von selbst zurück, das Handy muss nicht ständig nachfragen
+            val gone = c.call(JSONObject().put("op", "rev")).getLong("rev")
+            assertEquals(gone, c.call(JSONObject().put("op", "wait").put("rev", gone).put("max", 1)).getLong("rev"))
             assertTrue(away.renameTo(pcDir))
+            assertTrue(c.call(JSONObject().put("op", "wait").put("rev", gone).put("max", 12)).getLong("rev") != gone)
             c.list()
             val rev = c.call(JSONObject().put("op", "rev")).getLong("rev")
             File(pcDir, "wieder.txt").writeText("x")
