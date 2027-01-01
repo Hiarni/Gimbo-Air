@@ -424,6 +424,21 @@ class LiveTest {
             File(pcDir, "wieder.txt").delete()
         }
 
+        // Erstes Treffen, gleich groß, andere Zeit: verschiedener Inhalt ist ein Konflikt, gleicher wird nur gemerkt (ohne zu laden)
+        for ((n, here, there) in listOf(Triple("termin.txt", "11:00", "10:00"), Triple("gleich.txt", "12:00", "12:00"))) {
+            File(phoneDir, n).apply { writeText(here); setLastModified(1_700_000_000_000) }
+            File(pcDir, n).apply { writeText(there); setLastModified(1_700_000_060_000) }
+        }
+        sync()
+        assertEquals("11:00", File(pcDir, "termin.txt").readText())
+        assertEquals("10:00", File(phoneDir, "termin (PC).txt").readText())
+        assertEquals(1_700_000_060_000, File(pcDir, "gleich.txt").lastModified())
+        assertEquals(1_700_000_000_000, File(phoneDir, "gleich.txt").lastModified())
+        assertEquals(content(phoneDir), content(pcDir))
+        assertEquals(0, sync().let { it.up + it.down + it.deleted })
+        for (n in listOf("termin.txt", "termin (PC).txt", "gleich.txt")) File(pcDir, n).delete()
+        sync()
+
         // Anderer Stick unter demselben Buchstaben (oder Ordner neu angelegt), nur wenige Dateien: am Handy bleibt alles und geht in den neuen; der alte wieder da, ebenso
         (1..12).forEach { File(phoneDir, "stick $it.txt").writeText("$it") }
         sync()

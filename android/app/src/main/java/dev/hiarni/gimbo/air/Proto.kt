@@ -136,7 +136,17 @@ class AirClient private constructor(private val raw: Socket, private val sock: S
         return check(readLine())
     }
 
-    fun hello(token: String): JSONObject = call(JSONObject().put("op", "hello").put("token", token)).also { quickPut = it.optBoolean("now") }
+    fun hello(token: String): JSONObject = call(JSONObject().put("op", "hello").put("token", token)).also {
+        quickPut = it.optBoolean("now")
+        canHash = it.optBoolean("hash")
+    }
+
+    /** Kann der PC Prüfsummen nennen (ab 1.5.2)? */
+    var canHash = false
+        private set
+
+    /** SHA-256 der PC-Datei in der Fassung [m]; inzwischen eine andere: „changed“. */
+    fun hash(path: String, m: Meta): String = call(JSONObject().put("op", "hash").put("p", path).put("s", m.size).put("m", m.mtime)).getString("h")
 
     /** Koppeln, Schritt 1: nur den Hash von [token] schicken (Festlegung), der PC antwortet mit Zufall für [pairCode]. */
     fun pairStart(device: String, token: String): String =

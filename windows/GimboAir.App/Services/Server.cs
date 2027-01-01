@@ -201,7 +201,7 @@ public sealed class Server : IDisposable
                     fid = App.Settings.FolderId;
                 }
                 Activity.Seen(dev.Name);
-                await Reply(ssl, new { ok = true, name = Environment.MachineName, fid, rev = Interlocked.Read(ref Activity.Rev), wait = true, now = true, cam = !SafePath.Overlap(Root, App.Settings.CameraFolder) });
+                await Reply(ssl, new { ok = true, name = Environment.MachineName, fid, rev = Interlocked.Read(ref Activity.Rev), wait = true, now = true, hash = true, cam = !SafePath.Overlap(Root, App.Settings.CameraFolder) });
                 continue;
             }
             if (dev == null || !MayGoOn(App.Settings, dev, fid, op)) return;
@@ -222,6 +222,9 @@ public sealed class Server : IDisposable
                     break;
                 case "get":
                     await Get(ssl, req);
+                    break;
+                case "hash":
+                    await Hash(ssl, req);
                     break;
                 case "put":
                     await Put(client, dev, ssl, input, req);
@@ -389,6 +392,24 @@ public sealed class Server : IDisposable
                 unread.Add(dir.FullName.Length <= root.Length ? "" : SafePath.Relative(root, dir.FullName));
             }
         return (files, unread);
+    }
+
+    /// <summary>Prüfsumme einer Datei in der Fassung, die das Handy kennt: gleich große mit anderer Zeit vergleicht es so beim ersten Treffen, ohne sie zu laden.</summary>
+    private static async Task Hash(Stream s, JsonObject req)
+    {
+        var full = SafePath.Resolve(Root, (string?)req["p"]);
+        try
+        {
+            if (full == null) throw new FileNotFoundException();
+            await using var fs = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan);
+            bool Same() => fs.Length == (long?)req["s"] && new DateTimeOffset(File.GetLastWriteTimeUtc(full)).ToUnixTimeMilliseconds() == (long?)req["m"];
+            var h = Same() && fs.Length <= 64 << 20 ? Convert.ToHexStringLower(await System.Security.Cryptography.SHA256.HashDataAsync(fs)) : null;
+            await Reply(s, h != null && Same() ? new { ok = true, h } : (object)new { ok = false, error = "changed" });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            await Reply(s, new { ok = false, error = e is FileNotFoundException ? "missing" : "busy" });
+        }
     }
 
     private static async Task Get(Stream s, JsonObject req)

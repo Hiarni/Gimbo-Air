@@ -32,7 +32,7 @@ sealed interface Act {
     /** Beide Seiten geändert: beide Fassungen behalten. */
     data class Conflict(override val path: String) : Act
 
-    /** Erstes Treffen, beide gleich groß: als gleich ansehen. */
+    /** Erstes Treffen, beide gleich groß: als gleich ansehen (bei anderer Zeit vergleicht der [Syncer] erst den Inhalt). */
     data class Adopt(override val path: String) : Act
 
     /** Auf beiden Seiten weg: nur den gemerkten Stand vergessen. */
@@ -59,7 +59,7 @@ fun plan(remote: Map<String, Meta>, local: Map<String, Meta>, base: Map<String, 
             lCh && !rCh -> acts += if (l == null) Act.DeleteRemote(p) else Act.Upload(p)
             r == null -> acts += Act.Upload(p)
             l == null -> acts += Act.Download(p)
-            b == null && r.size == l.size -> acts += Act.Adopt(p) // shortcut: gleiche Größe gilt als gleich; bei Bedarf Hash vergleichen
+            b == null && r.size == l.size -> acts += Act.Adopt(p)
             // Schon übertragen, nur die Antwort ging verloren (WLAN weg, App beendet): dieselbe Fassung, kein Konflikt (2 s Spielraum für FAT)
             r.size == l.size && abs(r.mtime - l.mtime) < 2000 -> acts += Act.Adopt(p)
             else -> acts += Act.Conflict(p)
@@ -190,12 +190,38 @@ class Syncer(
         val (moves, rest) = fits.partition { it is Act.Download || it is Act.Upload }
         listener.planned(moves.size + rest.count { it is Act.Conflict })
         try {
-            for (a in rest) step(client, a, remote, local) // Löschen, Konflikte, Merken: nacheinander, vorher (macht Platz)
-            transfer(moves, remote, local)
+            val (compare, quick) = rest.partition { unsure(it, remote, local) }
+            compare.mapTo(unsure) { it.path }
+            for (a in quick) step(client, a, remote, local) // Löschen, Konflikte, Merken: nacheinander, vorher (macht Platz)
+            transfer(compare + moves, remote, local)
+            for (p in different) step(client, Act.Conflict(p), remote, local)
         } finally {
             synchronized(base) { saveBase() }
         }
         return SyncResult(up.get(), down.get(), del.get(), plan.held, skipped.get(), noSpace)
+    }
+
+    /** Vor dem Merken den Inhalt vergleichen; steht fest, bevor mehrere Verbindungen laufen. */
+    private val unsure = HashSet<String>()
+
+    /** Dabei als verschieden erkannt. */
+    private val different = ConcurrentLinkedQueue<String>()
+
+    /**
+     * Zum ersten Mal beieinander (neu gekoppelt), gleich groß, aber zu anderer Zeit geändert: „10:00“ und „11:00“ sind beide 5 Bytes lang, also Inhalt vergleichen.
+     * shortcut: über [HASH_MAX] gilt gleiche Größe als gleich (Fotos und Videos ändern beim Bearbeiten praktisch immer die Größe).
+     */
+    private fun unsure(a: Act, remote: Map<String, Meta>, local: Map<String, Meta>): Boolean {
+        if (a !is Act.Adopt || !client.canHash || base[a.path] != null) return false
+        val r = remote.getValue(a.path)
+        return r.size in 1..HASH_MAX && abs(r.mtime - local.getValue(a.path).mtime) >= 2000
+    }
+
+    /** Ist [path] am Handy in der Fassung [l] dieselbe Datei wie am PC? */
+    private fun sameContent(c: AirClient, path: String, r: Meta, l: Meta): Boolean {
+        val mine = local(path) { sha256Hex(store.read(path, 0).use { it.readBytes() }) }
+        if (!store.isCurrent(path, l)) throw RemoteError("changed")
+        return c.hash(path, r) == mine
     }
 
     /** Was von der PC-Fassung schon am Handy liegt (halbe Übertragung, Kopie vom letzten Konflikt): braucht keinen Platz mehr. */
@@ -264,7 +290,12 @@ class Syncer(
                         listener.finished(a.path, Dir.Conflict)
                     }
                 }
-                is Act.Adopt -> remember { base[a.path] = Base(local.getValue(a.path).size, remote.getValue(a.path).mtime, local.getValue(a.path).mtime) }
+                is Act.Adopt -> {
+                    val r = remote.getValue(a.path)
+                    val l = local.getValue(a.path)
+                    if (a.path in unsure && !sameContent(c, a.path, r, l)) different += a.path
+                    else remember { base[a.path] = Base(l.size, r.mtime, l.mtime) }
+                }
                 is Act.Forget -> remember { base.remove(a.path) }
             }
         } catch (e: RemoteError) {
@@ -369,6 +400,9 @@ class Syncer(
 
 /** Name der halben Übertragung: fortgesetzt wird nur dieselbe Fassung. */
 private fun partKey(remotePath: String, r: Meta) = sha256Hex("$remotePath|${r.size}|${r.mtime}".toByteArray()).take(24)
+
+/** Bis hierher wird beim ersten Treffen der Inhalt verglichen. */
+private const val HASH_MAX = 16L shl 20
 
 /** Platz, der am Handy immer frei bleibt (Fotos, Updates, System). */
 const val SPACE_RESERVE = 200L shl 20
