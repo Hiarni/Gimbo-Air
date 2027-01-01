@@ -200,26 +200,44 @@ public partial class App : Application
     }
 
     /// <summary>Bei GitHub nachsehen; ist „automatisch“ an, gleich einspielen, sobald nichts übertragen wird.</summary>
-    public async Task CheckUpdate(bool automatic = false)
+    public async Task CheckUpdate(bool automatic = false, int attempt = 0)
     {
         if (Updating) return;
         try
         {
             var r = await AppUpdate.CheckAsync(Http);
-            var current = Environment.ProcessPath is { } exe ? AppUpdate.ExeVersion(exe) : null;
-            Update = r != null && current != null && r.Version > current ? r : null;
+            Update = r != null && r.Version > AppUpdate.Running ? r : null;
             UpdateError = null;
         }
         catch (Exception ex)
         {
             Log(ex);
             UpdateError = ex is InvalidOperationException ? ex.Message : L.T("Keine Verbindung zu GitHub", "Can't reach GitHub");
+            // Gleich nach dem Anmelden ist das WLAN oft noch nicht da: bald noch einmal statt erst in 6 Stunden
+            if (automatic && attempt < Retry.Length) _ = Task.Delay(Retry[attempt]).ContinueWith(_ => Dispatcher.InvokeAsync(() => CheckUpdate(true, attempt + 1)));
         }
         UpdateChecked = DateTime.Now;
         UpdateChanged?.Invoke();
         if (!automatic || Update == null || !Settings.AutoUpdate || Dev) return;
-        while (Activity.Current() != null) await Task.Delay(TimeSpan.FromMinutes(1)); // nie mitten in einer Übertragung
-        await InstallUpdate(automatic: true);
+        if (await Quiet()) await InstallUpdate(automatic: true);
+    }
+
+    private bool InUse() => Activity.Current() != null || Windows.OfType<Window>().Any(w => w.IsVisible && w is (SettingsWindow or PairWindow or ChangelogWindow));
+
+    private static readonly TimeSpan[] Retry = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(30)];
+
+    /// <summary>Warten, bis 30 s nichts übertragen wird (zwischen zwei Fotos ist immer kurz nichts) und kein Fenster offen ist, z. B. beim Koppeln.</summary>
+    /// <returns>Ist „automatisch“ dann noch an?</returns>
+    private async Task<bool> Quiet()
+    {
+        for (int calm = 0, seen = -1; calm < 30;)
+        {
+            await Task.Delay(1000);
+            var moves = Activity.Moves;
+            calm = moves == seen && !InUse() ? calm + 1 : 0;
+            seen = moves;
+        }
+        return Settings.AutoUpdate;
     }
 
     /// <summary>Laden, prüfen, EXE tauschen und neu starten. Schlägt etwas fehl, bleibt die laufende Fassung unverändert.</summary>
@@ -231,9 +249,24 @@ public partial class App : Application
         try
         {
             var fresh = await AppUpdate.PrepareAsync(Http, r, exe);
-            while (automatic && Activity.Current() != null) await Task.Delay(TimeSpan.FromSeconds(5)); // hat beim Laden eine Übertragung begonnen
+            if (!automatic) for (var i = 0; i < 60 && Activity.Current() != null; i++) await Task.Delay(1000); // von Hand: nur kurz warten, Abgebrochenes geht danach weiter
+            else if (InUse() && !await Quiet() || !Settings.AutoUpdate) // beim Laden begann eine Übertragung oder das Koppeln; inzwischen ausgeschaltet
+            {
+                File.Delete(fresh);
+                Updating = false;
+                UpdateChanged?.Invoke();
+                return;
+            }
             AppUpdate.Swap(exe, fresh);
-            Process.Start(new ProcessStartInfo(exe, "--tray --nach-update") { UseShellExecute = false });
+            try
+            {
+                Process.Start(new ProcessStartInfo(exe, "--tray --nach-update") { UseShellExecute = false });
+            }
+            catch
+            {
+                AppUpdate.SwapBack(exe);
+                throw;
+            }
             Quit();
         }
         catch (Exception ex)

@@ -46,6 +46,7 @@ public static class Activity
     public static Transfer Add(string name, Direction dir, long total, long done = 0)
     {
         var t = new Transfer { Name = name, Dir = dir, Total = total, Done = done, Start = done, Ended = total == 0 };
+        Interlocked.Increment(ref Moves);
         lock (Items)
         {
             Items.Insert(0, t);
@@ -69,6 +70,9 @@ public static class Activity
     {
         lock (Items) return Items.FirstOrDefault(t => t.Running);
     }
+
+    /// <summary>Zählt jede begonnene Übertragung und Löschung: bleibt die Zahl stehen, ist Ruhe.</summary>
+    public static int Moves;
 
     /// <summary>Fertig übertragene Dateien seit dem Start (für „3 fertig“ im Fortschritt; der Verlauf hält nur die letzten 30).</summary>
     public static int Finished;

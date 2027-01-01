@@ -73,8 +73,7 @@ public partial class SettingsWindow : Window
 
     private void ShowUpdate()
     {
-        var current = Environment.ProcessPath is { } exe ? AppUpdate.ExeVersion(exe) : null;
-        VersionText.Text = AboutVersion.Text = "Gimbo Air " + (current?.ToString(3) ?? "");
+        VersionText.Text = AboutVersion.Text = "Gimbo Air " + AppUpdate.Running.ToString(3);
         var (badge, color) = App.Updating ? (L.T("Wird installiert …", "Installing …"), "#7B6CFF")
             : App.Update is { } r ? (L.T($"v{r.VersionText} verfügbar", $"v{r.VersionText} available"), "#4F8CFF")
             : App.UpdateError != null ? (L.T("Prüfung fehlgeschlagen", "Check failed"), "#F08A8A")

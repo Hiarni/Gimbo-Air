@@ -123,7 +123,25 @@ public static partial class AppUpdate
         if (Parse(Json($"<!-- gimbo-signature\n{Sig(k, "Gimbo-Air-v1.0.0.zip", sha)}\n-->").Replace("\"name\":\"Gimbo-Air-v9.9.9.zip\"", "\"name\":\"Gimbo-Air-v1.0.0.zip\""), pub)?.Signed != false)
             throw new InvalidOperationException("Signatur-Selbsttest: altes Paket");
         if (IsSigned("Gimbo-Air-v1.0.0.zip AAAA", "Gimbo-Air-v1.0.0.zip", sha)) throw new InvalidOperationException("Signatur-Selbsttest: Unsinn");
+        var dir = Directory.CreateTempSubdirectory("gimbo-air-tausch").FullName;
+        try
+        {
+            var exe = Path.Combine(dir, ExeName);
+            File.WriteAllText(exe, "alt");
+            File.WriteAllText(exe + ".new", "neu");
+            Swap(exe, exe + ".new");
+            if (File.ReadAllText(exe) != "neu") throw new InvalidOperationException("Swap");
+            SwapBack(exe);
+            if (File.ReadAllText(exe) != "alt" || Directory.GetFiles(dir).Length != 1) throw new InvalidOperationException("SwapBack");
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
     }
+
+    /// <summary>Die laufende Fassung. Nicht aus der Datei am Programmpfad: dort liegt nach einem Tausch schon die neue.</summary>
+    public static Version Running => Norm(typeof(AppUpdate).Assembly.GetName().Version!);
 
     public static Version? ExeVersion(string exe)
     {
@@ -158,7 +176,7 @@ public static partial class AppUpdate
                 var buf = new byte[81920];
                 long got = 0;
                 int n;
-                while ((n = await src.ReadAsync(buf, ct).ConfigureAwait(false)) > 0)
+                while ((n = await src.ReadAsync(buf, ct).AsTask().WaitAsync(TimeSpan.FromSeconds(60), ct).ConfigureAwait(false)) > 0) // Leitung tot: aufgeben statt ewig „Wird installiert“
                 {
                     await dst.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
                     got += n;
@@ -182,6 +200,7 @@ public static partial class AppUpdate
                             ?? throw new InvalidOperationException(L.T("Im Update fehlt das Programm.", "The update does not contain the program."));
                 entry.ExtractToFile(newExe);
             }
+            using (var written = new FileStream(newExe, FileMode.Open, FileAccess.Write)) written.Flush(true); // Strom weg gleich nach dem Tausch: die neue EXE muss ganz auf der Platte sein
             var fi = new FileInfo(newExe);
             if (fi.Length < 1_000_000) throw new InvalidOperationException(L.T("Das Update ist unvollständig.", "The update is incomplete."));
             var v = ExeVersion(newExe);
@@ -217,6 +236,14 @@ public static partial class AppUpdate
             File.Move(old, exePath);
             throw;
         }
+    }
+
+    /// <summary>Die neue startet nicht (z. B. vom Virenscanner gesperrt): die laufende wieder an ihren Platz, sonst fehlte sie beim nächsten Windows-Start.</summary>
+    public static void SwapBack(string exePath)
+    {
+        File.Move(exePath, exePath + ".new", true);
+        File.Move(exePath + ".old", exePath);
+        try { DeleteFile(exePath + ".new"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // räumt der nächste Start weg
     }
 
     public static void CleanupOld(string exePath)

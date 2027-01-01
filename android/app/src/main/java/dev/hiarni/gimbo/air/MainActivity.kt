@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         resumed.intValue++
         Air.visible = true
+        Updater.resumed()
         Notify.cancel(this) // offen: die App zeigt den Fortschritt selbst
         if (Air.pc(this) != null && Air.hasStorage(this)) {
             Background.setup(this)
@@ -175,7 +176,7 @@ private fun AirApp(resumed: Int) {
     val store = remember(root) { Air.store(ctx.applicationContext) }
     LaunchedEffect(dir, tab) { selected = emptySet() }
     LaunchedEffect(tab) { if (tab != Tab.Files) query = null }
-    LaunchedEffect(Unit) { thread { Updater.checkIfDue(ctx.applicationContext) } }
+    LaunchedEffect(resumed) { thread { Updater.checkIfDue(ctx.applicationContext) } } // auch beim Zurückkommen: die App bleibt oft tagelang im Speicher
 
     /** Dateiaktion im Hintergrund, danach neu anzeigen und abgleichen; Fehler als kurze Meldung. [gone] = was danach am alten Ort fehlt: am PC ist das gewollt, auch wenn es viel ist. */
     fun edit(gone: List<File> = emptyList(), block: () -> Unit) {

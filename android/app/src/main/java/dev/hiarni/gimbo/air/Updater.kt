@@ -86,6 +86,12 @@ object Updater {
             return
         }
         val app = ctx.applicationContext
+        // Schon geladen, nur die Rückfrage von Android wurde verlassen: dieselbe noch einmal zeigen statt neu zu laden
+        waiting?.takeIf { it.version == info.version && app.packageManager.packageInstaller.getSessionInfo(it.session) != null }?.let {
+            state = UpdateState.Installing(info)
+            if (runCatching { app.startActivity(it.confirm) }.isSuccess) return
+        }
+        waiting = null
         val file = File(File(app.cacheDir, "update").apply { mkdirs(); listFiles()?.forEach { it.delete() } }, "Gimbo-Air.apk")
         state = UpdateState.Downloading(info, 0f)
         val ok = runCatching { download(info, file) }.isSuccess
@@ -104,9 +110,30 @@ object Updater {
             state = UpdateState.Failed(t("Die Datei ist kein gültiges Update", "The file isn't a valid update"), info)
             return
         }
+        // Installieren beendet die App: einen Abgleich, der gerade läuft, kurz noch fertig werden lassen (ein langer geht danach von selbst weiter)
+        for (i in 1..60) if (Air.busy) Thread.sleep(1000) else break
         state = UpdateState.Installing(info)
         runCatching { commit(app, file) }.onFailure { state = UpdateState.Failed(t("Installation fehlgeschlagen", "Installation failed"), info) }
         file.delete()
+    }
+
+    /** Rückfrage von Android zu einer Installation, die noch auf die Antwort wartet. */
+    private class Waiting(val version: String, val session: Int, val confirm: Intent)
+
+    @Volatile
+    private var waiting: Waiting? = null
+
+    /** Sitzung des letzten Versuchs; was zu einer älteren noch kommt (beim Aufräumen „abgebrochen“), zählt nicht. */
+    @Volatile
+    private var session = -1
+
+    /**
+     * App wieder im Vordergrund und die Installation noch nicht fertig: die Rückfrage kam nicht (App war beim Laden nicht offen) oder wurde verlassen.
+     * Der Knopf erscheint wieder und zeigt sie erneut.
+     */
+    fun resumed() {
+        val s = state
+        if (s is UpdateState.Installing && waiting != null) state = UpdateState.Available(s.info)
     }
 
     private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -219,6 +246,7 @@ object Updater {
 
     private fun commit(ctx: Context, file: File) {
         val installer = ctx.packageManager.packageInstaller
+        session = -1
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(ctx.packageName)
@@ -226,6 +254,7 @@ object Updater {
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
+        session = id
         try {
             installer.openSession(id).use { session ->
                 session.openWrite("base.apk", 0, file.length()).use { out ->
@@ -245,14 +274,22 @@ object Updater {
     /** Rückmeldung des Installers: Bestätigung öffnen oder Fehler zeigen. Erfolg beendet die App ohnehin (neue Version startet). */
     class UpdateReceiver : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
+            val id = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+            if (id != session) return
             when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     @Suppress("DEPRECATION")
                     val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                    runCatching { ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    waiting = infoOf(state)?.let { Waiting(it.version, id, confirm) }
+                    runCatching { ctx.startActivity(confirm) } // nicht im Vordergrund: Android zeigt sie nicht, siehe resumed()
+                    if (!Air.visible) resumed()
                 }
                 PackageInstaller.STATUS_SUCCESS -> Unit
-                else -> state = UpdateState.Failed(t("Installation abgebrochen", "Installation cancelled"), infoOf(state))
+                else -> {
+                    waiting = null
+                    state = UpdateState.Failed(t("Installation abgebrochen", "Installation cancelled"), infoOf(state))
+                }
             }
         }
     }
