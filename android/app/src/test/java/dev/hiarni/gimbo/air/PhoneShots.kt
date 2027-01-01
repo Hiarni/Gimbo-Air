@@ -82,7 +82,7 @@ class PhoneShots {
             android.graphics.Canvas(bmp).drawPaint(android.graphics.Paint().apply {
                 shader = android.graphics.LinearGradient(0f, 0f, 240f, 240f, (0xFF000000 or a.toLong()).toInt(), (0xFF000000 or b.toLong()).toInt(), android.graphics.Shader.TileMode.CLAMP)
             })
-            thumbs.put(f.path + f.lastModified(), bmp)
+            thumbs.put(f.path + f.lastModified(), Preview(bmp, Int.MAX_VALUE))
         }
         File(dir, "Reiseplan.pdf").apply { java.io.RandomAccessFile(this, "rw").use { it.setLength(420_000L) } }.setLastModified(1_733_800_000_000L)
         return dir

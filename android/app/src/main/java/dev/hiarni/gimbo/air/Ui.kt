@@ -2,11 +2,14 @@ package dev.hiarni.gimbo.air
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.Rect
 import android.media.MediaMetadataRetriever
 import android.media.ThumbnailUtils
 import android.os.Build
 import android.util.LruCache
 import android.util.Size
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.ui.input.pointer.pointerInput
@@ -114,6 +117,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -396,17 +400,55 @@ fun Filter?.look(): Pair<ImageVector, Color> = when (this) {
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 private val thumbIo = Dispatchers.IO.limitedParallelism(3)
 
-/** Vorschaubilder nach Pfad + Änderungszeit (der Screenshot-Test füllt ihn vorab). */
-internal val thumbs = LruCache<String, Bitmap>(120)
+/** Vorschaubild, geladen für eine Kachel mit [edge] Pixeln Kantenlänge (das Bild selbst kann kleiner sein). */
+internal class Preview(val bmp: Bitmap, val edge: Int)
 
-private fun loadThumb(f: File): Bitmap? = runCatching {
-    val k = kind(f)
-    when {
-        Build.VERSION.SDK_INT >= 29 && k == Filter.Photos -> ThumbnailUtils.createImageThumbnail(f, Size(320, 320), null)
-        Build.VERSION.SDK_INT >= 29 && k == Filter.Videos -> ThumbnailUtils.createVideoThumbnail(f, Size(320, 320), null)
-        k == Filter.Photos -> BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = 8 })
+/** Vorschaubilder nach Pfad + Änderungszeit, begrenzt nach Speicher statt Anzahl (der Screenshot-Test füllt ihn vorab). */
+internal val thumbs = object : LruCache<String, Preview>((Runtime.getRuntime().maxMemory() / 4).coerceAtMost(128L shl 20).toInt()) {
+    override fun sizeOf(key: String, value: Preview) = value.bmp.allocationByteCount
+}
+
+/** Kachelgröße in Pixeln, aufgerundet: sonst lädt jede kleine Abweichung neu. Sehr große Kacheln sind begrenzt, das schont den Speicher. */
+internal fun thumbEdge(px: Float) = (ceil(px / 64).toInt() * 64).coerceIn(64, 768)
+
+/** Maße, mit denen das Bild ein Quadrat mit [edge] ganz ausfüllt: die kurze Seite zählt, vergrößert wird nie. */
+internal fun cover(w: Int, h: Int, edge: Int): Pair<Int, Int> {
+    val scale = minOf(1.0, edge.toDouble() / minOf(w, h))
+    return (w * scale).roundToInt().coerceAtLeast(1) to (h * scale).roundToInt().coerceAtLeast(1)
+}
+
+/** Mittleres Quadrat, höchstens [edge] groß: mehr zeigt die Kachel nicht. */
+private fun square(b: Bitmap, edge: Int): Bitmap {
+    val side = minOf(edge, b.width, b.height)
+    return if (b.width == side && b.height == side) b else ThumbnailUtils.extractThumbnail(b, side, side, ThumbnailUtils.OPTIONS_RECYCLE_INPUT)
+}
+
+/** Nicht ThumbnailUtils: das passt das ganze Bild in die Kachel ein (Hochformat wird winzig) und nimmt oft das kleine Bild aus den Exif-Daten. */
+@RequiresApi(28)
+private fun photoThumb(f: File, edge: Int): Bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)) { d, info, _ ->
+    val (w, h) = cover(info.size.width, info.size.height, edge)
+    val side = minOf(w, h)
+    d.setTargetSize(w, h)
+    d.crop = Rect((w - side) / 2, (h - side) / 2, (w - side) / 2 + side, (h - side) / 2 + side)
+    d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+}
+
+internal fun loadThumb(f: File, edge: Int): Preview? = runCatching {
+    when (kind(f)) {
+        Filter.Photos -> if (Build.VERSION.SDK_INT >= 28) {
+            // Was der Decoder nicht kann (manche Rohbilder), hat vielleicht ein Bild in den Exif-Daten
+            runCatching { photoThumb(f, edge) }.getOrElse { if (Build.VERSION.SDK_INT >= 29) ThumbnailUtils.createImageThumbnail(f, Size(edge, edge), null) else null }
+        } else {
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(f.path, o)
+            o.inSampleSize = (minOf(o.outWidth, o.outHeight) / edge).coerceAtLeast(1)
+            o.inJustDecodeBounds = false
+            BitmapFactory.decodeFile(f.path, o)
+        }
+        // Doppelte Kante, weil das ganze Bild hineinpassen muss: so reicht bis 2:1 auch die kurze Seite
+        Filter.Videos -> if (Build.VERSION.SDK_INT >= 29) ThumbnailUtils.createVideoThumbnail(f, Size(edge * 2, edge * 2), null) else null
         else -> null
-    }
+    }?.let { b -> Preview(square(b, edge).apply { setHasMipMap(true) }, edge) } // Zwischenstufen: bleibt auch verkleinert ruhig
 }.getOrNull()?.also { thumbs.put(f.path + f.lastModified(), it) }
 
 /** Videolänge nach Pfad + Änderungszeit, für das ▶-Abzeichen. */
@@ -429,21 +471,23 @@ fun fmtLength(ms: Long): String {
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
-/** [small] = in der Liste: ohne Abzeichen, statt Namenskarte nur das Symbol. */
-// Lint erkennt das bedingte „value =“ im Erzeuger nicht: aus dem Zwischenspeicher kommt der Wert schon fertig
-@android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")
+/** [edge] = Kantenlänge in Pixeln, siehe [thumbEdge]; [small] = in der Liste: ohne Abzeichen, statt Namenskarte nur das Symbol. */
 @Composable
-fun Thumb(f: File, modifier: Modifier, small: Boolean = false) {
-    val bmp by produceState(thumbs.get(f.path + f.lastModified()), f.path, f.lastModified()) {
-        if (value == null) value = withContext(thumbIo) { loadThumb(f) }
+fun Thumb(f: File, modifier: Modifier, edge: Int, small: Boolean = false) {
+    val key = f.path + f.lastModified()
+    // Ein kleineres Bild aus dem Zwischenspeicher bleibt stehen, bis das scharfe da ist (nach dem Zoomen)
+    val preview by produceState(thumbs.get(key), key, edge) {
+        val have = thumbs.get(key)
+        value = if (have != null && have.edge >= edge) have else withContext(thumbIo) { loadThumb(f, edge) } ?: have
     }
     val c = MaterialTheme.colorScheme
-    val b = bmp
+    val b = preview?.bmp
     val corner = if (small) 12.dp else 18.dp
     if (b != null) {
         Box(modifier.clip(RoundedCornerShape(corner))) {
             Image(b.asImageBitmap(), f.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             if (!small && kind(f) == Filter.Videos) {
+                @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue") // Lint erkennt das bedingte „value =“ nicht
                 val length by produceState(durations.get(f.path + f.lastModified()), f.path, f.lastModified()) {
                     if (value == null) value = withContext(thumbIo) { videoLength(f) }
                 }
@@ -547,6 +591,7 @@ fun Explorer(
     BoxWithConstraints {
     // Breiter als ein Handy hochkant: mehr Spalten bei gleicher Kachelgröße, die Zoomstufe bleibt; die Liste wird zweispaltig
     val shown = if (columns == 1) (if (maxWidth >= 720.dp) 2 else 1) else maxOf(columns, (columns * maxWidth.value / 392f).roundToInt())
+    val edge = thumbEdge(with(LocalDensity.current) { (if (columns == 1) 48.dp else maxWidth / shown).toPx() })
     LazyVerticalGrid(
         GridCells.Fixed(shown), state = grid, contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, if (fab) 96.dp else 24.dp),
         // Zwei Finger zoomen das Raster; ganze Fläche, sonst greift der Fingerzoom nur auf den Kacheln
@@ -669,7 +714,7 @@ fun Explorer(
             val on = f in selected
             val click = { if (selected.isNotEmpty()) onSelect(f) else if (f.isDirectory) onOpenDir(f) else onOpenFile(f) }
             if (columns == 1) {
-                ListRow(f, on, selected.isNotEmpty(), click) { onSelect(f) }
+                ListRow(f, edge, on, selected.isNotEmpty(), click) { onSelect(f) }
                 return@items
             }
             // Lang drücken wählt aus; während einer Auswahl wählt jedes Tippen dazu oder ab
@@ -690,7 +735,7 @@ fun Explorer(
                         }
                     }
                 } else {
-                    Thumb(f, Modifier.fillMaxSize())
+                    Thumb(f, Modifier.fillMaxSize(), edge)
                 }
                 if (on) Box(Modifier.fillMaxSize().background(c.primary.copy(alpha = 0.16f)).border(3.dp, c.primary, RoundedCornerShape(if (columns >= 5) 12.dp else 18.dp)))
                 if (selected.isNotEmpty()) {
@@ -709,7 +754,7 @@ fun Explorer(
 /** Zeile der Listenansicht (größte Zoomstufe): Vorschau, Name, Größe und Datum. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ListRow(f: File, on: Boolean, selecting: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+fun ListRow(f: File, edge: Int, on: Boolean, selecting: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (on) c.primary.copy(alpha = 0.12f) else c.surface)
@@ -721,7 +766,7 @@ fun ListRow(f: File, on: Boolean, selecting: Boolean, onClick: () -> Unit, onLon
             Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Sky.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
                 Icon(Ic.Folder, null, tint = Sky, modifier = Modifier.size(24.dp))
             }
-        } else Thumb(f, Modifier.size(48.dp), small = true)
+        } else Thumb(f, Modifier.size(48.dp), edge, small = true)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(f.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
