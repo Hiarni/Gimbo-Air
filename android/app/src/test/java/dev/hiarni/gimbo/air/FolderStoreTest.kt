@@ -306,4 +306,18 @@ class FolderStoreTest {
         assertTrue(textFileName(" ", "  ", 0).matches(Regex("Text \\d{4}-\\d{2}-\\d{2} \\d{4}\\.txt")))
         assertEquals(64, textFileName("x".repeat(200), "", 0).length)
     }
+
+    @Test fun ordnerWegIstNichtDateiWeg() {
+        val root = kotlin.io.path.createTempDirectory("air-weg").toFile()
+        val s = FolderStore(root)
+        val f = File(root, "a.txt").apply { writeText("x") }
+        val m = Meta(f.length(), f.lastModified())
+        assertTrue(s.isCurrent("a.txt", m))
+        f.delete()
+        assertFalse(s.isCurrent("a.txt", m))
+        assertTrue(runCatching { s.read("a.txt", 0) }.exceptionOrNull() is java.io.FileNotFoundException)
+        root.deleteRecursively()
+        assertTrue(runCatching { s.isCurrent("a.txt", m) }.exceptionOrNull() is java.io.IOException)
+        assertFalse(runCatching { s.read("a.txt", 0) }.exceptionOrNull() is java.io.FileNotFoundException)
+    }
 }

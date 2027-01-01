@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -12,7 +13,7 @@ using System.Text.RegularExpressions;
 namespace GimboAir.App.Services;
 
 /// <summary>TLS mit eigenem Zertifikat, je Anfrage eine Zeile JSON, danach bei Bedarf die Bytes einer Datei; ohne „hello“ mit gültigem Schlüssel gibt es außer „pair“ nichts.
-/// Große Dateien gehen in Stücken („f“), wenn beide Seiten das können: je Stück 4 Byte Länge, 0 = fertig, -1 = abgebrochen (Datei inzwischen geändert, verschoben oder gelöscht).</summary>
+/// Große Dateien gehen in Stücken („f“), wenn beide Seiten das können: je Stück 4 Byte Länge, 0 = fertig, -1 = abgebrochen (Datei inzwischen geändert, verschoben oder gelöscht), -2 = Lesefehler beim Sender.</summary>
 public sealed class Server : IDisposable
 {
     public const int DefaultPort = 47820;
@@ -221,7 +222,7 @@ public sealed class Server : IDisposable
                     await Get(ssl, req);
                     break;
                 case "put":
-                    await Put(ssl, input, req);
+                    await Put(client, dev, ssl, input, req);
                     break;
                 case "del":
                     await Del(ssl, req);
@@ -396,6 +397,20 @@ public sealed class Server : IDisposable
                 return;
             }
             var framed = (bool?)req["f"] == true && size - offset > 1 << 20;
+            // Kleines ganz lesen, bevor die Antwort geht: ein Lesefehler (gesperrter Bereich, defekter Sektor) trifft so nur diese Datei und nicht den ganzen Abgleich
+            byte[]? small = null;
+            if (size - offset <= 1 << 20)
+                try
+                {
+                    small = new byte[size - offset];
+                    fs.Position = offset;
+                    await fs.ReadExactlyAsync(small);
+                }
+                catch (IOException e)
+                {
+                    await Reply(s, new { ok = false, error = e is EndOfStreamException ? "changed" : "busy" });
+                    return;
+                }
             await Reply(s, framed ? new { ok = true, s = size, m, f = true } : (object)new { ok = true, s = size, m });
             fs.Position = offset;
             var t = Activity.Add(Path.GetFileName(full!), Direction.ToPhone, size, offset);
@@ -410,7 +425,7 @@ public sealed class Server : IDisposable
             {
                 if (!await SendFrames(fs, s, size - offset, t, Current)) Activity.Remove(t);
             }
-            else await Copy(fs, s, size - offset, t); // wird die Datei währenddessen kürzer, bricht die Verbindung ab und das Handy versucht es neu
+            else await Copy(small != null ? new MemoryStream(small) : fs, s, size - offset, t); // wird die Datei währenddessen kürzer, bricht die Verbindung ab und das Handy versucht es neu
             await s.FlushAsync();
         }
     }
@@ -428,7 +443,8 @@ public sealed class Server : IDisposable
                 foreach (var f in Directory.EnumerateFiles(root, $"{SafePath.Own}-part-*", opt))
                     try
                     {
-                        if (File.GetLastWriteTimeUtc(f) < old) File.Delete(f);
+                        // Fertig Geladenes, das nur noch auf eine am PC offene Datei wartet, trägt schon deren alte Zeit: auch die Erstellzeit zählt
+                        if (File.GetLastWriteTimeUtc(f) < old && File.GetCreationTimeUtc(f) < old) File.Delete(f);
                     }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // gerade in Arbeit: nächstes Mal
             }
@@ -442,10 +458,11 @@ public sealed class Server : IDisposable
         try
         {
             var sub = Directory.CreateDirectory(Path.Combine(root, "a")).FullName;
-            string Make(string name, int days, bool hidden = false)
+            string Make(string name, int days, bool hidden = false, int created = 30)
             {
                 var f = Path.Combine(sub, name);
                 File.WriteAllText(f, "x");
+                File.SetCreationTimeUtc(f, DateTime.UtcNow.AddDays(-created));
                 File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddDays(-days));
                 if (hidden) File.SetAttributes(f, FileAttributes.Hidden);
                 return f;
@@ -453,8 +470,9 @@ public sealed class Server : IDisposable
             var stale = Make($"{SafePath.Own}-part-5-0-alt.mp4", 8, hidden: true);
             var fresh = Make($"{SafePath.Own}-part-5-0-neu.mp4", 1);
             var normal = Make("alt.mp4", 30);
+            var ready = Make($"{SafePath.Own}-part-5-0-wartet.mp4", 30, created: 1);
             CleanParts(root);
-            if (File.Exists(stale) || !File.Exists(fresh) || !File.Exists(normal)) throw new InvalidOperationException("CleanParts: löscht das Falsche");
+            if (File.Exists(stale) || !File.Exists(fresh) || !File.Exists(normal) || !File.Exists(ready)) throw new InvalidOperationException("CleanParts: löscht das Falsche");
             // Kamera-Namen: Lücke in der Nummerierung, ähnliche Namen zählen nicht, Free füllt die Lücke
             var img = Path.Combine(sub, "IMG_1.jpg");
             foreach (var n in new[] { "IMG_1.jpg", "IMG_1 (3).jpg", "IMG_1 (x).jpg", "IMG_10 (2).jpg" }) File.WriteAllText(Path.Combine(sub, n), "x");
@@ -470,6 +488,21 @@ public sealed class Server : IDisposable
             if (Changed(img, new JsonObject { ["es"] = 1L, ["em"] = em }) || Changed(img, []) || Changed(img + "x", new JsonObject { ["es"] = 1L, ["em"] = 1L })
                 || !Changed(img, new JsonObject { ["es"] = 1L, ["em"] = em + 1 }) || !Changed(img, new JsonObject { ["es"] = -1L, ["em"] = 0L }))
                 throw new InvalidOperationException("Changed");
+            // Halbe Datei: nach einem Neustart des PCs ein Stück zurück, sonst am Ende weiter
+            var half = Path.Combine(sub, "halb");
+            File.WriteAllText(half, "x");
+            var wrote = File.GetLastWriteTimeUtc(half);
+            var wm = new DateTimeOffset(wrote).ToUnixTimeMilliseconds();
+            const long Mb = 1 << 20;
+            if (ResumeAt(half, 100 * Mb, 200 * Mb, 0, wrote.AddHours(-1)) != 100 * Mb || ResumeAt(half, 100 * Mb, 200 * Mb, 0, wrote.AddHours(1)) != 100 * Mb - FlushEvery
+                || ResumeAt(half, Mb, 200 * Mb, 0, wrote.AddHours(1)) != 0 || ResumeAt(half, 1, 1, wm, wrote.AddHours(1)) != 1)
+                throw new InvalidOperationException("ResumeAt");
+            // Zwei große Dateien zugleich, zusammen mehr als frei: nur eine wird angenommen; ist sie fertig, hat die nächste Platz
+            var most = new DriveInfo(Path.GetPathRoot(root)!).AvailableFreeSpace / 5 * 3;
+            if (Reserve(half, most, 0, true) is not { } one || Reserve(half, most, 0, true) != null || Reserve(half, most, most, true) is not { } rest) throw new InvalidOperationException("Reserve");
+            lock (Incoming) Incoming.Clear();
+            Activity.Remove(one);
+            Activity.Remove(rest);
             // Anhalten, Ordnerwechsel und Entkoppeln gelten auch für offene Verbindungen
             var set = new Settings { FolderId = "f" };
             var own = new Device { Name = "x" };
@@ -507,7 +540,39 @@ public sealed class Server : IDisposable
         }
     }
 
-    private static async Task Put(Stream s, Stream input, JsonObject req)
+    /// <summary>Halbe Dateien, die gerade ankommen: nach einem WLAN-Abriss hält die tote Verbindung ihre sonst bis zu 2 min gesperrt, das Handy ist längst zurück.</summary>
+    private static readonly ConcurrentDictionary<string, (TcpClient Client, Device Dev)> Writing = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Öffnet die halbe Datei; hält sie noch eine frühere Verbindung desselben Handys, wird die beendet.</summary>
+    private static async Task<FileStream> OpenPart(string part, TcpClient client, Device dev)
+    {
+        var taken = false;
+        for (var i = 0; ; i++)
+            try
+            {
+                return new FileStream(part, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1 << 16);
+            }
+            catch (IOException) when (i < 30 && (taken || Writing.TryGetValue(part, out var w) && w.Client != client && w.Dev == dev))
+            {
+                if (Writing.TryGetValue(part, out var old) && old.Client != client) old.Client.Close();
+                taken = true;
+                await Task.Delay(100);
+            }
+    }
+
+    /// <summary>So viel geht höchstens verloren, wenn der PC mitten im Empfang ausgeht: so oft wird bis auf den Datenträger geschrieben.</summary>
+    private const int FlushEvery = 32 << 20;
+
+    /// <summary>
+    /// Ab wo weiter? Lief der PC seither neu an (Stromausfall), kann das Ende der halben Datei aus Nullen bestehen: das letzte Stück noch einmal holen.
+    /// Ganz Empfangenes mit der richtigen Zeit ist durchgeschrieben.
+    /// </summary>
+    internal static long ResumeAt(string part, long length, long size, long m, DateTime started) =>
+        length > size ? size
+        : File.GetLastWriteTimeUtc(part) >= started || Same(part, size, DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime) ? length
+        : Math.Max(0, length - FlushEvery);
+
+    private static async Task Put(TcpClient client, Device dev, Stream s, Stream input, JsonObject req)
     {
         // „to: cam“ = Kamera-Upload: eigener Ordner außerhalb des Air-Ordners, das Handy listet ihn nie
         var cam = (string?)req["to"] == "cam";
@@ -541,8 +606,8 @@ public sealed class Server : IDisposable
         {
             if (!cam && !Directory.Exists(root)) throw new DirectoryNotFoundException(); // Air-Ordner gerade verschwunden: nicht mit einer einzigen Datei neu anlegen
             Directory.CreateDirectory(dir);
-            fs = new FileStream(part, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1 << 16);
-            have = now ? 0 : Math.Min(fs.Length, size);
+            fs = await OpenPart(part, client, dev);
+            have = now || fs.Length == 0 ? 0 : ResumeAt(part, fs.Length, size, m, DateTime.UtcNow.AddMilliseconds(-Environment.TickCount64));
             if (big) File.SetAttributes(part, FileAttributes.Hidden); // dauert länger: im Explorer unsichtbar, bis sie fertig ist
             fs.SetLength(have);
             fs.Position = have;
@@ -554,14 +619,14 @@ public sealed class Server : IDisposable
             await Reply(s, new { ok = false, error = "busy" });
             return;
         }
-        if (big && !Fits(full, size, size - have))
+        if (Reserve(full, size, have, big) is not { } t)
         {
             await fs.DisposeAsync();
             if (have == 0) TryDelete(part);
             await Reply(s, new { ok = false, error = "space" });
             return;
         }
-        var t = Activity.Add(Path.GetFileName(full), Direction.FromPhone, size, have);
+        if (big) Writing[part] = (client, dev);
         var received = false;
         Exception? bad = null; // Schreiben am PC gescheitert (Laufwerk voll, abgezogen): kein Netzfehler
         try
@@ -573,6 +638,7 @@ public sealed class Server : IDisposable
             if (bad == null)
             {
                 await fs.FlushAsync();
+                if (big) fs.Flush(true); // „ok“ heißt für das Handy: liegt sicher am PC
                 File.SetLastWriteTimeUtc(fs.SafeFileHandle, m > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(m).UtcDateTime : DateTime.UtcNow);
             }
         }
@@ -584,14 +650,16 @@ public sealed class Server : IDisposable
         finally
         {
             t.Ended = true;
+            lock (Incoming) Incoming.RemoveAll(x => x.T == t);
             try { await fs.DisposeAsync(); }
             catch (IOException e) { bad ??= e; }
+            if (big) Writing.TryRemove(new(part, (client, dev)));
         }
         if (bad != null)
         {
             Activity.Remove(t);
-            TryDelete(part);
-            await Reply(s, new { ok = false, error = bad is OperationCanceledException ? "changed" : "space" });
+            if (bad is not SenderFailed) TryDelete(part); // sonst beim nächsten Mal hier weiter
+            await Reply(s, new { ok = false, error = bad is OperationCanceledException ? "changed" : bad is SenderFailed ? "busy" : "space" });
             return;
         }
         var known = false;
@@ -675,6 +743,21 @@ public sealed class Server : IDisposable
         return f.Length != es || new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds() != ((long?)req["em"] ?? 0);
     }
 
+    private static readonly List<(string Drive, Transfer T)> Incoming = [];
+
+    /// <summary>Platz für eine große Datei belegen und sie anzeigen, null = passt nicht. Was andere Verbindungen gerade noch erwarten, zählt mit: sonst füllten acht Videos zugleich das Laufwerk, und keines käme an.</summary>
+    private static Transfer? Reserve(string full, long size, long have, bool big)
+    {
+        lock (Incoming)
+        {
+            var drive = (Path.GetPathRoot(full) ?? "").ToUpperInvariant();
+            if (big && !Fits(full, size, size - have + Incoming.Where(x => x.Drive == drive).Sum(x => x.T.Total - Interlocked.Read(ref x.T.Done)))) return null;
+            var t = Activity.Add(Path.GetFileName(full), Direction.FromPhone, size, have);
+            if (big) Incoming.Add((drive, t));
+            return t;
+        }
+    }
+
     /// <summary>Passt die Datei noch auf das Laufwerk? Vorher fragen statt jedes Mal bis zur Grenze übertragen (FAT32: höchstens 4 GB je Datei).</summary>
     private static bool Fits(string full, long size, long missing)
     {
@@ -695,6 +778,9 @@ public sealed class Server : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // räumt CleanParts nach einer Woche weg
     }
 
+    /// <summary>Das Handy konnte die Datei nicht weiterlesen.</summary>
+    private sealed class SenderFailed : Exception;
+
     private static async Task Skip(Stream from, long count)
     {
         if (count is < 0 or > 1 << 20) throw new IOException("put"); // so viel schickt das Handy nie ohne Rückfrage: Verbindung beenden
@@ -709,6 +795,7 @@ public sealed class Server : IDisposable
     {
         Exception? bad = null;
         var piece = framed ? 0 : count;
+        var loose = 0; // seit dem letzten Durchschreiben
         var buf = ArrayPool<byte>.Shared.Rent(256 * 1024);
         try
         {
@@ -718,7 +805,7 @@ public sealed class Server : IDisposable
                 {
                     await from.ReadExactlyAsync(buf.AsMemory(0, 4));
                     piece = BinaryPrimitives.ReadInt32BigEndian(buf);
-                    if (piece < 0) return bad ??= new OperationCanceledException();
+                    if (piece < 0) return bad ??= piece == -2 ? new SenderFailed() : new OperationCanceledException();
                     if (piece > count || piece == 0 && count > 0) throw new InvalidDataException("Länge");
                     if (piece == 0) break;
                 }
@@ -727,6 +814,11 @@ public sealed class Server : IDisposable
                 try
                 {
                     if (bad == null) await to.WriteAsync(buf.AsMemory(0, n));
+                    if (bad == null && to is FileStream file && (loose += n) >= FlushEvery)
+                    {
+                        file.Flush(true);
+                        loose = 0;
+                    }
                 }
                 catch (Exception e) when (keepReading && e is IOException or UnauthorizedAccessException)
                 {
@@ -753,6 +845,7 @@ public sealed class Server : IDisposable
         var buf = ArrayPool<byte>.Shared.Rent(Head + Size);
         try
         {
+            var failed = false;
             var check = Environment.TickCount64 + 500;
             while (count > 0)
             {
@@ -761,7 +854,16 @@ public sealed class Server : IDisposable
                     if (!current()) break;
                     check = Environment.TickCount64 + 500;
                 }
-                var n = await from.ReadAsync(buf.AsMemory(Head, (int)Math.Min(Size, count)));
+                int n;
+                try
+                {
+                    n = await from.ReadAsync(buf.AsMemory(Head, (int)Math.Min(Size, count)));
+                }
+                catch (IOException) // gesperrter Bereich, defekter Sektor, Stick abgezogen: nur diese Datei fällt aus, das Handy behält den Anfang
+                {
+                    failed = true;
+                    break;
+                }
                 if (n == 0) break; // inzwischen kürzer
                 BinaryPrimitives.WriteInt32BigEndian(buf, n);
                 await to.WriteAsync(buf.AsMemory(0, Head + n)); // zusammen: ein TLS-Aufruf je Stück
@@ -769,7 +871,7 @@ public sealed class Server : IDisposable
                 Interlocked.Add(ref t.Done, n);
             }
             var ok = count == 0 && current();
-            BinaryPrimitives.WriteInt32BigEndian(buf, ok ? 0 : -1);
+            BinaryPrimitives.WriteInt32BigEndian(buf, ok ? 0 : failed ? -2 : -1);
             await to.WriteAsync(buf.AsMemory(0, Head));
             if (ok) Interlocked.Increment(ref Activity.Finished);
             return ok;

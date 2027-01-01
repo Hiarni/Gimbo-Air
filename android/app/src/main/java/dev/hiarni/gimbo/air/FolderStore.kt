@@ -23,12 +23,23 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     override fun list(): Map<String, Meta> {
         if (!root.isDirectory) throw IOException("Air-Ordner fehlt") // nie eine leere Liste: der PC löschte sonst alles
         val week = System.currentTimeMillis() - 7 * 86_400_000L
+        parts.clear()
         val files = scan(root, ".gimbo") { file, attrs ->
-            if (file.fileName.toString().let { it.startsWith(".gimbo-part-") || it.startsWith(".gimbo-in-") } && attrs.lastModifiedTime().toMillis() < week) runCatching { Files.delete(file) }
+            val name = file.fileName.toString()
+            if (name.startsWith(PART) || name.startsWith(".gimbo-in-")) {
+                if (attrs.lastModifiedTime().toMillis() < week) runCatching { Files.delete(file) } else if (name.startsWith(PART)) parts += file.toFile()
+            }
         }.filterKeys { p -> p.split('/').none(::ignored) }
         // Karte ausgeworfen oder Ordner umbenannt, während gelesen wurde
         if (!root.isDirectory || opened.let { it != null && it != mark() }) throw IOException("Air-Ordner gewechselt")
         return files
+    }
+
+    private val parts = ArrayList<File>()
+
+    override fun sweep(keep: (dir: String, key: String) -> Boolean) {
+        for (p in parts) if (!keep(p.parentFile!!.relativeTo(root).invariantSeparatorsPath, p.name.removePrefix(PART))) p.delete()
+        parts.clear()
     }
 
     private val markFile = File(root, ".gimbo-ordner")
@@ -49,14 +60,20 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
 
     override fun free() = root.usableSpace
 
-    override fun read(path: String, offset: Long): InputStream = FileInputStream(File(root, path)).apply {
-        if (offset > 0) channel.position(offset)
+    override fun read(path: String, offset: Long): InputStream {
+        if (!root.isDirectory) throw IOException("Air-Ordner fehlt") // nicht „diese Datei ist weg“
+        return FileInputStream(File(root, path)).apply { if (offset > 0) channel.position(offset) }
     }
 
-    override fun isCurrent(path: String, m: Meta) = File(root, path).let { Meta(it.length(), it.lastModified()) == m }
+    /** Ist der ganze Ordner gerade weg (umbenannt, Karte ausgeworfen), ist die Datei nicht gelöscht: dann endet der Abgleich, und der PC behält die halbe Datei. */
+    override fun isCurrent(path: String, m: Meta): Boolean {
+        val f = File(root, path)
+        if (!f.exists() && !root.isDirectory) throw IOException("Air-Ordner fehlt")
+        return Meta(f.length(), f.lastModified()) == m
+    }
 
     /** Neben dem Ziel: Fertigstellen ist ein Umbenennen, und gleichzeitige Übertragungen bremsen sich nicht in einem gemeinsamen Ordner. */
-    private fun part(path: String, key: String) = File(File(root, path).parentFile, ".gimbo-part-$key")
+    private fun part(path: String, key: String) = File(File(root, path).parentFile, PART + key)
 
     override fun partLength(path: String, key: String) = part(path, key).length()
 
@@ -214,6 +231,8 @@ class FolderStore(val root: File, private val changed: (File) -> Unit = {}) : St
     fun delete(items: List<File>) = outermost(items).forEach { trash(it.relativeTo(root).invariantSeparatorsPath) }
 
     private companion object {
+        const val PART = ".gimbo-part-"
+
         /** Namen prüfen und belegen in einem Schritt: renameTo ersetzt auf Android ohne Nachfrage. Gemeinsam, weil jede Übernahme ihren eigenen [FolderStore] hat. */
         val NAMES = Any()
         val BAD = Regex("[\\\\/:*?\"<>|\\x00-\\x1f]")

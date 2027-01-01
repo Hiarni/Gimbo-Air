@@ -71,15 +71,21 @@ class LiveTest {
 
         val log = ArrayList<String>()
         /** [before] läuft nach der Liste des PCs, vor dem Übertragen; [slow] bei jedem Fortschritt. */
-        fun sync(force: Boolean = false, own: Set<String> = emptySet(), slow: () -> Unit = {}, before: () -> Unit = {}): SyncResult = AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+        var loaded = 0L // vom PC geladene Bytes des letzten Abgleichs
+        fun sync(force: Boolean = false, own: Set<String> = emptySet(), slow: () -> Unit = {}, saveEvery: Long = 5_000_000_000L, before: () -> Unit = {}): SyncResult = AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
             val fid = c.hello(token).getString("fid")
             val base = BaseFile.load(baseFile, fid)
+            loaded = 0
+            val seen = HashMap<String, Long>()
             Syncer(c, object : Store by store { override fun list() = store.list().also { before() } }, base, object : SyncListener {
-                override fun progress(path: String, dir: Dir, done: Long, total: Long) = slow()
+                override fun progress(path: String, dir: Dir, done: Long, total: Long) {
+                    if (dir == Dir.Down) synchronized(seen) { loaded += done - (seen.put(path, done) ?: (done - 1)) }
+                    slow()
+                }
                 override fun skipped(path: String, reason: String) {
                     synchronized(log) { log += "$path: $reason" }
                 }
-            }, { AirClient.connect(pc.host, pc.port, pc.fingerprint).also { it.hello(token) } }) { BaseFile.save(baseFile, fid, base) }.run(force, own)
+            }, { AirClient.connect(pc.host, pc.port, pc.fingerprint).also { it.hello(token) } }, saveEvery) { BaseFile.save(baseFile, fid, base) }.run(force, own)
         }
 
         // 1. Erstes Treffen: beide Seiten haben Dateien, eine davon gleich
@@ -228,6 +234,94 @@ class LiveTest {
         assertFalse(phoneDir.list()!!.any { it == "riesig.zip" || it.startsWith(".gimbo-part") })
         assertEquals(0, sync().let { it.up + it.down + it.deleted })
         File(pcDir.parentFile, "riesig.zip").delete()
+
+        // Konflikt bei einer großen Datei, die Kopie lässt sich nicht hochladen (dort liegt ein Ordner): beim nächsten Mal nicht noch einmal laden, nichts im Papierkorb
+        File(pcDir, "video.bin").writeBytes(Random(6).nextBytes(3 shl 20))
+        File(phoneDir, "video.bin").writeBytes(Random(7).nextBytes(2 shl 20))
+        File(pcDir, "video (PC).bin").mkdirs()
+        val binned = store.bin.list()?.size ?: 0
+        sync()
+        assertEquals(3L shl 20, File(phoneDir, "video (PC).bin").length())
+        assertTrue(loaded > 0)
+        sync()
+        assertEquals(0L, loaded)
+        assertEquals(binned, store.bin.list()?.size ?: 0)
+        File(pcDir, "video (PC).bin").delete()
+        sync()
+        assertEquals(0L, loaded)
+        assertEquals(content(pcDir), content(phoneDir))
+        assertEquals(0, sync().let { it.up + it.down + it.deleted })
+        for (n in listOf("video.bin", "video (PC).bin")) File(pcDir, n).delete()
+        sync()
+
+        // WLAN weg beim Hochladen, der PC hat es noch nicht gemerkt: die neue Verbindung macht trotzdem bei der halben Datei weiter
+        val stuck = AirClient.connect(pc.host, pc.port, pc.fingerprint)
+        stuck.hello(token)
+        val halfway = java.util.concurrent.CountDownLatch(1)
+        val hang = Thread {
+            runCatching {
+                stuck.put("abriss.bin", Meta(8L shl 20, 1000), { Random(8).nextBytes(8 shl 20).inputStream() }, progress = { if (it >= 4L shl 20) { halfway.countDown(); Thread.sleep(60_000) } })
+            }
+        }.apply { isDaemon = true; start() }
+        halfway.await()
+        Thread.sleep(300)
+        AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+            c.hello(token)
+            var first = 0L
+            c.put("abriss.bin", Meta(8L shl 20, 1000), { Random(8).nextBytes(8 shl 20).inputStream() }, progress = { if (first == 0L) first = it })
+            assertTrue("$first", first > 3L shl 20)
+            assertEquals(sha256Hex(Random(8).nextBytes(8 shl 20)), sha256Hex(File(pcDir, "abriss.bin").readBytes()))
+            File(pcDir, "abriss.bin").delete()
+            // Kleine Datei am Handy inzwischen kürzer: nur sie fällt aus, die Verbindung bleibt
+            assertEquals("changed", (runCatching { c.put("kurz.txt", Meta(800, 1000), { ByteArray(300).inputStream() }) }.exceptionOrNull() as RemoteError).code)
+            assertEquals("changed", (runCatching { c.put("kurz.txt", Meta(300, 1000), { ByteArray(300).inputStream() }, current = { false }) }.exceptionOrNull() as RemoteError).code)
+            // Lesefehler am Handy mitten in einer großen Datei: der PC behält den Anfang
+            val broken = object : java.io.InputStream() {
+                var n = 0L
+                override fun read() = throw java.io.IOException("E/A")
+                override fun read(b: ByteArray, off: Int, len: Int) = if (n >= 2L shl 20) throw java.io.IOException("E/A") else len.also { n += it }
+            }
+            assertEquals("busy", (runCatching { c.put("defekt.bin", Meta(3L shl 20, 1000), { broken }) }.exceptionOrNull() as RemoteError).code)
+            first = 0
+            c.put("defekt.bin", Meta(3L shl 20, 1000), { ByteArray(3 shl 20).inputStream() }, progress = { if (first == 0L) first = it })
+            assertTrue("$first", first > 2L shl 20)
+            File(pcDir, "defekt.bin").delete()
+        }
+        hang.interrupt()
+        stuck.close()
+
+        // Am PC ist ein Stück einer Datei gesperrt (oder ein Sektor defekt): nur sie fällt aus, der Rest kommt an; frei geht es dort weiter
+        for ((n, mb) in listOf("sperre.bin" to 3, "sperre klein.bin" to 0)) File(pcDir, n).writeBytes(Random(9).nextBytes((mb shl 20) + 500_000))
+        File(pcDir, "sperre danach.txt").writeText("kommt")
+        log.clear()
+        java.io.RandomAccessFile(File(pcDir, "sperre.bin"), "rw").use { big ->
+            java.io.RandomAccessFile(File(pcDir, "sperre klein.bin"), "rw").use { small ->
+                big.channel.lock(3L shl 20, 1000, false)
+                small.channel.lock(1000, 1000, false)
+                sync()
+            }
+        }
+        assertEquals(setOf("sperre.bin: busy", "sperre klein.bin: busy"), log.toSet())
+        assertEquals("kommt", File(phoneDir, "sperre danach.txt").readText())
+        sync()
+        assertTrue("$loaded", loaded in 1 until (2L shl 20))
+        assertEquals(content(pcDir), content(phoneDir))
+
+        // Abbruch mitten im Laden, dann am PC verschoben: der Rest am Handy verschwindet beim nächsten Abgleich. Die kleine Datei davor ist da schon gemerkt
+        File(pcDir, "sperre danach.txt").writeText("am PC neu")
+        File(pcDir, "halb.bin").writeBytes(Random(10).nextBytes(8 shl 20))
+        val until = System.nanoTime() + 2_500_000_000L
+        fun remembered() = JSONObject(baseFile.readText()).getJSONObject("files").optJSONArray("sperre danach.txt")?.getLong(0) == 9L
+        var inTime = false
+        assertTrue(runCatching { sync(saveEvery = 1_000_000_000L, slow = { Thread.sleep(200); if (remembered()) inTime = true; if (System.nanoTime() > until) throw java.io.IOException("Netz weg") }) }.isFailure)
+        assertTrue(inTime)
+        assertTrue(phoneDir.list()!!.any { it.startsWith(".gimbo-part") })
+        File(pcDir, "halb.bin").let { assertTrue(it.renameTo(File(pcDir.parentFile, it.name))) }
+        sync()
+        assertFalse(phoneDir.list()!!.any { it.startsWith(".gimbo-part") })
+        File(pcDir.parentFile, "halb.bin").delete()
+        for (n in listOf("sperre.bin", "sperre klein.bin", "sperre danach.txt")) File(pcDir, n).delete()
+        sync()
 
         // Am PC geändert, während der Abgleich schon läuft: weder ersetzen noch löschen; am PC gesperrt: beim Namen genannt; ohne Leserecht: nichts anfassen
         for (n in listOf("lauf1.txt", "lauf2.txt", "zu/drin.txt")) File(pcDir, n).apply { parentFile!!.mkdirs() }.writeText("alt")

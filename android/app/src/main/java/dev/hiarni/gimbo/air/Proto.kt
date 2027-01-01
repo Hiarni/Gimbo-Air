@@ -19,12 +19,16 @@ import java.net.SocketTimeoutException
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
+import kotlin.concurrent.thread
 
 // Protokoll: TLS, je Anfrage eine Zeile JSON, danach bei Bedarf Dateibytes. Große Dateien gehen in Stücken („f“), wenn beide Seiten das können:
-// je Stück 4 Byte Länge, 0 = fertig, -1 = abgebrochen (Datei inzwischen geändert, verschoben oder gelöscht). Ohne Android-Klassen, damit Tests gegen den echten PC laufen.
+// je Stück 4 Byte Länge, 0 = fertig, -1 = abgebrochen (Datei inzwischen geändert, verschoben oder gelöscht), -2 = Lesefehler beim Sender. Ohne Android-Klassen, damit Tests gegen den echten PC laufen.
 
 const val TCP_PORT = 47820
 const val UDP_PORT = 47821
@@ -98,7 +102,7 @@ class RemoteError(val code: String) : IOException(code)
 /** Bis zu dieser Größe geht eine Datei ohne Rückfrage nach dem Stand einer halben Übertragung hoch. */
 const val QUICK_PUT = 1L shl 20
 
-class AirClient private constructor(private val sock: SSLSocket, val fingerprint: String) : Closeable {
+class AirClient private constructor(private val raw: Socket, private val sock: SSLSocket, val fingerprint: String) : Closeable {
     private val inp = BufferedInputStream(sock.inputStream, 64 * 1024)
     private val out = BufferedOutputStream(sock.outputStream, 64 * 1024)
 
@@ -113,7 +117,7 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
                 raw.tcpNoDelay = true
                 val s = ctx.socketFactory.createSocket(raw, host, port, true) as SSLSocket
                 s.startHandshake()
-                return AirClient(s, trust.seen ?: throw IOException("Kein Zertifikat"))
+                return AirClient(raw, s, trust.seen ?: throw IOException("Kein Zertifikat"))
             } catch (e: Exception) {
                 raw.close()
                 throw e
@@ -185,18 +189,32 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
         val now = quickPut && meta.size < QUICK_PUT // klein: gleich alles senden, Fortsetzen lohnt nicht
         // Erst öffnen, dann anfragen: fehlt die Datei inzwischen, ist noch nichts gesendet und die Verbindung bleibt brauchbar
         val src = open(0)
+        if (now) {
+            // Klein: ganz lesen und noch einmal nachsehen, bevor etwas gesendet ist. Geändert oder unlesbar trifft so nur diese Datei
+            val all = ByteArray(meta.size.toInt())
+            try {
+                src.use { s -> DataInputStream(s).readFully(all) }
+            } catch (e: EOFException) {
+                throw RemoteError("changed")
+            } catch (e: IOException) {
+                throw RemoteError("local: ${e.message}")
+            }
+            if (!current()) throw RemoteError("changed")
+            out.write(req.put("now", true).toString().toByteArray())
+            out.write('\n'.code)
+            out.write(all)
+            if (all.isNotEmpty()) progress(meta.size)
+            out.flush()
+            return check(readLine()).getLong("m")
+        }
         var framed = false
         val have = try {
-            if (now) {
-                out.write(req.put("now", true).toString().toByteArray())
-                out.write('\n'.code)
-                0
-            } else call(req.put("f", true)).also { framed = it.optBoolean("f") }.getLong("o")
+            call(req.put("f", true)).also { framed = it.optBoolean("f") }.getLong("o")
         } catch (e: IOException) {
             src.close()
             throw e
         }
-        src.use { src ->
+        guarded { alive -> src.use { src ->
             var skip = have
             while (skip > 0) skip -= src.skip(skip).also { if (it <= 0) throw IOException("Datei kürzer als angegeben: $path") }
             var left = meta.size - have
@@ -204,24 +222,52 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
             var done = have
             val frames = DataOutputStream(out)
             var checked = System.nanoTime()
+            var unreadable = false
             while (left > 0) {
                 if (framed && System.nanoTime() - checked > RECHECK_NS) {
                     if (!current()) break
                     checked = System.nanoTime()
                 }
-                val n = src.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                val n = try {
+                    src.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                } catch (e: IOException) {
+                    if (!framed) throw e
+                    unreadable = true // defekte Stelle: nur diese Datei fällt aus, der PC behält den Anfang
+                    break
+                }
                 if (n < 0) if (framed) break else throw IOException("Datei kürzer als angegeben: $path")
                 if (framed) frames.writeInt(n)
                 out.write(buf, 0, n)
                 left -= n
                 done += n
+                alive()
                 progress(done)
             }
-            if (framed) frames.writeInt(if (left == 0L && current()) 0 else -1)
-        }
-        out.flush()
+            if (framed) frames.writeInt(if (unreadable) -2 else if (left == 0L && current()) 0 else -1)
+            out.flush()
+        } }
         return check(readLine()).getLong("m")
     }
+
+    /** Schreiben kennt keine Zeitgrenze: schläft der PC mitten im Hochladen ein, hinge es, bis das System nach vielen Minuten aufgibt. */
+    private fun guarded(block: (alive: () -> Unit) -> Unit) {
+        val last = AtomicLong(System.nanoTime())
+        val done = CountDownLatch(1)
+        thread(isDaemon = true, name = "air-guard") {
+            while (!done.await(stallSeconds.coerceAtMost(5), TimeUnit.SECONDS)) if (System.nanoTime() - last.get() > stallSeconds * 1_000_000_000) {
+                raw.close() // nicht die TLS-Hülle: deren Schließen wartet auf das hängende Schreiben
+                break
+            }
+        }
+        try {
+            block { last.set(System.nanoTime()) }
+        } finally {
+            done.countDown()
+        }
+    }
+
+    /** So lange darf beim Hochladen gar nichts weitergehen (ein langsamer Stick am PC schreibt zwischendurch eine Weile). */
+    internal var stallSeconds = 60L
 
     /** [expect] wie bei [put]: am PC inzwischen geändert, dann bleibt die Datei. */
     fun delete(path: String, expect: Meta? = null) {
@@ -254,7 +300,7 @@ class AirClient private constructor(private val sock: SSLSocket, val fingerprint
     override fun close() = sock.close()
 }
 
-/** Liest die [left] Bytes einer Datei aus dem Verbindungsstrom, am Stück oder [framed] in Stücken, und schließt ihn nicht. Bricht der PC ab, kommt „changed“; die Verbindung passt danach weiter. */
+/** Liest die [left] Bytes einer Datei aus dem Verbindungsstrom, am Stück oder [framed] in Stücken, und schließt ihn nicht. Bricht der PC ab, kommt „changed“, kann er nicht weiterlesen, „busy“; die Verbindung passt danach weiter. */
 internal class Body(private val src: InputStream, private var left: Long, private val framed: Boolean) : InputStream() {
     private var piece = if (framed) 0 else left
     private var ended = !framed
@@ -265,7 +311,7 @@ internal class Body(private val src: InputStream, private var left: Long, privat
         val n = DataInputStream(src).readInt()
         if (n > left || n == 0 && left > 0) throw IOException("Länge passt nicht")
         ended = n <= 0
-        if (n < 0) throw RemoteError("changed")
+        if (n < 0) throw RemoteError(if (n == -2) "busy" else "changed")
         piece = n.toLong()
         return n > 0
     }

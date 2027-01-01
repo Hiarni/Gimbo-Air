@@ -118,6 +118,7 @@ class PlanTest {
         assertEquals(1, skipped)
         assertEquals(1, fitSpace(listOf(Act.Conflict("b"), Act.Upload("u")), remote, SPACE_RESERVE + 120 * mb).second) // auch ein Konflikt lädt die PC-Fassung
         assertEquals(0, fitSpace(listOf(Act.Download("c")), remote, Long.MAX_VALUE).second)
+        assertEquals(0, fitSpace(listOf(Act.Download("b")), remote, SPACE_RESERVE + 30 * mb) { 130 * mb }.second) // halb geladen: nur der Rest zählt
     }
 
     @Test fun konfliktName() {

@@ -118,7 +118,11 @@ public partial class App : Application
             Server.CleanParts(Settings.Folder, Settings.CameraFolder);
             Recycle.Purge(Settings.Folder, Settings.CameraFolder);
         });
-        _binTimer.Tick += (_, _) => Task.Run(() => Recycle.Purge(Settings.Folder, Settings.CameraFolder)); // läuft der PC wochenlang ohne Löschen
+        _binTimer.Tick += (_, _) => Task.Run(() => // läuft der PC wochenlang
+        {
+            Server.CleanParts(Settings.Folder, Settings.CameraFolder);
+            Recycle.Purge(Settings.Folder, Settings.CameraFolder);
+        });
         _binTimer.Start();
         if (!Dev) SendTo.Apply(Settings.SendTo);
 #if DEBUG
