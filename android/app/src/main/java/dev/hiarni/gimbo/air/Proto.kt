@@ -33,6 +33,13 @@ import kotlin.concurrent.thread
 const val TCP_PORT = 47820
 const val UDP_PORT = 47821
 
+/** In Stücken: bis zu 8 Dateien werden gleichzeitig verglichen, ganz im Speicher wäre das für die App zu viel. */
+fun sha256Hex(s: InputStream): String {
+    val md = MessageDigest.getInstance("SHA-256")
+    val buf = ByteArray(64 * 1024)
+    while (true) md.update(buf, 0, s.read(buf).also { if (it < 0) return md.digest().joinToString("") { b -> "%02x".format(b) } })
+}
+
 fun sha256Hex(b: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
 /** Vergleichszahl beim Koppeln; muss genau wie am PC (Cert.PairCode) gerechnet werden. [nonce] = Zufall vom PC aus [AirClient.pairStart]. */
@@ -256,7 +263,14 @@ class AirClient private constructor(private val raw: Socket, private val sock: S
             if (framed) frames.writeInt(if (unreadable) -2 else if (left == 0L && current()) 0 else -1)
             out.flush()
         } }
-        return check(readLine()).getLong("m")
+        // Der PC schreibt den Rest erst ganz auf die Platte, bevor er antwortet: auf einem langsamen Stick mit mehreren großen Dateien dauert das
+        val limit = sock.soTimeout
+        sock.soTimeout = maxOf(limit, 120_000)
+        try {
+            return check(readLine()).getLong("m")
+        } finally {
+            sock.soTimeout = limit
+        }
     }
 
     /** Schreiben kennt keine Zeitgrenze: schläft der PC mitten im Hochladen ein, hinge es, bis das System nach vielen Minuten aufgibt. */

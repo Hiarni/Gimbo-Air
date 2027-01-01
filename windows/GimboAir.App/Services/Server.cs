@@ -45,8 +45,8 @@ public sealed class Server : IDisposable
             _listener.Start();
         }
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-        Watch();
         _ = Task.Run(AcceptLoop);
+        _ = Task.Run(Watch); // liegt der Ordner auf einem ausgeschalteten NAS, wartet Windows hier lange: der Start und das Handy nicht
     }
 
     private static string Root => App.Settings.Folder;
@@ -194,7 +194,8 @@ public sealed class Server : IDisposable
                     await Reply(ssl, new { ok = false, error = "paused" });
                     continue; // abmelden darf es sich trotzdem
                 }
-                if (!App.Settings.SameFolder(App.Settings.Save)) Watch(); // beobachtet wurde bisher der alte
+                try { await Task.Run(SameFolder).WaitAsync(TimeSpan.FromSeconds(5)); }
+                catch (TimeoutException) { } // ausgeschaltetes NAS: antworten, die Liste meldet dann „Ordner fehlt“, Fotos und Abmelden gehen trotzdem
                 lock (Settings.Lock)
                 {
                     dev.LastSeen = DateTime.Now;
@@ -217,7 +218,6 @@ public sealed class Server : IDisposable
                     await Reply(ssl, new { rev = await WaitForChange((long?)req["rev"] ?? -1, (int?)req["max"] ?? 20), paused = App.Settings.Paused });
                     break;
                 case "list":
-                    Heal();
                     if (!await List(ssl, () => MayGoOn(App.Settings, dev, fid, op))) return;
                     break;
                 case "get":
@@ -254,12 +254,20 @@ public sealed class Server : IDisposable
     private static long _checked;
 
     /// <summary><see cref="Settings.SameFolder"/> beim Schreiben, höchstens einmal je Sekunde: bei vielen kleinen Dateien zählt jeder Zugriff, und so schnell wechselt niemand einen Stick.</summary>
-    private static bool StillSame()
+    private bool StillSame()
     {
         var now = Environment.TickCount64;
         if (now - Interlocked.Read(ref _checked) < 1000) return true;
         Interlocked.Exchange(ref _checked, now);
-        return App.Settings.SameFolder(App.Settings.Save);
+        return SameFolder();
+    }
+
+    /// <summary><see cref="Settings.SameFolder"/>; ein anderer wird gleich beobachtet, bisher war es der alte.</summary>
+    private bool SameFolder()
+    {
+        if (App.Settings.SameFolder(App.Settings.Save)) return true;
+        Watch();
+        return false;
     }
 
     /// <summary>Entkoppelt, angehalten oder anderer Ordner gewählt: gilt ab der nächsten Datei, nicht erst ab der nächsten Verbindung.</summary>
@@ -350,16 +358,20 @@ public sealed class Server : IDisposable
     }
 
     /// <param name="still">Gilt der Ordner noch? Ein totes Netzlaufwerk lässt lange warten; wird inzwischen ein anderer gewählt, passte dessen Liste nicht zum Stand am Handy.</param>
-    private static async Task<bool> List(Stream s, Func<bool> still)
+    private async Task<bool> List(Stream s, Func<bool> still)
     {
         var root = Root;
-        if (!Directory.Exists(root))
+        bool there;
+        try { there = await Task.Run(() => Directory.Exists(root)).WaitAsync(TimeSpan.FromSeconds(10)); }
+        catch (TimeoutException) { there = false; } // ausgeschaltetes NAS: Windows wartet länger als das Handy
+        if (!there)
         {
             await Reply(s, new { ok = false, error = "nofolder" }); // nie eine leere Liste melden, sonst löscht das Handy alles
             return true;
         }
+        Heal();
         var (files, unread) = Scan(root);
-        if (!App.Settings.SameFolder(App.Settings.Save) || !still()) return false; // beim Lesen ausgetauscht: das Handy fragt neu
+        if (!SameFolder() || !still()) return false; // beim Lesen ausgetauscht: das Handy fragt neu
         if (unread.Contains("")) await Reply(s, new { ok = false, error = "nofolder" });
         else await Reply(s, new { ok = true, files, unread });
         return true;
@@ -545,6 +557,8 @@ public sealed class Server : IDisposable
             lock (Incoming) Incoming.Clear();
             Activity.Remove(one);
             Activity.Remove(rest);
+            if (!MayCreate(@"D:\Kamera", DriveType.Fixed, false) || !MayCreate(@"\\nas\bilder\Kamera", TypeOf(@"\\nas\bilder\Kamera"), true) || MayCreate(@"Z:\a\Kamera", DriveType.Network, false)
+                || MayCreate(@"E:\Kamera", DriveType.Removable, true) || !MayCreate(@"E:\Fotos\Kamera", DriveType.Removable, true)) throw new InvalidOperationException("MayCreate");
             // Anhalten, Ordnerwechsel und Entkoppeln gelten auch für offene Verbindungen
             var set = new Settings { FolderId = "f" };
             var own = new Device { Name = "x" };
@@ -583,6 +597,20 @@ public sealed class Server : IDisposable
             var third = set.FolderId;
             set.Choose(air.ToUpperInvariant() + Path.DirectorySeparatorChar);
             if (second == "1" || third == second || set.FolderId != third || saves != 3) throw new InvalidOperationException("SameFolder: " + saves);
+            // Dazwischen ein schreibgeschützter Stick: auch der Weg zurück zählt als Wechsel
+            set.Folder = air;
+            Directory.Move(air, air + "2");
+            var locked = Directory.CreateDirectory(air);
+            var rights = locked.GetAccessControl();
+            var noWrite = new System.Security.AccessControl.FileSystemAccessRule(System.Security.Principal.WindowsIdentity.GetCurrent().User!, System.Security.AccessControl.FileSystemRights.CreateFiles, System.Security.AccessControl.AccessControlType.Deny);
+            rights.AddAccessRule(noWrite);
+            locked.SetAccessControl(rights);
+            Keeps(false, "schreibgeschützt");
+            Keeps(true, "schreibgeschützt noch einmal");
+            Directory.Delete(air, true);
+            Directory.Move(air + "2", air);
+            Keeps(false, "zurück vom schreibgeschützten");
+            third = set.FolderId;
             set.Choose(sub);
             if (set.FolderId == third || set.FolderMark != "") throw new InvalidOperationException("Choose");
             if (Scan(air).Files.Count != 0) throw new InvalidOperationException("SameFolder: Kennung in der Liste");
@@ -672,7 +700,7 @@ public sealed class Server : IDisposable
                 // Im Hintergrund mit Grenze: ein ausgeschaltetes NAS lässt Windows länger warten als das Handy
                 there = await Task.Run(() =>
                 {
-                    if (!Directory.Exists(root) && !OnFixedDrive(root)) throw new DirectoryNotFoundException(); // anderer Stick unter demselben Buchstaben: nicht dort neu anlegen
+                    if (!Directory.Exists(root) && !MayCreate(root, TypeOf(root), Directory.Exists(Path.GetDirectoryName(root)))) throw new DirectoryNotFoundException();
                     return m > 0 && Known(full, size, Utc(m));
                 }).WaitAsync(TimeSpan.FromSeconds(10));
             }
@@ -1007,10 +1035,17 @@ public sealed class Server : IDisposable
     /// <summary>Liegt genau dieses Foto schon da, unter seinem Namen oder als „Name (2)“?</summary>
     private static bool Known(string full, long size, DateTime utc) => File.Exists(full) && Same(full, size, utc) || Directory.Exists(Path.GetDirectoryName(full)) && Versions(full).Any(f => Same(f, size, utc));
 
-    private static bool OnFixedDrive(string path)
+    /// <summary>
+    /// Fehlenden Kamera-Ordner anlegen? Auf festen Laufwerken immer, sonst nur, wenn der Ordner darüber da ist (z. B. „Bilder“ auf dem NAS).
+    /// Direkt auf einem Stick nicht: dort steckt dann wohl ein anderer unter demselben Buchstaben.
+    /// </summary>
+    private static bool MayCreate(string dir, DriveType type, bool parentThere) =>
+        type == DriveType.Fixed || parentThere && (type != DriveType.Removable || Path.GetDirectoryName(dir) != Path.GetPathRoot(dir));
+
+    private static DriveType TypeOf(string path)
     {
-        try { return new DriveInfo(Path.GetPathRoot(path)!).DriveType == DriveType.Fixed; }
-        catch (ArgumentException) { return false; } // Netzpfad ohne Buchstaben
+        try { return new DriveInfo(Path.GetPathRoot(path)!).DriveType; }
+        catch (ArgumentException) { return DriveType.Network; } // Netzpfad ohne Buchstaben
     }
 
     /// <summary>Gleiche Größe und Zeit (2 s Spielraum für FAT; genau 1 h daneben = Zeitumstellung auf FAT, wie am Handy).</summary>

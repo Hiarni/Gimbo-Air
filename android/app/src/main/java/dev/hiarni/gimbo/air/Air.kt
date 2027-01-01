@@ -337,7 +337,7 @@ object Air {
                 }
                 if (result != null) forgetGone(ctx, gone - stillGone(gone, base.keys) { File(store.root, it).exists() })
                 // Überschneidet sich der Kamera-Ordner mit dem Air-Ordner, nicht: sonst ginge alles doppelt
-                var unfinished = false
+                var unfinished = result?.again == true
                 cameraFolder(ctx)?.takeIf { hello.optBoolean("cam") && !it.startsWith(store.root) && !store.root.startsWith(it) }?.let { cam ->
                     if (!cam.isDirectory) return@let listener.skipped(cam.name, "nocam") // umbenannt oder Karte getauscht: sagen statt still nichts mehr zu sichern
                     val start = System.nanoTime()
@@ -345,9 +345,9 @@ object Air {
                     val f = File(ctx.filesDir, "kamera.json")
                     val sent = cameraBase(ctx, pc, cam).mapValuesTo(HashMap()) { Meta(it.value.size, it.value.pc) }
                     camSent = uploadCamera(c, cam, sent, listener, go = { timeUp = System.nanoTime() - start > CAMERA_SLICE; !timeUp && cameraFolder(ctx) == cam }) { BaseFile.save(f, cameraId(pc, cam), sent.mapValues { Base(it.value.size, it.value.mtime, 0) }) }
-                    unfinished = timeUp && camSent > 0
+                    if (timeUp && camSent > 0) unfinished = true
                 }
-                lastRev = hello.optLong("rev", -1)
+                lastRev = if (result == null) -1 else hello.optLong("rev", -1)
                 if (result == null && !unfinished) return _status.update { it.copy(phase = Phase.NoPcFolder, current = null) }
                 if (binDays(ctx) == 0) store.purge(0) // „sofort“: auch was dieser Abgleich gelöscht hat
                 lastChanges = (if (continued) lastChanges else 0) + (result?.run { up + down + deleted } ?: 0) + camSent

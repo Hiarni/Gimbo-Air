@@ -159,8 +159,8 @@ interface SyncListener {
     fun skipped(path: String, reason: String) = Unit
 }
 
-/** [noSpace] = Downloads, die wegen vollem Speicher warten. */
-data class SyncResult(val up: Int, val down: Int, val deleted: Int, val held: Int, val skipped: Int, val noSpace: Int = 0)
+/** [noSpace] = Downloads, die wegen vollem Speicher warten; [again] = beim Vergleichen kam ein Konflikt heraus, der nächste Abgleich löst ihn. */
+data class SyncResult(val up: Int, val down: Int, val deleted: Int, val held: Int, val skipped: Int, val noSpace: Int = 0, val again: Boolean = false)
 
 /** Führt einen Plan aus und hält den Stand nach: Netzfehler brechen ab (Stand bleibt), abgelehnte Dateien werden übersprungen; bis zu [PARALLEL] Verbindungen gleichzeitig. */
 class Syncer(
@@ -194,18 +194,18 @@ class Syncer(
             compare.mapTo(unsure) { it.path }
             for (a in quick) step(client, a, remote, local) // Löschen, Konflikte, Merken: nacheinander, vorher (macht Platz)
             transfer(compare + moves, remote, local)
-            for (p in different) step(client, Act.Conflict(p), remote, local)
         } finally {
             synchronized(base) { saveBase() }
         }
-        return SyncResult(up.get(), down.get(), del.get(), plan.held, skipped.get(), noSpace)
+        return SyncResult(up.get(), down.get(), del.get(), plan.held, skipped.get(), noSpace, different)
     }
 
     /** Vor dem Merken den Inhalt vergleichen; steht fest, bevor mehrere Verbindungen laufen. */
     private val unsure = HashSet<String>()
 
-    /** Dabei als verschieden erkannt. */
-    private val different = ConcurrentLinkedQueue<String>()
+    /** Dabei waren welche verschieden. */
+    @Volatile
+    private var different = false
 
     /**
      * Zum ersten Mal beieinander (neu gekoppelt), gleich groß, aber zu anderer Zeit geändert: „10:00“ und „11:00“ sind beide 5 Bytes lang, also Inhalt vergleichen.
@@ -219,7 +219,7 @@ class Syncer(
 
     /** Ist [path] am Handy in der Fassung [l] dieselbe Datei wie am PC? */
     private fun sameContent(c: AirClient, path: String, r: Meta, l: Meta): Boolean {
-        val mine = local(path) { sha256Hex(store.read(path, 0).use { it.readBytes() }) }
+        val mine = local(path) { store.read(path, 0).use(::sha256Hex) }
         if (!store.isCurrent(path, l)) throw RemoteError("changed")
         return c.hash(path, r) == mine
     }
@@ -293,8 +293,11 @@ class Syncer(
                 is Act.Adopt -> {
                     val r = remote.getValue(a.path)
                     val l = local.getValue(a.path)
-                    if (a.path in unsure && !sameContent(c, a.path, r, l)) different += a.path
-                    else remember { base[a.path] = Base(l.size, r.mtime, l.mtime) }
+                    if (a.path in unsure && !sameContent(c, a.path, r, l)) {
+                        // Als „beide geändert“ merken statt gleich lösen: die Kopie „X (PC)“ kann in diesem Lauf selbst schon unterwegs sein
+                        remember { base[a.path] = Base(-1, 0, -1) }
+                        different = true
+                    } else remember { base[a.path] = Base(l.size, r.mtime, l.mtime) }
                 }
                 is Act.Forget -> remember { base.remove(a.path) }
             }
@@ -426,6 +429,10 @@ fun fitSpace(moves: List<Act>, remote: Map<String, Meta>, free: Long, have: (Act
 fun uploadCamera(client: AirClient, root: File, sent: MutableMap<String, Meta>, listener: SyncListener, go: () -> Boolean = { true }, save: () -> Unit): Int {
     val unread = ArrayList<String>()
     val files = scan(root, ".", unread).filterKeys { p -> p.split('/').none(::ignored) }
+    if (!root.isDirectory) { // gerade eben weg: nicht für gelöscht halten
+        listener.skipped(root.name, "nocam")
+        return 0
+    }
     // Am Handy gelöscht: vergessen (bleibt am PC), und das gleich sichern. Sonst gälte ein späteres Foto mit demselben Namen als Bearbeitung und ersetzte das alte
     val forgot = sent.keys.retainAll { p -> p in files || unread.any { p == it || p.startsWith("$it/") } }
     val todo = files.filter { (p, m) -> sent[p] != m }

@@ -115,6 +115,8 @@ public sealed class Settings
 
     private static readonly Lock Marking = new();
 
+    private const string Unmarked = "-";
+
     /// <summary>
     /// Liegt am Pfad noch derselbe Ordner? Ein anderer Stick unter demselben Buchstaben oder ein neu angelegter Ordner sähe für das Handy sonst aus wie „alles gelöscht“.
     /// Erkannt wird er an einer versteckten Datei darin, wie am Handy.
@@ -149,8 +151,8 @@ public sealed class Settings
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
-                    if (known.Length == 0) return true; // nicht beschreibbar: ohne Kennung weiter
-                    mark = "";
+                    if (known == Unmarked) return true;
+                    mark = Unmarked; // nicht beschreibbar; kommt danach einer mit Kennung, ist es ein anderer
                 }
             lock (Lock)
             {

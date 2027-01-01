@@ -72,12 +72,12 @@ class LiveTest {
         val log = ArrayList<String>()
         /** [before] läuft nach der Liste des PCs, vor dem Übertragen; [slow] bei jedem Fortschritt. */
         var loaded = 0L // vom PC geladene Bytes des letzten Abgleichs
-        fun sync(force: Boolean = false, own: Set<String> = emptySet(), slow: () -> Unit = {}, saveEvery: Long = 5_000_000_000L, before: () -> Unit = {}): SyncResult = AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
+        fun sync(force: Boolean = false, own: Set<String> = emptySet(), slow: () -> Unit = {}, saveEvery: Long = 5_000_000_000L, free: Long? = null, before: () -> Unit = {}): SyncResult = AirClient.connect(pc.host, pc.port, pc.fingerprint).use { c ->
             val fid = c.hello(token).getString("fid")
             val base = BaseFile.load(baseFile, fid)
             loaded = 0
             val seen = HashMap<String, Long>()
-            Syncer(c, object : Store by store { override fun list() = store.list().also { before() } }, base, object : SyncListener {
+            Syncer(c, object : Store by store { override fun list() = store.list().also { before() }; override fun free() = free ?: store.free() }, base, object : SyncListener {
                 override fun progress(path: String, dir: Dir, done: Long, total: Long) {
                     if (dir == Dir.Down) synchronized(seen) { loaded += done - (seen.put(path, done) ?: (done - 1)) }
                     slow()
@@ -303,7 +303,7 @@ class LiveTest {
         }
         assertEquals(setOf("sperre.bin: busy", "sperre klein.bin: busy"), log.toSet())
         assertEquals("kommt", File(phoneDir, "sperre danach.txt").readText())
-        sync()
+        assertEquals(0, sync(free = SPACE_RESERVE + (2L shl 20)).noSpace) // Platz nur noch für den Rest genügt
         assertTrue("$loaded", loaded in 1 until (2L shl 20))
         assertEquals(content(pcDir), content(phoneDir))
 
@@ -429,12 +429,15 @@ class LiveTest {
             File(phoneDir, n).apply { writeText(here); setLastModified(1_700_000_000_000) }
             File(pcDir, n).apply { writeText(there); setLastModified(1_700_000_060_000) }
         }
-        sync()
+        File(phoneDir, "termin (PC).txt").writeText("Kopie von früher")
+        assertTrue(sync().again)
+        assertFalse(sync().again)
         assertEquals("11:00", File(pcDir, "termin.txt").readText())
         assertEquals("10:00", File(phoneDir, "termin (PC).txt").readText())
         assertEquals(1_700_000_060_000, File(pcDir, "gleich.txt").lastModified())
         assertEquals(1_700_000_000_000, File(phoneDir, "gleich.txt").lastModified())
         assertEquals(content(phoneDir), content(pcDir))
+        assertFalse(File(phoneDir, "termin (PC) (PC).txt").exists())
         assertEquals(0, sync().let { it.up + it.down + it.deleted })
         for (n in listOf("termin.txt", "termin (PC).txt", "gleich.txt")) File(pcDir, n).delete()
         sync()

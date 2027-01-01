@@ -121,6 +121,17 @@ class PlanTest {
         assertEquals(0, fitSpace(listOf(Act.Download("b")), remote, SPACE_RESERVE + 30 * mb) { 130 * mb }.second) // halb geladen: nur der Rest zählt
     }
 
+    /** Größer als der Speicher des Tests: liest jemand die Datei dafür ganz ein, scheitert es. */
+    @Test fun pruefsummeOhneDieDateiZuLaden() {
+        var left = 700L shl 20
+        val s = object : java.io.InputStream() {
+            override fun read() = 0
+            override fun read(b: ByteArray, off: Int, len: Int) = if (left <= 0) -1 else len.also { left -= it }
+        }
+        assertEquals(64, sha256Hex(s).length)
+        assertEquals(sha256Hex("abc".toByteArray()), sha256Hex("abc".byteInputStream()))
+    }
+
     @Test fun kameraOrdnerDarueberOderDarunter() {
         val sent = mapOf("IMG_1.jpg" to 1, "2026/IMG_2.jpg" to 2)
         val up = rebase(sent, "/s/DCIM/Camera", "/s/DCIM")
